@@ -663,10 +663,24 @@
       "untranslated": "OCR · غير مترجم",
       "doubtful": "مشكوك فيه",
       "translated": "مترجم",
-      "protected": "محمي"
+      "protected": "محمي",
+      "approved": "معتمد"
     },
     "title": "القصة",
-    "translate": "ترجمة {{name}}"
+    "translate": "ترجمة {{name}}",
+    "review": {
+      "approve": "اعتماد",
+      "approved": "معتمد",
+      "filter": "تصفية حسب الحالة",
+      "keepAlternative": "حفظ كبديل",
+      "useAlternative": "استخدام هذا البديل",
+      "dropAlternative": "حذف البديل",
+      "issue": {
+        "inconsistent": "ترجمة مختلفة لنفس الأصل",
+        "glossary": "مصطلح المسرد غير مطبق",
+        "sameAsSource": "مثل الأصل"
+      }
+    }
   },
   "styles": {
     "clearOverrides": "مسح التجاوزات",

@@ -663,10 +663,24 @@
       "untranslated": "OCR · Non traduit",
       "doubtful": "Douteux",
       "translated": "Traduit",
-      "protected": "Protégé"
+      "protected": "Protégé",
+      "approved": "Approuvé"
     },
     "title": "Histoire",
-    "translate": "Traduire {{name}}"
+    "translate": "Traduire {{name}}",
+    "review": {
+      "approve": "Approuver",
+      "approved": "Approuvé",
+      "filter": "Filtrer par état",
+      "keepAlternative": "Garder comme variante",
+      "useAlternative": "Utiliser cette variante",
+      "dropAlternative": "Retirer la variante",
+      "issue": {
+        "inconsistent": "Même source, autre traduction",
+        "glossary": "Terme du glossaire non appliqué",
+        "sameAsSource": "Identique à la source"
+      }
+    }
   },
   "styles": {
     "clearOverrides": "Effacer les remplacements",

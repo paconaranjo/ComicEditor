@@ -101,6 +101,13 @@ pub struct Block {
     /// As an XLIFF segment holds zero or one target.
     #[serde(default)]
     pub translation: Option<Text>,
+    /// That a reviewer approved the translation as it stands; approval wins
+    /// over every derived review state while a translation is present.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub approved: bool,
+    /// Other translations a reviewer kept for this block, to swap in later.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alternatives: Vec<String>,
     /// Where the source's glyphs are: the clean-up shows only inside it while
     /// it's visible.
     #[serde(default = "part::<Mask>", deserialize_with = "strict")]

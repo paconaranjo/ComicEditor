@@ -663,10 +663,24 @@
       "untranslated": "OCR · Untranslated",
       "doubtful": "Doubtful",
       "translated": "Translated",
-      "protected": "Protected"
+      "protected": "Protected",
+      "approved": "Approved"
     },
     "title": "Story",
-    "translate": "Translate {{name}}"
+    "translate": "Translate {{name}}",
+    "review": {
+      "approve": "Approve",
+      "approved": "Approved",
+      "filter": "Filter by status",
+      "keepAlternative": "Keep as alternative",
+      "useAlternative": "Use this alternative",
+      "dropAlternative": "Drop alternative",
+      "issue": {
+        "inconsistent": "Same source, different translation",
+        "glossary": "Glossary term not applied",
+        "sameAsSource": "Same as source"
+      }
+    }
   },
   "styles": {
     "clearOverrides": "Clear overrides",

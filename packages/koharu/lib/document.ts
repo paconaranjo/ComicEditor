@@ -1,4 +1,4 @@
-import type { Layer, LayerId, Text } from '@koharu/ipc/protocol'
+import type { GlossaryTerm, Layer, LayerId, Text } from '@koharu/ipc/protocol'
 
 export type TextLayer = Extract<Layer, { kind: 'text' }>
 export type BlockLayer = Extract<Layer, { kind: 'block' }>
@@ -193,15 +193,66 @@ export function plainText(text: Text | null | undefined): string {
 
 /** A block's review state, derived from what it holds: locked wins as protected, then a blank
  * source is pending, a source without a translation is untranslated, a translation copied from
- * the source is doubtful, and any other translation counts as translated. There is no stored
- * approval or glossary state to show yet. */
-export type BlockStatus = 'pending' | 'untranslated' | 'doubtful' | 'translated' | 'protected'
+ * the source is doubtful, and any other translation counts as translated. A stored approval
+ * wins over all of them. */
+export type BlockStatus =
+  | 'pending'
+  | 'untranslated'
+  | 'doubtful'
+  | 'translated'
+  | 'approved'
+  | 'protected'
 
 export function blockStatus(layer: BlockLayer, locked: boolean): BlockStatus {
-  if (locked) return 'protected'
   const source = plainText(layer.source).trim()
-  if (!source) return 'pending'
   const translation = plainText(layer.translation).trim()
+  // A reviewer's approval wins over every derived state, lock included.
+  if (layer.approved && translation) return 'approved'
+  if (locked) return 'protected'
+  if (!source) return 'pending'
   if (!translation) return 'untranslated'
   return translation.toLocaleLowerCase() === source.toLocaleLowerCase() ? 'doubtful' : 'translated'
+}
+
+/** A consistency problem a reviewer should look at, beyond the block's status. */
+export type ReviewIssue = 'inconsistent' | 'glossary' | 'sameAsSource'
+
+const normalized = (text: string) => text.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+
+/** The issues in one page's blocks: the same source translated two ways on the
+ * page, a glossary term present in the source whose target (or protected
+ * spelling) is missing from the translation, and a translation copied from
+ * its source. Approved blocks are settled and report nothing. */
+export function reviewIssues(
+  blocks: BlockLayer[],
+  glossary: GlossaryTerm[] | undefined,
+): Map<LayerId, ReviewIssue[]> {
+  const issues = new Map<LayerId, ReviewIssue[]>()
+  const add = (id: LayerId, issue: ReviewIssue) => {
+    const held = issues.get(id) ?? []
+    if (!held.includes(issue)) issues.set(id, [...held, issue])
+  }
+  const bySource = new Map<string, Set<string>>()
+  for (const block of blocks) {
+    const source = normalized(plainText(block.source))
+    const translation = normalized(plainText(block.translation))
+    if (!source || !translation) continue
+    bySource.set(source, (bySource.get(source) ?? new Set()).add(translation))
+  }
+  for (const block of blocks) {
+    if (block.approved) continue
+    const source = plainText(block.source)
+    const translation = plainText(block.translation)
+    if (!source.trim() || !translation.trim()) continue
+    if ((bySource.get(normalized(source))?.size ?? 0) > 1) add(block.id, 'inconsistent')
+    if (normalized(source) === normalized(translation)) add(block.id, 'sameAsSource')
+    for (const term of glossary ?? []) {
+      if (!normalized(source).includes(normalized(term.source))) continue
+      const wanted = term.protected ? term.source : (term.target ?? '')
+      if (wanted && !normalized(translation).includes(normalized(wanted))) {
+        add(block.id, 'glossary')
+      }
+    }
+  }
+  return issues
 }

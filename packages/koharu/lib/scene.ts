@@ -223,3 +223,13 @@ export function setGlossary(glossary: GlossaryTerm[]): Promise<Change> {
 export function setMemory(memory: MemoryEntry[]): Promise<Change> {
   return edit('set_memory', [{ op: 'update_meta', patch: { memory } }])
 }
+
+/** Marks a block's translation approved, or takes the approval back. */
+export function setApproved(layer: LayerId, approved: boolean): Promise<Change> {
+  return edit('update_layer', [{ op: 'update_layer', layer, patch: { approved } }])
+}
+
+/** Replaces a block's kept alternative translations. */
+export function setAlternatives(layer: LayerId, alternatives: string[]): Promise<Change> {
+  return edit('update_layer', [{ op: 'update_layer', layer, patch: { alternatives } }])
+}

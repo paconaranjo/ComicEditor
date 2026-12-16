@@ -663,10 +663,24 @@
       "untranslated": "OCR · Çevrilmedi",
       "doubtful": "Şüpheli",
       "translated": "Çevrildi",
-      "protected": "Korumalı"
+      "protected": "Korumalı",
+      "approved": "Onaylandı"
     },
     "title": "Hikâye",
-    "translate": "{{name}} öğesini çevir"
+    "translate": "{{name}} öğesini çevir",
+    "review": {
+      "approve": "Onayla",
+      "approved": "Onaylandı",
+      "filter": "Duruma göre filtrele",
+      "keepAlternative": "Alternatif olarak sakla",
+      "useAlternative": "Bu alternatifi kullan",
+      "dropAlternative": "Alternatifi kaldır",
+      "issue": {
+        "inconsistent": "Aynı kaynak, farklı çeviri",
+        "glossary": "Sözlük terimi uygulanmamış",
+        "sameAsSource": "Kaynakla aynı"
+      }
+    }
   },
   "styles": {
     "clearOverrides": "Geçersiz kılmaları temizle",

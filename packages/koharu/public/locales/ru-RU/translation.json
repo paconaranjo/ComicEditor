@@ -663,10 +663,24 @@
       "untranslated": "OCR · Не переведено",
       "doubtful": "Сомнительно",
       "translated": "Переведено",
-      "protected": "Защищено"
+      "protected": "Защищено",
+      "approved": "Одобрено"
     },
     "title": "Сценарий",
-    "translate": "Перевести {{name}}"
+    "translate": "Перевести {{name}}",
+    "review": {
+      "approve": "Одобрить",
+      "approved": "Одобрено",
+      "filter": "Фильтр по состоянию",
+      "keepAlternative": "Сохранить как вариант",
+      "useAlternative": "Использовать этот вариант",
+      "dropAlternative": "Убрать вариант",
+      "issue": {
+        "inconsistent": "Тот же оригинал, другой перевод",
+        "glossary": "Термин глоссария не применён",
+        "sameAsSource": "Как оригинал"
+      }
+    }
   },
   "styles": {
     "clearOverrides": "Сбросить переопределения",

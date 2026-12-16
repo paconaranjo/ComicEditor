@@ -2,7 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query'
 import { defaultRangeExtractor, observeElementRect, useVirtualizer } from '@tanstack/react-virtual'
-import { Languages, MoreHorizontal } from 'lucide-react'
+import { Check, Languages, MoreHorizontal, Plus, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -16,12 +16,14 @@ import {
   isLockedLayer,
   isTextLayer,
   plainText,
+  reviewIssues,
   type BlockLayer,
+  type ReviewIssue,
   type BlockStatus,
   type TextLayer,
 } from '@/lib/document'
 import { send, usePageStory, useProject } from '@/lib/queries'
-import { deleteLayers, setSourceText, setText } from '@/lib/scene'
+import { deleteLayers, setAlternatives, setApproved, setSourceText, setText } from '@/lib/scene'
 import { useKoharuStore } from '@/lib/store'
 import { commands, type LayerId, type PageId } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
@@ -51,6 +53,7 @@ export function StoryPanel() {
   // The page holding the focused field, kept mounted while it scrolls away, so an edit in
   // progress, or a composition, isn't lost with its field.
   const [focused, setFocused] = useState<PageId | null>(null)
+  const [filter, setFilter] = useState<BlockStatus | null>(null)
   const focusedIndex = pages.findIndex((page) => page.id === focused)
   const virtualizer = useVirtualizer({
     count: pages.length,
@@ -103,7 +106,16 @@ export function StoryPanel() {
       <MemoryPanel />
       <div className='flex flex-wrap gap-1 px-2 pt-2' aria-label={t('story.title')}>
         {statusOrder.map((status) => (
-          <StatusChip key={status} status={status} />
+          <button
+            key={status}
+            type='button'
+            aria-pressed={filter === status}
+            title={t('story.review.filter')}
+            className={filter && filter !== status ? 'opacity-40' : undefined}
+            onClick={() => setFilter(filter === status ? null : status)}
+          >
+            <StatusChip status={status} />
+          </button>
         ))}
       </div>
       <ScrollArea
@@ -132,6 +144,7 @@ export function StoryPanel() {
                 }}
               >
                 <StoryPage
+                  filter={filter}
                   page={page.id}
                   number={item.index + 1}
                   shown={page.id === shown}
@@ -161,11 +174,13 @@ function useShowPage() {
 
 /** A page's heading, which shows the page, and its texts, read when the list first reaches it. */
 function StoryPage({
+  filter,
   page,
   number,
   shown,
   measure,
 }: {
+  filter: BlockStatus | null
   page: PageId
   number: number
   shown: boolean
@@ -173,6 +188,7 @@ function StoryPage({
 }) {
   const { t } = useTranslation()
   const data = usePageStory(page).data
+  const glossary = useProject().data?.meta.glossary
   const show = useShowPage()
   // The scene's order, each text found in the page as it shows; one the page doesn't have yet,
   // between the two reads of a change, waits for the next.
@@ -187,6 +203,15 @@ function StoryPage({
           })
         : [],
     [data],
+  )
+
+  const issues = useMemo(
+    () =>
+      reviewIssues(
+        texts.flatMap(({ layer }) => (isBlockLayer(layer) ? [layer] : [])),
+        glossary,
+      ),
+    [texts, glossary],
   )
 
   // Measured once its texts are in, so their height is the page's first measurement, which the
@@ -207,16 +232,19 @@ function StoryPage({
           {t('navigator.pageNumber', { number })}
         </Button>
       </h3>
-      {texts.map(({ layer, locked }, index) => (
-        <StoryText
-          key={layer.id}
-          page={page}
-          shown={shown}
-          number={index + 1}
-          layer={layer}
-          locked={locked}
-        />
-      ))}
+      {texts.map(({ layer, locked }, index) =>
+        filter && (!isBlockLayer(layer) || blockStatus(layer, locked) !== filter) ? null : (
+          <StoryText
+            key={layer.id}
+            page={page}
+            shown={shown}
+            number={index + 1}
+            layer={layer}
+            locked={locked}
+            issues={isBlockLayer(layer) ? (issues.get(layer.id) ?? []) : []}
+          />
+        ),
+      )}
       {data && texts.length === 0 && (
         <p className='px-1 text-[10px] leading-4 text-muted-foreground'>{t('story.noText')}</p>
       )}
@@ -229,6 +257,7 @@ const statusOrder: BlockStatus[] = [
   'protected',
   'doubtful',
   'translated',
+  'approved',
   'pending',
 ]
 
@@ -237,6 +266,7 @@ const statusStyles: Record<BlockStatus, string> = {
   protected: 'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300',
   doubtful: 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-200',
   translated: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  approved: 'border-emerald-600/60 bg-emerald-500/25 text-emerald-800 dark:text-emerald-200',
   pending: 'border-zinc-500/30 bg-zinc-500/10 text-zinc-600 dark:text-zinc-300',
 }
 
@@ -245,6 +275,7 @@ const statusDots: Record<BlockStatus, string> = {
   protected: 'bg-blue-500',
   doubtful: 'bg-amber-500',
   translated: 'bg-emerald-500',
+  approved: 'bg-emerald-600',
   pending: 'bg-zinc-400',
 }
 
@@ -290,6 +321,7 @@ function StoryText({
   number,
   layer,
   locked,
+  issues,
 }: {
   page: PageId
   /** Its page is the one the canvas shows. */
@@ -297,6 +329,7 @@ function StoryText({
   number: number
   layer: BlockLayer | TextLayer
   locked: boolean
+  issues: ReviewIssue[]
 }) {
   const { t } = useTranslation()
   const ids = isBlockLayer(layer)
@@ -437,6 +470,88 @@ function StoryText({
               value={plainText(layer.translation)}
               onCommit={(text) => send(setText, layer.id, text)}
             />
+            <div className='flex flex-wrap items-center gap-1 px-0.5'>
+              <Button
+                type='button'
+                variant={layer.approved ? 'default' : 'outline'}
+                size='xs'
+                className='h-5 px-1.5 text-[9px]'
+                aria-pressed={Boolean(layer.approved)}
+                disabled={locked || !plainText(layer.translation).trim()}
+                onClick={() => send(setApproved, layer.id, !layer.approved)}
+              >
+                <Check className='size-3' />
+                {t(layer.approved ? 'story.review.approved' : 'story.review.approve')}
+              </Button>
+              {issues.map((issue) => (
+                <span
+                  key={issue}
+                  className='inline-flex items-center rounded-full border border-amber-500/50 bg-amber-500/10 px-1.5 py-px text-[9px] leading-3 font-medium text-amber-800 dark:text-amber-200'
+                >
+                  {t(`story.review.issue.${issue}`)}
+                </span>
+              ))}
+              <Button
+                type='button'
+                variant='ghost'
+                size='xs'
+                className='h-5 px-1 text-[9px] text-muted-foreground'
+                disabled={
+                  locked ||
+                  !plainText(layer.translation).trim() ||
+                  (layer.alternatives ?? []).includes(plainText(layer.translation))
+                }
+                onClick={() =>
+                  send(setAlternatives, layer.id, [
+                    ...(layer.alternatives ?? []),
+                    plainText(layer.translation),
+                  ])
+                }
+              >
+                <Plus className='size-3' />
+                {t('story.review.keepAlternative')}
+              </Button>
+            </div>
+            {(layer.alternatives ?? []).map((alternative) => (
+              <div key={alternative} className='flex items-center gap-1 px-0.5'>
+                <button
+                  type='button'
+                  className='min-w-0 flex-1 truncate rounded-md border border-dashed px-1.5 py-0.5 text-left text-[11px] text-muted-foreground hover:text-foreground'
+                  title={t('story.review.useAlternative')}
+                  disabled={locked}
+                  onClick={async () => {
+                    const current = plainText(layer.translation)
+                    await send(setText, layer.id, alternative)
+                    await send(
+                      setAlternatives,
+                      layer.id,
+                      (layer.alternatives ?? [])
+                        .filter((kept) => kept !== alternative)
+                        .concat(current && current !== alternative ? [current] : []),
+                    )
+                  }}
+                >
+                  {alternative}
+                </button>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
+                  className='size-5'
+                  aria-label={t('story.review.dropAlternative')}
+                  disabled={locked}
+                  onClick={() =>
+                    send(
+                      setAlternatives,
+                      layer.id,
+                      (layer.alternatives ?? []).filter((kept) => kept !== alternative),
+                    )
+                  }
+                >
+                  <X className='size-3' />
+                </Button>
+              </div>
+            ))}
           </>
         ) : (
           <CommitTextarea
