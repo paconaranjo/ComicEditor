@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities required by the trusted Koharu editor UI.",
+  "description": "Capabilities required by the trusted ComicEditor editor UI.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -16,7 +16,6 @@
     "core:window:allow-set-progress-bar",
     "opener:default",
     "process:default",
-    "sentry:default",
-    "updater:default"
+    "sentry:default"
   ]
 }

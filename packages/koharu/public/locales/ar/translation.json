@@ -310,7 +310,6 @@
   "menu": {
     "about": "عن البرنامج",
     "actualSize": "100%",
-    "checkForUpdates": "التحقق من وجود تحديثات",
     "closeProject": "إغلاق المشروع",
     "delete": "حذف المحدّد",
     "discord": "Discord",
@@ -746,29 +745,6 @@
     "text": "نص",
     "tolerance": "التفاوت",
     "toleranceValue": "التفاوت: {{tolerance}}"
-  },
-  "updater": {
-    "available": {
-      "description": "Koharu <strong>{{version}}</strong> جاهز للتثبيت",
-      "title": "يتوفّر تحديث"
-    },
-    "close": "إغلاق",
-    "downloading": {
-      "subtitle": "Koharu {{version}}",
-      "title": "جارٍ تنزيل التحديث…"
-    },
-    "error": {
-      "description": "حدث خطأ أثناء التحديث",
-      "title": "فشل التحديث"
-    },
-    "later": "لاحقًا",
-    "latest": {
-      "description": "Koharu <strong>{{version}}</strong> هو أحدث إصدار",
-      "title": "لا توجد تحديثات"
-    },
-    "noNotes": "لا توجد ملاحظات إصدار.",
-    "retry": "إعادة المحاولة",
-    "update": "تحديث"
   },
   "window": {
     "close": "إغلاق",

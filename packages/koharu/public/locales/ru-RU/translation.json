@@ -310,7 +310,6 @@
   "menu": {
     "about": "О программе",
     "actualSize": "100%",
-    "checkForUpdates": "Проверить обновления",
     "closeProject": "Закрыть проект",
     "delete": "Удалить выбранное",
     "discord": "Discord",
@@ -746,29 +745,6 @@
     "text": "Текст",
     "tolerance": "Допуск",
     "toleranceValue": "Допуск: {{tolerance}}"
-  },
-  "updater": {
-    "available": {
-      "description": "Koharu <strong>{{version}}</strong> готов к установке",
-      "title": "Доступно обновление"
-    },
-    "close": "Закрыть",
-    "downloading": {
-      "subtitle": "Koharu {{version}}",
-      "title": "Загрузка обновления…"
-    },
-    "error": {
-      "description": "Что-то пошло не так во время обновления",
-      "title": "Ошибка обновления"
-    },
-    "later": "Позже",
-    "latest": {
-      "description": "Koharu <strong>{{version}}</strong> — последняя версия",
-      "title": "Обновлений нет"
-    },
-    "noNotes": "Примечания к выпуску отсутствуют.",
-    "retry": "Повторить",
-    "update": "Обновить"
   },
   "window": {
     "close": "Закрыть",
