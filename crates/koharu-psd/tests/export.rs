@@ -96,7 +96,10 @@ fn poster() -> (tempfile::TempDir, Session, koharu_scene::PageId) {
     ops.extend(translate("$first", "First line", 145.0));
     ops.extend(translate("$second", "Second line", 110.0));
     ops.extend(translate("$free", "Free line", 5.0));
-    // Locked last: a locked layer takes no more writes.
+    // Locked last: a locked layer takes no more writes. The first block is
+    // approved and locked, so its translation layer carries both marks.
+    ops.push(json!({"op": "update_layer", "layer": "$first", "patch": {"approved": true}}));
+    ops.push(json!({"op": "update_layer", "layer": "$first", "patch": {"locked": true}}));
     ops.push(json!({"op": "update_layer", "layer": "$paint", "patch": {"locked": true}}));
     let change = session
         .apply(Edit {
@@ -174,22 +177,22 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
             "</Layer group>",
             "Balloon outline",
             "</Layer group>",
-            "Clean-up",
-            "最初",
-            "First line",
-            "First",
+            "Clean-up #1",
+            "#1 \u{b7} 最初",
+            "#1 \u{2713} \u{1f512}",
+            "#1",
             "</Layer group>",
-            "Clean-up",
-            "二番目",
-            "Second line",
-            "Second",
+            "Clean-up #2",
+            "#2 \u{b7} 二番目",
+            "#2",
+            "#2",
             "Speech",
             "Panel",
             "</Layer group>",
-            "Clean-up",
-            "自由",
-            "Free line",
-            "Free",
+            "Clean-up #3",
+            "#3 \u{b7} 自由",
+            "#3",
+            "#3",
         ]
     );
     assert!(file.layers()[0].is_visible());
@@ -297,7 +300,7 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
     let first_cleanup = file
         .layers()
         .iter()
-        .position(|record| record.name() == "最初")
+        .position(|record| record.name() == "#1 \u{b7} 最初")
         .map(|at| &file.layers()[at - 1])
         .expect("the first block's clean-up");
     let MaskData::Mask(mask) = &first_cleanup.mask else {
@@ -312,15 +315,17 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
         ),
         (150, 20, 180, 60)
     );
-    for (source, translation) in [
-        ("最初", "First line"),
-        ("二番目", "Second line"),
-        ("自由", "Free line"),
+    for (number, source, translation, layer) in [
+        (1, "最初", "First line", "#1 \u{2713} \u{1f512}"),
+        (2, "二番目", "Second line", "#2"),
+        (3, "自由", "Free line", "#3"),
     ] {
-        let source_record = record(&file, source);
+        let source_record = record(&file, &format!("#{number} \u{b7} {source}"));
         assert!(!source_record.is_visible(), "{source}");
         assert_eq!(words(source_record), source);
-        let translation_record = record(&file, translation);
+        // The translation layer is the first `#N` from the bottom; its
+        // folder, also `#N`, follows it.
+        let translation_record = record(&file, layer);
         assert!(translation_record.is_visible());
         assert_eq!(words(translation_record), translation);
     }
