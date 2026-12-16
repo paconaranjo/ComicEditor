@@ -168,6 +168,8 @@ pub enum Op {
     /// is `{"glossary": [{"source": "Abe", "target": "Abejorro"},
     /// {"source": "TITAN", "protected": true}]}`: a term is always
     /// translated as its target, a protected one kept exactly as written.
+    /// The translation memory is `{"memory": [{"source": "Wait!",
+    /// "target": "¡Espera!"}]}`: a repeated text reuses its entry.
     UpdateMeta {
         #[schemars(with = "Map<String, Value>")]
         patch: Value,

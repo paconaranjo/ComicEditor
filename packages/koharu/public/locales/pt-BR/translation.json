@@ -643,6 +643,19 @@
       "hint": "Um termo por linha ao importar: origem, tabulação, tradução; !origem mantém sem traduzir.",
       "empty": "Nenhum termo ainda. Nomes adicionados aqui são traduzidos igual em cada página."
     },
+    "memory": {
+      "title": "Memória de tradução",
+      "source": "Original",
+      "target": "Tradução",
+      "filter": "Filtrar entradas",
+      "remove": "Remover entrada",
+      "clear": "Apagar tudo",
+      "import": "Importar",
+      "export": "Exportar",
+      "more": "…e mais {{count}}; filtre para restringir.",
+      "hint": "As traduções consolidadas ficam guardadas aqui. Uma linha repetida reutiliza sua entrada; ao importar, uma entrada por linha: original, tabulação, tradução.",
+      "empty": "Nada guardado ainda. As traduções se consolidam aqui ao traduzir páginas e as linhas repetidas as reutilizam."
+    },
     "noText": "Não há texto nesta página.",
     "sfx": "Efeito sonoro",
     "status": {
