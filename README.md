@@ -1,95 +1,85 @@
-<h1 align="center">Koharu</h1>
+<h1 align="center">ComicEditor</h1>
 
-<p align="center">ML-powered manga translator, written in <b>Rust</b>.</p>
-
-<p align="center">
-<a href="https://github.com/koharu-rs/koharu/releases/latest" target="_blank"><img alt="GitHub Downloads (all assets, all releases)" src="https://img.shields.io/github/downloads/koharu-rs/koharu/total?style=for-the-badge&link=https%3A%2F%2Fgithub.com%2Fkoharu-rs%2Fkoharu%2Freleases%2Flatest"></a>
-</p>
+<p align="center">Editor y traductor de cómics y manga con aprendizaje automático, escrito en <b>Rust</b>.</p>
 
 <p align="center">
-<a href="https://trendshift.io/repositories/20649" target="_blank"><img src="https://trendshift.io/api/badge/repositories/20649" alt="koharu-rs%2Fkoharu | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+<a href="https://koharu.rs/installation" target="_blank">Primeros pasos</a> · <a href="https://koharu.rs/" target="_blank">Documentación de Koharu</a> · <a href="https://github.com/koharu-rs/koharu" target="_blank">Proyecto original</a> · <a href="https://discord.gg/mHvHkxGnUY" target="_blank">Discord de Koharu</a>
 </p>
 
-<p align="center">
-<a href="https://koharu.rs/installation" target="_blank">Getting Started</a> · <a href="https://koharu.rs/" target="_blank">Docs</a> · <a href="https://github.com/koharu-rs/koharu/issues" target="_blank">Bug reports</a> · <a href="https://discord.gg/mHvHkxGnUY" target="_blank">Discord</a>
-</p>
+**ComicEditor** es un fork de [Koharu](https://github.com/koharu-rs/koharu), el traductor de manga local creado por Mayo Takanashi y sus colaboradores. Este fork adapta el proyecto a un flujo de edición de cómics en español, conservando la base, la atribución y la licencia del proyecto original. Los nombres internos del código, los modelos y los comandos siguen siendo los de Koharu por ahora.
 
-<p align="center">
-<a href="https://koharu.rs/ja" target="_blank">日本語</a> | <a href="https://koharu.rs/zh" target="_blank">简体中文</a>
-</p>
-
-Koharu introduces a local-first workflow for manga translation, utilizing the power of ML to automate the process. It combines the capabilities of object detection, OCR, inpainting, and LLMs to create a seamless translation experience.
+ComicEditor propone un flujo de traducción de manga y cómics centrado en el equipo local, usando aprendizaje automático para automatizar el proceso. Combina detección de objetos, OCR, relleno generativo (*inpainting*) y modelos de lenguaje (LLM) para ofrecer una experiencia de traducción fluida.
 
 > [!NOTE]
-> Koharu runs its vision models and LLMs **locally** on your machine to keep your data private and secure.
+> Los modelos de visión y los LLM se ejecutan **localmente** en tu equipo para mantener tus datos privados y seguros.
 
 ---
 
-![screenshot](packages/docs/screenshot.png)
+![captura de pantalla](packages/docs/screenshot.png)
 
 > [!NOTE]
-> Join our [Discord server](https://discord.gg/mHvHkxGnUY) for support and discussion.
+> Únete al [servidor de Discord de Koharu](https://discord.gg/mHvHkxGnUY) para soporte y debate sobre el proyecto original.
 
-## Features
+## Funciones
 
-- [Projects](https://koharu.rs/guides/projects) from PNG, JPEG, WebP, AVIF, and JPEG XL images, archives, and PDFs, with long webtoon strips cut into pages and embedded ICC profiles, such as Adobe RGB, converted to sRGB
-- [Gallery](https://koharu.rs/guides/gallery) for finding series on built-in manga sites and opening a chapter as a project
-- [Selective pipeline](https://koharu.rs/guides/processing) for detection, OCR, translation, and inpainting at page or project scope
-- [Detection, segmentation, and OCR](https://koharu.rs/models/vision) for panels, speech bubbles, text, and sound effects, reading Japanese, Chinese, Korean, and English manga text
-- [Local GGUF inference and hosted providers](https://koharu.rs/models/providers) for LLM translation, including ChatGPT, GitHub Copilot, and Grok sign-in
-- [Generative inpainting](https://koharu.rs/guides/cleanup) for source-text removal and artwork reconstruction
-- [Proofreading](https://koharu.rs/guides/review) for correcting OCR and translation output
-- [GPU-based canvas](https://koharu.rs/guides/canvas) with Photoshop-style tools, from Lasso and Magic Wand to Clone Stamp, and pen pressure, for cleanup, text placement, and page composition
-- [Multilingual text shaping and layout](https://koharu.rs/guides/typesetting) with automatic fitting, font fallback, vertical CJK, ruby, and right-to-left text
-- [PNG, JPEG, WebP, AVIF, JPEG XL, CBZ, PDF, and layered PSD export](https://koharu.rs/guides/export) for flattened delivery and layered editing
-- [Reader](https://koharu.rs/guides/reader) for reading a project as a book, two pages at a time
-- [Agent-driven workflow](https://koharu.rs/agent/projects) with an [MCP server](https://koharu.rs/agent/setup) for AI agents
+- [Proyectos](https://koharu.rs/guides/projects) desde imágenes PNG, JPEG, WebP, AVIF y JPEG XL, archivos comprimidos y PDF, con tiras largas de webtoon cortadas en páginas y perfiles ICC incrustados, como Adobe RGB, convertidos a sRGB
+- [Galería](https://koharu.rs/guides/gallery) para buscar series en sitios de manga integrados y abrir un capítulo como proyecto
+- [Proceso selectivo](https://koharu.rs/guides/processing) de detección, OCR, traducción y relleno, por página o por proyecto completo
+- [Detección, segmentación y OCR](https://koharu.rs/models/vision) de viñetas, globos de diálogo, texto y efectos de sonido, con lectura de texto de manga en japonés, chino, coreano e inglés
+- [Inferencia local GGUF y proveedores alojados](https://koharu.rs/models/providers) para traducción con LLM, incluido el inicio de sesión con ChatGPT, GitHub Copilot y Grok
+- [Relleno generativo](https://koharu.rs/guides/cleanup) para eliminar el texto original y reconstruir el dibujo
+- [Revisión](https://koharu.rs/guides/review) para corregir el OCR y el resultado de la traducción
+- [Lienzo acelerado por GPU](https://koharu.rs/guides/canvas) con herramientas estilo Photoshop, desde lazo y varita mágica hasta tampón de clonar, con presión de lápiz, para limpieza, colocación de texto y composición de página
+- [Formación y maquetación de texto multilingüe](https://koharu.rs/guides/typesetting) con ajuste automático, fuentes de reserva, CJK vertical, ruby y texto de derecha a izquierda
+- [Exportación a PNG, JPEG, WebP, AVIF, JPEG XL, CBZ, PDF y PSD por capas](https://koharu.rs/guides/export), para entrega aplanada y edición por capas
+- [Lector](https://koharu.rs/guides/reader) para leer un proyecto como un libro, de dos en dos páginas
+- [Flujo guiado por agentes](https://koharu.rs/agent/projects) con un [servidor MCP](https://koharu.rs/agent/setup) para agentes de IA
 
-## Hardware Acceleration
+## Aceleración por hardware
 
-Koharu supports CUDA on Windows and Linux, ROCm / HIP on x86-64 Windows and Linux, Metal on Apple silicon, and Vulkan on Windows and Linux out of the box. See [Runtime and hardware requirements](https://koharu.rs/hardware) for model-specific guidance.
+Se admite CUDA en Windows y Linux, ROCm / HIP en Windows y Linux x86-64, Metal en Apple silicon y Vulkan en Windows y Linux de serie. Consulta [Requisitos de ejecución y hardware](https://koharu.rs/hardware) para la guía por modelo.
 
 ### CUDA
 
-CUDA 13.3 requires an NVIDIA Turing-class or newer GPU and an R610 or newer driver. Check NVIDIA's official [CUDA toolkit, driver, and architecture matrix](https://docs.nvidia.com/datacenter/tesla/drivers/cuda-toolkit-driver-and-architecture-matrix.html) and install the [latest NVIDIA driver](https://www.nvidia.com/en-us/drivers/).
+CUDA 13.3 requiere una GPU NVIDIA de clase Turing o posterior y un controlador R610 o posterior. Consulta la [matriz oficial de CUDA, controladores y arquitecturas de NVIDIA](https://docs.nvidia.com/datacenter/tesla/drivers/cuda-toolkit-driver-and-architecture-matrix.html) e instala el [controlador NVIDIA más reciente](https://www.nvidia.com/en-us/drivers/).
 
 ### ROCm / HIP
 
-ROCm 10.1 support depends on the exact AMD GPU, operating system, and driver combination. Check AMD's official [ROCm 10.1.0 compatibility matrix](https://rocm.docs.amd.com/en/docs-10.1.0/compatibility/compatibility-matrix.html) and install a compatible [AMD driver](https://www.amd.com/en/support).
+La compatibilidad de ROCm 10.1 depende de la combinación exacta de GPU AMD, sistema operativo y controlador. Consulta la [matriz oficial de compatibilidad de ROCm 10.1.0](https://rocm.docs.amd.com/en/docs-10.1.0/compatibility/compatibility-matrix.html) e instala un [controlador AMD compatible](https://www.amd.com/en/support).
 
 ### Metal
 
-Metal is available on Apple silicon Macs.
+Metal está disponible en Mac con Apple silicon.
 
 ### Vulkan
 
-Vulkan is available on Windows and Linux as an alternative to CUDA and ROCm / HIP. With Vulkan, some models still fall back to the CPU, which is slower.
+Vulkan está disponible en Windows y Linux como alternativa a CUDA y ROCm / HIP. Con Vulkan, algunos modelos siguen recurriendo a la CPU, lo que es más lento.
 
-## Machine Learning Models
+## Modelos de aprendizaje automático
 
-Koharu uses separate models for detection, OCR, inpainting, and translation. [Vision and inpainting](https://koharu.rs/models/vision) and [translation](https://koharu.rs/models/translation) have separate model settings.
+Se usan modelos separados para detección, OCR, relleno y traducción. [Visión y relleno](https://koharu.rs/models/vision) y [traducción](https://koharu.rs/models/translation) tienen ajustes de modelo separados.
 
-### Computer Vision Models
+### Modelos de visión por computadora
 
-Detection, OCR, and inpainting models are selected separately.
+Los modelos de detección, OCR y relleno se seleccionan por separado.
 
-#### Detection and Layout
+#### Detección y maquetación
 
-The detection model finds panels, speech bubbles, text, and sound effects, with a mask over each text's glyphs.
+El modelo de detección encuentra viñetas, globos de diálogo, texto y efectos de sonido, con una máscara sobre los glifos de cada texto.
 
 - [Koharu Layout HighRes](https://huggingface.co/mayocream/koharu-layout-highres)
 
 #### OCR
 
-OCR reads source text from detected regions.
+El OCR lee el texto original de las regiones detectadas.
 
 - [manga-ocr-ar-experimental](https://huggingface.co/muscgab/manga-ocr-ar-experimental)
 - [Baberu OCR](https://huggingface.co/genshiai-daichi/baberu-ocr)
 - [Hayai OCR](https://huggingface.co/JustANormalTinkerer/hayai-ocr-v2.7-supernova)
 
-#### Inpainting
+#### Relleno (*inpainting*)
 
-Inpainting reconstructs the image behind source text before the translation is rendered.
+El relleno reconstruye la imagen detrás del texto original antes de renderizar la traducción.
 
 - [LaMa](https://huggingface.co/mayocream/lama-manga)
 - [FLUX.3 Image Klein](https://huggingface.co/unsloth/flux-3-image-klein-GGUF)
@@ -97,17 +87,17 @@ Inpainting reconstructs the image behind source text before the translation is r
 - [Qwen-Image 2.1 Uncensored](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)
 - [Ideogram 4.6 dev](https://huggingface.co/leejet/Ideogram-4.6-dev-GGUF)
 
-### Large Language Models
+### Modelos de lenguaje grandes (LLM)
 
-Translation can use a local language model or a remote API.
+La traducción puede usar un modelo de lenguaje local o una API remota.
 
-#### Translation Models
+#### Modelos de traducción
 
-- [Index-Translate](https://huggingface.co/collections/IndexTeam/index-translate): 2B, 9B, 35B-A3B preview
+- [Index-Translate](https://huggingface.co/collections/IndexTeam/index-translate): 2B, 9B, 35B-A3B (vista previa)
 - [Hy-MT3](https://huggingface.co/collections/tencent/hy-mt3): 1.8B, 7B, 30B-A3B
 - [PLaMo 3 Translate](https://huggingface.co/collections/pfnet/plamo-3-translate): 0.8B, 2B, 8B, 31B
 
-#### General-Purpose Local Models
+#### Modelos locales de uso general
 
 - [LFM3](https://huggingface.co/collections/LiquidAI/lfm3): 1.7B
 - [Gemma 4 QAT](https://huggingface.co/collections/unsloth/gemma-4-qat): E2B, E4B, 12B, 26B-A4B, 31B
@@ -116,29 +106,29 @@ Translation can use a local language model or a remote API.
 - [Qwen 3.8](https://huggingface.co/collections/unsloth/qwen38): 27B
 - [Qwen 4](https://huggingface.co/collections/unsloth/qwen4): 35B-A3B
 
-#### Uncensored Local Models
+#### Modelos locales sin censura
 
-[HauhauCS](https://huggingface.co/HauhauCS)'s uncensored Gemma 4 (E2B, E4B, 12B, 26B-A4B, 31B), Qwen 3.5 (2B, 4B, 9B), Qwen 3.6 (27B, 35B-A3B), Qwen 3.8 (27B), and Qwen 4 (35B-A3B).
+Gemma 4 (E2B, E4B, 12B, 26B-A4B, 31B), Qwen 3.5 (2B, 4B, 9B), Qwen 3.6 (27B, 35B-A3B), Qwen 3.8 (27B) y Qwen 4 (35B-A3B) sin censura de [HauhauCS](https://huggingface.co/HauhauCS).
 
-#### Cloud Providers (BYOK)
+#### Proveedores en la nube (con tu propia clave)
 
-Hosted LLM providers with an API key: [OpenAI](https://platform.openai.com/), [Anthropic](https://www.anthropic.com/api), [Google Gemini](https://ai.google.dev/), [xAI](https://docs.x.ai/developers), [DeepSeek](https://platform.deepseek.com/), [MiniMax](https://platform.minimax.io/), [Moonshot AI](https://platform.kimi.ai/), [Z.ai](https://docs.z.ai/), [Mistral AI](https://docs.mistral.ai/), [Xiaomi MiMo](https://platform.xiaomimimo.com/), [Cohere](https://docs.cohere.com/), [OpenRouter](https://openrouter.ai/), [OpenCode Zen](https://opencode.ai/zen), [OpenCode Go](https://opencode.ai/go), [Groq](https://console.groq.com/docs), [Together AI](https://docs.together.ai/), [Hugging Face](https://huggingface.co/docs/inference-providers), [Venice](https://docs.venice.ai/), and [Doubleword](https://docs.doubleword.ai/).
+Proveedores LLM alojados con clave API: [OpenAI](https://platform.openai.com/), [Anthropic](https://www.anthropic.com/api), [Google Gemini](https://ai.google.dev/), [xAI](https://docs.x.ai/developers), [DeepSeek](https://platform.deepseek.com/), [MiniMax](https://platform.minimax.io/), [Moonshot AI](https://platform.kimi.ai/), [Z.ai](https://docs.z.ai/), [Mistral AI](https://docs.mistral.ai/), [Xiaomi MiMo](https://platform.xiaomimimo.com/), [Cohere](https://docs.cohere.com/), [OpenRouter](https://openrouter.ai/), [OpenCode Zen](https://opencode.ai/zen), [OpenCode Go](https://opencode.ai/go), [Groq](https://console.groq.com/docs), [Together AI](https://docs.together.ai/), [Hugging Face](https://huggingface.co/docs/inference-providers), [Venice](https://docs.venice.ai/) y [Doubleword](https://docs.doubleword.ai/).
 
-Subscriptions with sign-in: ChatGPT, [GitHub Copilot](https://github.com/features/copilot), and Grok with a SuperGrok or X Premium plan.
+Suscripciones con inicio de sesión: ChatGPT, [GitHub Copilot](https://github.com/features/copilot) y Grok con un plan SuperGrok o X Premium.
 
-#### Self-Hosted Providers
+#### Proveedores autoalojados
 
-Ollama and LM Studio, at their local addresses or a base URL you set, and one OpenAI-compatible endpoint at its base URL.
+Ollama y LM Studio, en sus direcciones locales o en una URL base que definas, y un punto de conexión compatible con OpenAI en su URL base.
 
-## Installation
+## Instalación
 
-Download release builds from the [releases page](https://github.com/koharu-rs/koharu/releases/latest). [Installation requirements and first launch](https://koharu.rs/installation) vary by operating system.
+Descarga las compilaciones de lanzamiento desde la [página de lanzamientos de Koharu](https://github.com/koharu-rs/koharu/releases/latest). Los [requisitos de instalación y el primer arranque](https://koharu.rs/installation) varían según el sistema operativo.
 
-Builds are available for Windows (x64), macOS (Apple silicon), and Linux (x86-64 and ARM64).
+Hay compilaciones para Windows (x64), macOS (Apple silicon) y Linux (x86-64 y ARM64).
 
 ### WinGet
 
-Install on Windows with [winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/):
+Instala en Windows con [winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/):
 
 ```bash
 winget install --id mayocream.koharu
@@ -146,15 +136,15 @@ winget install --id mayocream.koharu
 
 ### Homebrew
 
-Install on macOS with [Homebrew](https://brew.sh/):
+Instala en macOS con [Homebrew](https://brew.sh/):
 
 ```bash
 brew install --cask koharu
 ```
 
-## Troubleshooting
+## Solución de problemas
 
-Startup, runtime, model, and provider errors are covered in [Troubleshooting](https://koharu.rs/reference/troubleshooting). Koharu writes a log file of its INFO messages and above; its location is listed in [Formats and data](https://koharu.rs/reference/data#logs). Set `RUST_LOG` to `debug` or `trace` for verbose logs in a terminal:
+Los errores de arranque, ejecución, modelos y proveedores se tratan en [Solución de problemas](https://koharu.rs/reference/troubleshooting). La aplicación escribe un archivo de registro con sus mensajes INFO y superiores; su ubicación está en [Formatos y datos](https://koharu.rs/reference/data#logs). Define `RUST_LOG` como `debug` o `trace` para registros detallados en una terminal:
 
 ```bash
 # macOS / Linux
@@ -163,58 +153,58 @@ RUST_LOG=debug koharu
 $env:RUST_LOG="debug"; koharu.exe
 ```
 
-## Development
+## Desarrollo
 
-Platform dependencies and validation commands for local builds are listed in [Development Setup](https://koharu.rs/development/setup).
+Las dependencias de plataforma y los comandos de validación para compilaciones locales están en [Configuración de desarrollo](https://koharu.rs/development/setup).
 
-### Prerequisites
+### Requisitos previos
 
-- [Rust](https://www.rust-lang.org/tools/install) 1.97.1 or later (Rust 2024 edition)
-- [Bun](https://bun.sh/) 1.3.14 or later
-- [LLVM](https://llvm.org/) 22.1.8 or later
-- [CMake](https://cmake.org/), and [Ninja](https://ninja-build.org/) on Windows
-- [NASM](https://www.nasm.us/) on x86-64
+- [Rust](https://www.rust-lang.org/tools/install) 1.97.1 o posterior (edición Rust 2024)
+- [Bun](https://bun.sh/) 1.3.14 o posterior
+- [LLVM](https://llvm.org/) 22.1.8 o posterior
+- [CMake](https://cmake.org/) y [Ninja](https://ninja-build.org/) en Windows
+- [NASM](https://www.nasm.us/) en x86-64
 
-### Install dependencies
+### Instalar dependencias
 
 ```bash
 bun install
 ```
 
-### Development
+### Desarrollo
 
 ```bash
 bun dev
 ```
 
-### Build
+### Compilar
 
 ```bash
 bun run build
 ```
 
-The executable is written to `target/release`.
+El ejecutable se escribe en `target/release`.
 
-## Sponsorship
+## Patrocinio
 
-If Koharu is useful in your workflow, consider sponsoring the project.
+Si Koharu te resulta útil en tu flujo de trabajo, considera patrocinar el proyecto original.
 
 - [GitHub Sponsors](https://github.com/sponsors/mayocream)
 - [Patreon](https://www.patreon.com/mayocream)
 
-![sponsors](./.github/sponsorkit/sponsors.svg)
+![patrocinadores](./.github/sponsorkit/sponsors.svg)
 
-## Contributors ❤️
+## Colaboradores ❤️
 
-Thanks to all the contributors who have helped make Koharu better!
+¡Gracias a todos los colaboradores que han ayudado a mejorar Koharu!
 
 <a href="https://github.com/koharu-rs/koharu/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=koharu-rs/koharu" />
 </a>
 
-## License
+## Licencia
 
-Copyright 2025-2026 Mayo Takanashi and Koharu contributors.
+Copyright 2025-2026 Mayo Takanashi y los colaboradores de Koharu.
 
-Koharu is dual-licensed under the [MIT License](LICENSE-MIT) or the
-[Apache License, Version 2.0](LICENSE-APACHE), at your option.
+ComicEditor es un fork de Koharu. Koharu tiene doble licencia bajo la [Licencia MIT](LICENSE-MIT) o la
+[Licencia Apache, versión 2.0](LICENSE-APACHE), a tu elección.
