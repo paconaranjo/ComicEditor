@@ -1170,7 +1170,14 @@ export type Reason =
   | { kind: 'architecture'; compute_capability: number; required: number }
 
 /**  The recognizers, by id in the section and by name. */
-export type Recognizer = 'manga-ocr-ar' | 'baberu-ocr' | 'hayai-ocr'
+export type Recognizer =
+  | 'manga-ocr-ar'
+  | 'baberu-ocr'
+  | 'hayai-ocr'
+  | 'rapid-ocr'
+  | 'surya-ocr'
+  | 'vision-ocr'
+  | 'mistral-ocr'
 
 export type RecognizerConfig = {
   model?: Recognizer

@@ -9,6 +9,10 @@ export const recognizers: Record<Recognizer, string> = {
   'manga-ocr-ar': 'Manga OCR AR',
   'baberu-ocr': 'Baberu OCR',
   'hayai-ocr': 'Hayai OCR',
+  'rapid-ocr': 'RapidOCR PP-OCRv5 (occidental)',
+  'surya-ocr': 'Surya OCR (preparado)',
+  'vision-ocr': 'Qwen3-VL / GLM-OCR (preparado)',
+  'mistral-ocr': 'Mistral OCR nube BYOK (preparado)',
 }
 
 export const inpainters: Record<Inpainter, string> = {
