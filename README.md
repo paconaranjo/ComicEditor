@@ -15,7 +15,7 @@ ComicEditor propone un flujo de traducción de manga y cómics centrado en el eq
 
 ---
 
-![captura de pantalla](packages/docs/screenshot.png)
+![captura de pantalla](docs/comiceditor-blade-runner.jpg)
 
 > [!NOTE]
 > Únete al [servidor de Discord de Koharu](https://discord.gg/mHvHkxGnUY) para soporte y debate sobre el proyecto original.
