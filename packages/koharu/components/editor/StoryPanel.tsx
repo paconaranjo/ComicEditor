@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CommitTextarea } from '@/components/controls/CommitTextarea'
+import { GlossaryPanel } from '@/components/editor/GlossaryPanel'
 import {
   blockStatus,
   findLayer,
@@ -97,6 +98,7 @@ export function StoryPanel() {
   }
   return (
     <>
+      <GlossaryPanel />
       <div className='flex flex-wrap gap-1 px-2 pt-2' aria-label={t('story.title')}>
         {statusOrder.map((status) => (
           <StatusChip key={status} status={status} />

@@ -758,6 +758,21 @@ export type Memory = {
 export type Meta = {
   /**  The faces it sets in place of Preferences', by kernel, then script. */
   styles?: Partial<{ [key in Kernel]: { [key in string]: Face } }>
+  /**
+   *  The series glossary: names and terms every translation of this
+   *  project applies the same way.
+   */
+  glossary?: GlossaryTerm[]
+}
+
+/**
+ *  One glossary entry: `source` is always translated as `target`, or kept
+ *  exactly as written when `protected`, as a name or a logo is.
+ */
+export type GlossaryTerm = {
+  source: string
+  target?: string
+  protected?: boolean
 }
 
 /**  A model the translator or the agent can use, as rig's catalog describes it. */

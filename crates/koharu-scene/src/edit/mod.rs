@@ -164,7 +164,10 @@ pub enum Op {
     /// Patch (RFC 7396), as `update_layer` changes a layer, such as
     /// `{"styles": {"rounded": {"Latn": {"italic": true}}}}` for the face a
     /// kernel's style has in a script, an ISO 15924 code, which every text of
-    /// that style takes; `null` in its place clears it.
+    /// that style takes; `null` in its place clears it. The series glossary
+    /// is `{"glossary": [{"source": "Abe", "target": "Abejorro"},
+    /// {"source": "TITAN", "protected": true}]}`: a term is always
+    /// translated as its target, a protected one kept exactly as written.
     UpdateMeta {
         #[schemars(with = "Map<String, Value>")]
         patch: Value,

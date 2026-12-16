@@ -168,6 +168,7 @@
       "recognize": "OCR",
       "resize": "サイズ変更",
       "rotate": "回転",
+      "set_glossary": "用語集を編集",
       "set_locked": "ロック/ロック解除",
       "set_source_text": "原文を編集",
       "set_style": "書式を変更",
@@ -630,6 +631,20 @@
     "zoom": "ズーム"
   },
   "story": {
+    "glossary": {
+      "title": "シリーズ用語集",
+      "source": "原文",
+      "target": "訳語",
+      "protected": "訳さない",
+      "add": "用語を追加",
+      "remove": "用語を削除",
+      "import": "インポート",
+      "export": "エクスポート",
+      "hint": "インポートは1行に1用語：原文、タブ、訳語。!原文 は訳さずそのまま。",
+      "empty": "用語はまだありません。ここに追加した名前は全ページで同じ訳になります。"
+    },
+    "noText": "このページにはテキストがありません。",
+    "sfx": "効果音",
     "status": {
       "pending": "保留中",
       "untranslated": "OCR · 未翻訳",
@@ -637,8 +652,6 @@
       "translated": "翻訳済み",
       "protected": "保護中"
     },
-    "noText": "このページにはテキストがありません。",
-    "sfx": "効果音",
     "title": "ストーリー",
     "translate": "{{name}}を翻訳"
   },

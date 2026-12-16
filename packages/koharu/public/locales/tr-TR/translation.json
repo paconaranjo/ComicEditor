@@ -168,6 +168,7 @@
       "recognize": "OCR",
       "resize": "Yeniden boyutlandır",
       "rotate": "Döndür",
+      "set_glossary": "Sözlüğü düzenle",
       "set_locked": "Kilitle veya kilidi aç",
       "set_source_text": "Kaynak metni düzenle",
       "set_style": "Metin stilini değiştir",
@@ -630,6 +631,20 @@
     "zoom": "Yakınlaştırma"
   },
   "story": {
+    "glossary": {
+      "title": "Seri sözlüğü",
+      "source": "Kaynak",
+      "target": "Çeviri",
+      "protected": "Çevirme",
+      "add": "Terim ekle",
+      "remove": "Terimi kaldır",
+      "import": "İçe aktar",
+      "export": "Dışa aktar",
+      "hint": "İçe aktarırken satır başına bir terim: kaynak, sekme, çeviri; !kaynak çevrilmeden kalır.",
+      "empty": "Henüz terim yok. Buraya eklenen adlar her sayfada aynı çevrilir."
+    },
+    "noText": "Bu sayfada metin yok.",
+    "sfx": "Ses efekti",
     "status": {
       "pending": "Bekliyor",
       "untranslated": "OCR · Çevrilmedi",
@@ -637,8 +652,6 @@
       "translated": "Çevrildi",
       "protected": "Korumalı"
     },
-    "noText": "Bu sayfada metin yok.",
-    "sfx": "Ses efekti",
     "title": "Hikâye",
     "translate": "{{name}} öğesini çevir"
   },

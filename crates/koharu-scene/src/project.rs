@@ -42,6 +42,22 @@ pub struct Meta {
     #[serde(default)]
     #[specta(type = BTreeMap<Kernel, BTreeMap<String, Face>>)]
     pub styles: OrdMap<Kernel, OrdMap<Script, Face>>,
+    /// The series glossary: names and terms every translation of this
+    /// project applies the same way.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub glossary: Vec<GlossaryTerm>,
+}
+
+/// One glossary entry: `source` is always translated as `target`, or kept
+/// exactly as written when `protected`, as a name or a logo is.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct GlossaryTerm {
+    pub source: String,
+    #[serde(default)]
+    pub target: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub protected: bool,
 }
 
 /// A page: its size, the scan under it, and its layers with everything
