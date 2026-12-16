@@ -168,6 +168,7 @@
       "recognize": "Nhận dạng chữ (OCR)",
       "resize": "Đổi kích thước",
       "rotate": "Xoay",
+      "set_glossary": "Sửa bảng thuật ngữ",
       "set_locked": "Khóa hoặc mở khóa",
       "set_source_text": "Sửa văn bản gốc",
       "set_style": "Đổi kiểu chữ",
@@ -630,6 +631,20 @@
     "zoom": "Thu phóng"
   },
   "story": {
+    "glossary": {
+      "title": "Bảng thuật ngữ",
+      "source": "Nguồn",
+      "target": "Bản dịch",
+      "protected": "Không dịch",
+      "add": "Thêm thuật ngữ",
+      "remove": "Xóa thuật ngữ",
+      "import": "Nhập",
+      "export": "Xuất",
+      "hint": "Khi nhập, mỗi dòng một thuật ngữ: nguồn, tab, bản dịch; !nguồn giữ nguyên không dịch.",
+      "empty": "Chưa có thuật ngữ. Tên thêm ở đây được dịch giống nhau trên mọi trang."
+    },
+    "noText": "Trang này chưa có văn bản.",
+    "sfx": "Chữ hiệu ứng",
     "status": {
       "pending": "Đang chờ",
       "untranslated": "OCR · Chưa dịch",
@@ -637,8 +652,6 @@
       "translated": "Đã dịch",
       "protected": "Được bảo vệ"
     },
-    "noText": "Trang này chưa có văn bản.",
-    "sfx": "Chữ hiệu ứng",
     "title": "Lời thoại",
     "translate": "Dịch {{name}}"
   },

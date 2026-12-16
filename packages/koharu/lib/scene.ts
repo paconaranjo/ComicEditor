@@ -5,6 +5,7 @@ import {
   type Change,
   type CharStyle,
   type Face,
+  type GlossaryTerm,
   type Kernel,
   type Layer,
   type LayerId,
@@ -210,4 +211,9 @@ export function deletePages(pages: PageId[]): Promise<Change> {
 /** Moves a page to `index`, counted after it's taken out. */
 export function movePage(page: PageId, index: number): Promise<Change> {
   return edit('move_page', [{ op: 'move_page', page, index }])
+}
+
+/** Replaces this project's series glossary, which every translation applies. */
+export function setGlossary(glossary: GlossaryTerm[]): Promise<Change> {
+  return edit('set_glossary', [{ op: 'update_meta', patch: { glossary } }])
 }

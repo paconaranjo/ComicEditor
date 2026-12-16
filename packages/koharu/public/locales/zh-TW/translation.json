@@ -168,6 +168,7 @@
       "recognize": "OCR",
       "resize": "調整大小",
       "rotate": "旋轉",
+      "set_glossary": "編輯詞彙表",
       "set_locked": "鎖定或解鎖",
       "set_source_text": "編輯原文",
       "set_style": "變更文字樣式",
@@ -630,6 +631,20 @@
     "zoom": "縮放"
   },
   "story": {
+    "glossary": {
+      "title": "系列詞彙表",
+      "source": "原文",
+      "target": "譯文",
+      "protected": "不翻譯",
+      "add": "新增詞條",
+      "remove": "刪除詞條",
+      "import": "匯入",
+      "export": "匯出",
+      "hint": "匯入時每行一個詞條：原文、定位字元、譯文；!原文 保持不譯。",
+      "empty": "尚無詞條。在此新增的名稱在每頁都會以相同方式翻譯。"
+    },
+    "noText": "此頁面沒有文字。",
+    "sfx": "音效",
     "status": {
       "pending": "待處理",
       "untranslated": "OCR · 未翻譯",
@@ -637,8 +652,6 @@
       "translated": "已翻譯",
       "protected": "已保護"
     },
-    "noText": "此頁面沒有文字。",
-    "sfx": "音效",
     "title": "故事",
     "translate": "翻譯 {{name}}"
   },

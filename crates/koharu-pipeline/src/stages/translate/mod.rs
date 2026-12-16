@@ -24,7 +24,7 @@ use icu_locale::LocaleExpander;
 use icu_locale_core::{LanguageIdentifier, Locale, langid, subtags::language};
 use indoc::formatdoc;
 use koharu_llm::rig::{completion::Reasoning, driver::DynModel};
-use koharu_scene::{Block, LayerId, Op, PageId, Project};
+use koharu_scene::{Block, GlossaryTerm, LayerId, Op, PageId, Project};
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::{Value, json};
 use tokio::sync::OwnedMutexGuard;
@@ -82,20 +82,91 @@ impl Default for TranslatorConfig {
 /// (93ac63774d1c6939aec05e6f0f191bf90f225365, Apache-2.0), for the JSON the
 /// answer is parsed by; then the user's instructions as they wrote them,
 /// whatever their form.
-fn system(config: &TranslatorConfig) -> Result<String> {
+fn system(
+    config: &TranslatorConfig,
+    glossary: &[GlossaryTerm],
+    texts: &[String],
+) -> Result<String> {
     let template = formatdoc! {"
         Translate the manga text in each message into {target}. Each message is a page's texts as a JSON object, numbered in reading order: translate only the values, and never alter the structure or the keys. Output only the translated JSON, without any explanation.",
         target = name(&config.target)?,
     };
+    let mut prompt = template;
+    if let Some(glossary) = glossary_prompt(glossary, texts) {
+        prompt = format!("{prompt}\n\n{glossary}");
+    }
     Ok(match config.instructions.trim() {
-        "" => template,
+        "" => prompt,
         instructions => formatdoc! {"
-            {template}
+            {prompt}
 
             {instructions}",
-            template = template,
+            prompt = prompt,
             instructions = instructions,
         },
+    })
+}
+
+/// The series glossary as prompt lines, only the terms this page's texts
+/// hold, so a long glossary costs nothing on pages without its terms. A
+/// protected term stays exactly as written; another is always translated
+/// as its target.
+fn glossary_prompt(glossary: &[GlossaryTerm], texts: &[String]) -> Option<String> {
+    let lines: Vec<String> = relevant(glossary, texts)
+        .map(|term| {
+            if term.protected {
+                format!(
+                    "- Keep {:?} exactly as written; do not translate it.",
+                    term.source.trim()
+                )
+            } else {
+                format!(
+                    "- Translate {:?} as {:?}.",
+                    term.source.trim(),
+                    term.target.trim()
+                )
+            }
+        })
+        .collect();
+    (!lines.is_empty()).then(|| {
+        format!(
+            "Glossary for this series. Apply it exactly:\n{}",
+            lines.join("\n")
+        )
+    })
+}
+
+/// The glossary terms `texts` hold, matched without case; a term with no
+/// source, or no target and not protected, says nothing and is left out.
+fn relevant<'a>(
+    glossary: &'a [GlossaryTerm],
+    texts: &'a [String],
+) -> impl Iterator<Item = &'a GlossaryTerm> {
+    glossary.iter().filter(move |term| {
+        let source = term.source.trim();
+        !source.is_empty()
+            && (term.protected || !term.target.trim().is_empty())
+            && texts
+                .iter()
+                .any(|text| text.to_lowercase().contains(&source.to_lowercase()))
+    })
+}
+
+/// What a block holding exactly a glossary term translates to, without
+/// asking the model: its target, or itself when protected, which the
+/// unchanged path then leaves as the original lettering.
+fn exact(glossary: &[GlossaryTerm], text: &str) -> Option<String> {
+    let text = text.trim();
+    glossary.iter().find_map(|term| {
+        let source = term.source.trim();
+        (source.eq_ignore_ascii_case(text) && (term.protected || !term.target.trim().is_empty()))
+            .then(|| {
+                if term.protected {
+                    text.to_owned()
+                } else {
+                    term.target.trim().to_owned()
+                }
+            })
     })
 }
 
@@ -113,6 +184,7 @@ struct Page {
     texts: Vec<String>,
     image: Option<String>,
     history: Vec<Exchange>,
+    glossary: Vec<GlossaryTerm>,
 }
 
 pub(crate) async fn translate(
@@ -149,7 +221,7 @@ pub(crate) async fn translate(
             conversation.hosted(&translator).await?
         }
     };
-    let system = system(&translator)?;
+    let system = system(&translator, &page.glossary, &page.texts)?;
     let turn = Turn::new(
         system,
         target_lang(&translator.target),
@@ -164,6 +236,12 @@ pub(crate) async fn translate(
         answer = answer => answer?,
         () = member.cancel.cancelled() => return Err(Stopped.into()),
     };
+    let translations: Vec<String> = page
+        .texts
+        .iter()
+        .zip(translations)
+        .map(|(source, text)| exact(&page.glossary, source).unwrap_or(text))
+        .collect();
     let translated = page
         .blocks
         .into_iter()
@@ -216,6 +294,7 @@ fn page(member: &Member, vision: bool, target: &LanguageIdentifier) -> Result<Op
         texts,
         image,
         history: conversation::history(&project, member.page, target),
+        glossary: project.meta().glossary.clone(),
     }))
 }
 
@@ -428,7 +507,7 @@ mod tests {
 
     #[test]
     fn instructions_follow_the_whole_template() {
-        let template = system(&TranslatorConfig::default()).expect("English names it");
+        let template = system(&TranslatorConfig::default(), &[], &[]).expect("English names it");
         let config = TranslatorConfig {
             instructions: indoc! {"
 
@@ -441,7 +520,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            system(&config).expect("English names it"),
+            system(&config, &[], &[]).expect("English names it"),
             formatdoc! {"
                 {template}
 
@@ -451,5 +530,39 @@ mod tests {
                 template = template,
             }
         );
+    }
+
+    #[test]
+    fn the_glossary_reaches_the_prompt_only_where_the_page_holds_it() {
+        let glossary = vec![
+            GlossaryTerm {
+                source: "Abe".to_owned(),
+                target: "Abejorro".to_owned(),
+                protected: false,
+            },
+            GlossaryTerm {
+                source: "TITAN".to_owned(),
+                target: String::new(),
+                protected: true,
+            },
+            GlossaryTerm {
+                source: "Lyosha".to_owned(),
+                target: "Leosha".to_owned(),
+                protected: false,
+            },
+        ];
+        let texts = vec!["Abe, look at TITAN!".to_owned()];
+        let prompt = system(&TranslatorConfig::default(), &glossary, &texts)
+            .expect("English names it");
+        assert!(prompt.contains(r#"- Translate "Abe" as "Abejorro"."#), "{prompt}");
+        assert!(
+            prompt.contains(r#"- Keep "TITAN" exactly as written"#),
+            "{prompt}"
+        );
+        assert!(!prompt.contains("Leosha"), "{prompt}");
+        // A block that is exactly a term needs no model.
+        assert_eq!(exact(&glossary, " abe ").as_deref(), Some("Abejorro"));
+        assert_eq!(exact(&glossary, "TITAN").as_deref(), Some("TITAN"));
+        assert_eq!(exact(&glossary, "Abe, look"), None);
     }
 }

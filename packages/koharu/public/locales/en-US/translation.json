@@ -168,6 +168,7 @@
       "recognize": "OCR",
       "resize": "Resize",
       "rotate": "Rotate",
+      "set_glossary": "Edit glossary",
       "set_locked": "Lock or unlock",
       "set_source_text": "Edit source text",
       "set_style": "Change type",
@@ -630,6 +631,20 @@
     "zoom": "Zoom"
   },
   "story": {
+    "glossary": {
+      "title": "Series glossary",
+      "source": "Source",
+      "target": "Translation",
+      "protected": "Keep as written",
+      "add": "Add term",
+      "remove": "Remove term",
+      "import": "Import",
+      "export": "Export",
+      "hint": "One term a line when importing: source, a tab, translation; !source keeps it untranslated.",
+      "empty": "No terms yet. Names added here are translated the same way on every page."
+    },
+    "noText": "No text on this page.",
+    "sfx": "Sound effect",
     "status": {
       "pending": "Pending",
       "untranslated": "OCR · Untranslated",
@@ -637,8 +652,6 @@
       "translated": "Translated",
       "protected": "Protected"
     },
-    "noText": "No text on this page.",
-    "sfx": "Sound effect",
     "title": "Story",
     "translate": "Translate {{name}}"
   },

@@ -168,6 +168,7 @@
       "recognize": "OCR",
       "resize": "改大小",
       "rotate": "旋转",
+      "set_glossary": "编辑词汇表",
       "set_locked": "锁牢或者解锁",
       "set_source_text": "编辑原文",
       "set_style": "改文字样式",
@@ -630,6 +631,20 @@
     "zoom": "缩放"
   },
   "story": {
+    "glossary": {
+      "title": "系列词汇表",
+      "source": "原文",
+      "target": "译文",
+      "protected": "弗翻译",
+      "add": "加词条",
+      "remove": "删词条",
+      "import": "导入",
+      "export": "导出",
+      "hint": "导入辰光一行一词：原文、制表符、译文；!原文 弗翻译。",
+      "empty": "还呒没词条。加拉此地个名字，每页侪一样翻译。"
+    },
+    "noText": "箇页浪呒没文字。",
+    "sfx": "音效",
     "status": {
       "pending": "待处理",
       "untranslated": "OCR · 未翻译",
@@ -637,8 +652,6 @@
       "translated": "已翻译",
       "protected": "已保护"
     },
-    "noText": "箇页浪呒没文字。",
-    "sfx": "音效",
     "title": "故事",
     "translate": "翻译 {{name}}"
   },

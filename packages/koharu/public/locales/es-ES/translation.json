@@ -168,6 +168,7 @@
       "recognize": "OCR",
       "resize": "Cambiar tamaño",
       "rotate": "Rotar",
+      "set_glossary": "Editar glosario",
       "set_locked": "Bloquear o desbloquear",
       "set_source_text": "Editar texto original",
       "set_style": "Cambiar estilo de texto",
@@ -630,6 +631,20 @@
     "zoom": "Zoom"
   },
   "story": {
+    "glossary": {
+      "title": "Glosario de la serie",
+      "source": "Origen",
+      "target": "Traducción",
+      "protected": "No traducir",
+      "add": "Añadir término",
+      "remove": "Quitar término",
+      "import": "Importar",
+      "export": "Exportar",
+      "hint": "Al importar, un término por línea: origen, tabulador, traducción; !origen lo deja sin traducir.",
+      "empty": "Aún no hay términos. Los nombres añadidos aquí se traducen igual en cada página."
+    },
+    "noText": "No hay texto en esta página.",
+    "sfx": "Efecto de sonido",
     "status": {
       "pending": "Pendiente",
       "untranslated": "OCR · Sin traducir",
@@ -637,8 +652,6 @@
       "translated": "Traducido",
       "protected": "Protegido"
     },
-    "noText": "No hay texto en esta página.",
-    "sfx": "Efecto de sonido",
     "title": "Guion",
     "translate": "Traducir {{name}}"
   },

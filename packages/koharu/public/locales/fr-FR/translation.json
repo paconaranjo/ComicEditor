@@ -168,6 +168,7 @@
       "recognize": "OCR",
       "resize": "Redimensionner",
       "rotate": "Faire pivoter",
+      "set_glossary": "Modifier le glossaire",
       "set_locked": "Verrouiller ou déverrouiller",
       "set_source_text": "Modifier le texte source",
       "set_style": "Modifier le style du texte",
@@ -630,6 +631,20 @@
     "zoom": "Zoom"
   },
   "story": {
+    "glossary": {
+      "title": "Glossaire de la série",
+      "source": "Source",
+      "target": "Traduction",
+      "protected": "Ne pas traduire",
+      "add": "Ajouter un terme",
+      "remove": "Retirer le terme",
+      "import": "Importer",
+      "export": "Exporter",
+      "hint": "Un terme par ligne à l'import : source, tabulation, traduction ; !source le laisse non traduit.",
+      "empty": "Aucun terme. Les noms ajoutés ici sont traduits de la même façon sur chaque page."
+    },
+    "noText": "Aucun texte sur cette page.",
+    "sfx": "Effet sonore",
     "status": {
       "pending": "En attente",
       "untranslated": "OCR · Non traduit",
@@ -637,8 +652,6 @@
       "translated": "Traduit",
       "protected": "Protégé"
     },
-    "noText": "Aucun texte sur cette page.",
-    "sfx": "Effet sonore",
     "title": "Histoire",
     "translate": "Traduire {{name}}"
   },

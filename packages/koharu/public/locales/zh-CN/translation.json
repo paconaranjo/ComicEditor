@@ -168,6 +168,7 @@
       "recognize": "OCR",
       "resize": "调整大小",
       "rotate": "旋转",
+      "set_glossary": "编辑词汇表",
       "set_locked": "锁定或解锁",
       "set_source_text": "编辑原文",
       "set_style": "更改文字样式",
@@ -630,6 +631,20 @@
     "zoom": "缩放"
   },
   "story": {
+    "glossary": {
+      "title": "系列词汇表",
+      "source": "原文",
+      "target": "译文",
+      "protected": "不翻译",
+      "add": "添加词条",
+      "remove": "删除词条",
+      "import": "导入",
+      "export": "导出",
+      "hint": "导入时每行一个词条：原文、制表符、译文；!原文 保持不译。",
+      "empty": "暂无词条。在此添加的名称在每页都会以相同方式翻译。"
+    },
+    "noText": "此页面上没有文字。",
+    "sfx": "音效",
     "status": {
       "pending": "待处理",
       "untranslated": "OCR · 未翻译",
@@ -637,8 +652,6 @@
       "translated": "已翻译",
       "protected": "已保护"
     },
-    "noText": "此页面上没有文字。",
-    "sfx": "音效",
     "title": "故事",
     "translate": "翻译 {{name}}"
   },
