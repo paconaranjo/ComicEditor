@@ -44,13 +44,6 @@ describe('editor localization', () => {
     }
   })
 
-  it('describes the available update and emphasizes its version in every locale', () => {
-    for (const [locale, resource] of Object.entries(resources)) {
-      expect(resource.translation.updater.available.description, locale).toContain(
-        '<strong>{{version}}</strong>',
-      )
-    }
-  })
 
   it('names the target languages in the interface language, in its order', () => {
     const names = Object.values(languageNames('en-US'))

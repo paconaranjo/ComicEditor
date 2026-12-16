@@ -310,7 +310,6 @@
   "menu": {
     "about": "Giới thiệu",
     "actualSize": "100%",
-    "checkForUpdates": "Kiểm tra bản cập nhật",
     "closeProject": "Đóng dự án",
     "delete": "Xóa mục đã chọn",
     "discord": "Discord",
@@ -746,29 +745,6 @@
     "text": "Văn bản",
     "tolerance": "Dung sai",
     "toleranceValue": "Dung sai: {{tolerance}}"
-  },
-  "updater": {
-    "available": {
-      "description": "Koharu <strong>{{version}}</strong> đã sẵn sàng để cài đặt",
-      "title": "Có bản cập nhật"
-    },
-    "close": "Đóng",
-    "downloading": {
-      "subtitle": "Koharu {{version}}",
-      "title": "Đang tải bản cập nhật…"
-    },
-    "error": {
-      "description": "Đã xảy ra lỗi khi cập nhật",
-      "title": "Cập nhật thất bại"
-    },
-    "later": "Để sau",
-    "latest": {
-      "description": "Koharu <strong>{{version}}</strong> là phiên bản mới nhất",
-      "title": "Bạn đang dùng bản mới nhất"
-    },
-    "noNotes": "Không có ghi chú phát hành.",
-    "retry": "Thử lại",
-    "update": "Cập nhật"
   },
   "window": {
     "close": "Đóng",

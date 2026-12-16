@@ -310,7 +310,6 @@
   "menu": {
     "about": "About",
     "actualSize": "100%",
-    "checkForUpdates": "Check for Updates",
     "closeProject": "Close Project",
     "delete": "Delete Selected",
     "discord": "Discord",
@@ -746,29 +745,6 @@
     "text": "Text",
     "tolerance": "Tolerance",
     "toleranceValue": "Tolerance: {{tolerance}}"
-  },
-  "updater": {
-    "available": {
-      "description": "Koharu <strong>{{version}}</strong> is ready to install",
-      "title": "Update available"
-    },
-    "close": "Close",
-    "downloading": {
-      "subtitle": "Koharu {{version}}",
-      "title": "Downloading update…"
-    },
-    "error": {
-      "description": "Something went wrong while updating",
-      "title": "Update failed"
-    },
-    "later": "Later",
-    "latest": {
-      "description": "Koharu <strong>{{version}}</strong> is the latest version",
-      "title": "You’re up to date"
-    },
-    "noNotes": "No release notes provided.",
-    "retry": "Retry",
-    "update": "Update"
   },
   "window": {
     "close": "Close",
