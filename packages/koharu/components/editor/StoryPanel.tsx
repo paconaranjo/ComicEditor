@@ -8,12 +8,14 @@ import { useTranslation } from 'react-i18next'
 
 import { CommitTextarea } from '@/components/controls/CommitTextarea'
 import {
+  blockStatus,
   findLayer,
   isBlockLayer,
   isLockedLayer,
   isTextLayer,
   plainText,
   type BlockLayer,
+  type BlockStatus,
   type TextLayer,
 } from '@/lib/document'
 import { send, usePageStory, useProject } from '@/lib/queries'
@@ -94,42 +96,49 @@ export function StoryPanel() {
     )
   }
   return (
-    <ScrollArea
-      className='min-h-0 flex-1'
-      viewportClassName='p-1'
-      viewportRef={list}
-      onWheel={() => {
-        following.current = false
-      }}
-      onPointerDown={() => {
-        following.current = false
-      }}
-    >
-      <div className='relative w-full' style={{ height: virtualizer.getTotalSize() }}>
-        {virtualizer.getVirtualItems().map((item) => {
-          const page = pages[item.index]
-          if (!page) return null
-          return (
-            <div
-              key={item.key}
-              className='absolute top-0 left-0 w-full'
-              style={{ transform: `translateY(${item.start}px)` }}
-              onFocus={() => setFocused(page.id)}
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null)
-              }}
-            >
-              <StoryPage
-                page={page.id}
-                number={item.index + 1}
-                shown={page.id === shown}
-                measure={virtualizer.measureElement}
-              />
-            </div>
-          )
-        })}
+    <>
+      <div className='flex flex-wrap gap-1 px-2 pt-2' aria-label={t('story.title')}>
+        {statusOrder.map((status) => (
+          <StatusChip key={status} status={status} />
+        ))}
       </div>
-    </ScrollArea>
+      <ScrollArea
+        className='min-h-0 flex-1'
+        viewportClassName='p-1'
+        viewportRef={list}
+        onWheel={() => {
+          following.current = false
+        }}
+        onPointerDown={() => {
+          following.current = false
+        }}
+      >
+        <div className='relative w-full' style={{ height: virtualizer.getTotalSize() }}>
+          {virtualizer.getVirtualItems().map((item) => {
+            const page = pages[item.index]
+            if (!page) return null
+            return (
+              <div
+                key={item.key}
+                className='absolute top-0 left-0 w-full'
+                style={{ transform: `translateY(${item.start}px)` }}
+                onFocus={() => setFocused(page.id)}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null)
+                }}
+              >
+                <StoryPage
+                  page={page.id}
+                  number={item.index + 1}
+                  shown={page.id === shown}
+                  measure={virtualizer.measureElement}
+                />
+              </div>
+            )
+          })}
+        </div>
+      </ScrollArea>
+    </>
   )
 }
 
@@ -208,6 +217,47 @@ function StoryPage({
         <p className='px-1 text-[10px] leading-4 text-muted-foreground'>{t('story.noText')}</p>
       )}
     </section>
+  )
+}
+
+const statusOrder: BlockStatus[] = [
+  'untranslated',
+  'protected',
+  'doubtful',
+  'translated',
+  'pending',
+]
+
+const statusStyles: Record<BlockStatus, string> = {
+  untranslated: 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300',
+  protected: 'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300',
+  doubtful: 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-200',
+  translated: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  pending: 'border-zinc-500/30 bg-zinc-500/10 text-zinc-600 dark:text-zinc-300',
+}
+
+const statusDots: Record<BlockStatus, string> = {
+  untranslated: 'bg-red-500',
+  protected: 'bg-blue-500',
+  doubtful: 'bg-amber-500',
+  translated: 'bg-emerald-500',
+  pending: 'bg-zinc-400',
+}
+
+/** A block's review state as a coloured chip; the label carries the meaning, not the colour alone. */
+function StatusChip({ status }: { status: BlockStatus }) {
+  const { t } = useTranslation()
+  return (
+    <span
+      data-status={status}
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[9px] leading-3 font-medium whitespace-nowrap',
+        statusStyles[status],
+      )}
+    >
+      <span aria-hidden className={cn('size-1.5 rounded-full', statusDots[status])} />
+      {t(`story.status.${status}`)}
+    </span>
   )
 }
 
@@ -357,11 +407,14 @@ function StoryText({
       <div className='grid min-w-0 gap-1'>
         {isBlockLayer(layer) ? (
           <>
-            {kind && (
-              <span className='px-0.5 text-[8px] font-medium tracking-[0.06em] text-muted-foreground uppercase'>
-                {kind}
-              </span>
-            )}
+            <div className='flex flex-wrap items-center gap-1 px-0.5'>
+              <StatusChip status={blockStatus(layer, locked)} />
+              {kind && (
+                <span className='text-[8px] font-medium tracking-[0.06em] text-muted-foreground uppercase'>
+                  {kind}
+                </span>
+              )}
+            </div>
             <CommitTextarea
               aria-label={t('layers.sourceLabel', { name })}
               placeholder={t('inspector.source')}

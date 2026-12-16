@@ -630,6 +630,13 @@
     "zoom": "ズーム"
   },
   "story": {
+    "status": {
+      "pending": "保留中",
+      "untranslated": "OCR · 未翻訳",
+      "doubtful": "要確認",
+      "translated": "翻訳済み",
+      "protected": "保護中"
+    },
     "noText": "このページにはテキストがありません。",
     "sfx": "効果音",
     "title": "ストーリー",

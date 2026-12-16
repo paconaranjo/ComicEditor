@@ -190,3 +190,18 @@ export function removableLayers(layers: Layer[], selected: LayerId[]): LayerId[]
 export function plainText(text: Text | null | undefined): string {
   return (text?.content ?? []).map((span) => span.insert).join('')
 }
+
+/** A block's review state, derived from what it holds: locked wins as protected, then a blank
+ * source is pending, a source without a translation is untranslated, a translation copied from
+ * the source is doubtful, and any other translation counts as translated. There is no stored
+ * approval or glossary state to show yet. */
+export type BlockStatus = 'pending' | 'untranslated' | 'doubtful' | 'translated' | 'protected'
+
+export function blockStatus(layer: BlockLayer, locked: boolean): BlockStatus {
+  if (locked) return 'protected'
+  const source = plainText(layer.source).trim()
+  if (!source) return 'pending'
+  const translation = plainText(layer.translation).trim()
+  if (!translation) return 'untranslated'
+  return translation.toLocaleLowerCase() === source.toLocaleLowerCase() ? 'doubtful' : 'translated'
+}

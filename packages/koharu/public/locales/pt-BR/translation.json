@@ -630,6 +630,13 @@
     "zoom": "Zoom"
   },
   "story": {
+    "status": {
+      "pending": "Pendente",
+      "untranslated": "OCR · Sem traduzir",
+      "doubtful": "Duvidoso",
+      "translated": "Traduzido",
+      "protected": "Protegido"
+    },
     "noText": "Não há texto nesta página.",
     "sfx": "Efeito sonoro",
     "title": "História",

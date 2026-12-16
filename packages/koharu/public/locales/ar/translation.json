@@ -630,6 +630,13 @@
     "zoom": "تكبير"
   },
   "story": {
+    "status": {
+      "pending": "قيد الانتظار",
+      "untranslated": "OCR · غير مترجم",
+      "doubtful": "مشكوك فيه",
+      "translated": "مترجم",
+      "protected": "محمي"
+    },
     "noText": "لا يوجد نص في هذه الصفحة.",
     "sfx": "مؤثر صوتي",
     "title": "القصة",

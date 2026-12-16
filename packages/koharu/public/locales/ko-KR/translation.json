@@ -630,6 +630,13 @@
     "zoom": "확대/축소"
   },
   "story": {
+    "status": {
+      "pending": "대기 중",
+      "untranslated": "OCR · 미번역",
+      "doubtful": "확인 필요",
+      "translated": "번역됨",
+      "protected": "보호됨"
+    },
     "noText": "이 페이지에는 텍스트가 없습니다.",
     "sfx": "효과음",
     "title": "스토리",
