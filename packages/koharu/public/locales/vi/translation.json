@@ -663,10 +663,24 @@
       "untranslated": "OCR · Chưa dịch",
       "doubtful": "Đáng ngờ",
       "translated": "Đã dịch",
-      "protected": "Được bảo vệ"
+      "protected": "Được bảo vệ",
+      "approved": "Đã duyệt"
     },
     "title": "Lời thoại",
-    "translate": "Dịch {{name}}"
+    "translate": "Dịch {{name}}",
+    "review": {
+      "approve": "Duyệt",
+      "approved": "Đã duyệt",
+      "filter": "Lọc theo trạng thái",
+      "keepAlternative": "Giữ làm phương án",
+      "useAlternative": "Dùng phương án này",
+      "dropAlternative": "Bỏ phương án",
+      "issue": {
+        "inconsistent": "Cùng gốc, dịch khác",
+        "glossary": "Chưa áp dụng thuật ngữ",
+        "sameAsSource": "Giống bản gốc"
+      }
+    }
   },
   "styles": {
     "clearOverrides": "Xóa định dạng riêng",

@@ -663,10 +663,24 @@
       "untranslated": "OCR · Sin traducir",
       "doubtful": "Dudoso",
       "translated": "Traducido",
-      "protected": "Protegido"
+      "protected": "Protegido",
+      "approved": "Aprobado"
     },
     "title": "Guion",
-    "translate": "Traducir {{name}}"
+    "translate": "Traducir {{name}}",
+    "review": {
+      "approve": "Aprobar",
+      "approved": "Aprobado",
+      "filter": "Filtrar por estado",
+      "keepAlternative": "Guardar alternativa",
+      "useAlternative": "Usar esta alternativa",
+      "dropAlternative": "Quitar alternativa",
+      "issue": {
+        "inconsistent": "Mismo origen, otra traducción",
+        "glossary": "Glosario no aplicado",
+        "sameAsSource": "Igual al origen"
+      }
+    }
   },
   "styles": {
     "clearOverrides": "Borrar modificaciones",

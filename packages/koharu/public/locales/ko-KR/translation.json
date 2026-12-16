@@ -663,10 +663,24 @@
       "untranslated": "OCR · 미번역",
       "doubtful": "확인 필요",
       "translated": "번역됨",
-      "protected": "보호됨"
+      "protected": "보호됨",
+      "approved": "승인됨"
     },
     "title": "스토리",
-    "translate": "{{name}} 번역"
+    "translate": "{{name}} 번역",
+    "review": {
+      "approve": "승인",
+      "approved": "승인됨",
+      "filter": "상태로 필터",
+      "keepAlternative": "대안으로 저장",
+      "useAlternative": "이 대안 사용",
+      "dropAlternative": "대안 삭제",
+      "issue": {
+        "inconsistent": "같은 원문, 다른 번역",
+        "glossary": "용어집 미적용",
+        "sameAsSource": "원문과 같음"
+      }
+    }
   },
   "styles": {
     "clearOverrides": "재정의 지우기",

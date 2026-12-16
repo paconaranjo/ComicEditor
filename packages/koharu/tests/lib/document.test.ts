@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { blockStatus, dropMoves, removableLayers, type BlockLayer } from '@/lib/document'
+import {
+  blockStatus,
+  dropMoves,
+  removableLayers,
+  reviewIssues,
+  type BlockLayer,
+} from '@/lib/document'
 import type { Layer } from '@koharu/ipc/protocol'
 
 /** A shown, unlocked layer of `kind` holding `children`, with only what dropping reads. */
@@ -64,5 +70,41 @@ describe('blockStatus', () => {
     expect(blockStatus(block('Hola', 'hola'), false)).toBe('doubtful')
     expect(blockStatus(block('Hello', 'Hola'), false)).toBe('translated')
     expect(blockStatus(block('Hello', 'Hola'), true)).toBe('protected')
+  })
+
+  it('lets a stored approval win, even locked or copied from the source', () => {
+    const approved = { ...block('Hello', 'Hello'), approved: true } as BlockLayer
+    expect(blockStatus(approved, true)).toBe('approved')
+    const emptied = { ...block('Hello', ''), approved: true } as BlockLayer
+    expect(blockStatus(emptied, false)).toBe('untranslated')
+  })
+})
+
+describe('reviewIssues', () => {
+  const block = (id: string, source: string, translation: string, approved = false) =>
+    ({
+      id,
+      approved,
+      source: { content: [{ insert: source }] },
+      translation: { content: [{ insert: translation }] },
+    }) as unknown as BlockLayer
+
+  it('flags inconsistent, glossary and same-as-source, sparing approved', () => {
+    const issues = reviewIssues(
+      [
+        block('a', 'Abe runs', 'Abe corre'),
+        block('b', 'Abe runs', 'Abejorro corre'),
+        block('c', 'TITAN', 'TITAN'),
+        block('d', 'Abe runs', 'Otra cosa', true),
+      ],
+      [
+        { source: 'Abe', target: 'Abejorro' },
+        { source: 'TITAN', protected: true },
+      ],
+    )
+    expect(issues.get('a' as never)).toEqual(['inconsistent', 'glossary'])
+    expect(issues.get('b' as never)).toEqual(['inconsistent'])
+    expect(issues.get('c' as never)).toEqual(['sameAsSource'])
+    expect(issues.has('d' as never)).toBe(false)
   })
 })

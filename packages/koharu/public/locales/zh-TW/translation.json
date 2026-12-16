@@ -663,10 +663,24 @@
       "untranslated": "OCR · 未翻譯",
       "doubtful": "存疑",
       "translated": "已翻譯",
-      "protected": "已保護"
+      "protected": "已保護",
+      "approved": "已核准"
     },
     "title": "故事",
-    "translate": "翻譯 {{name}}"
+    "translate": "翻譯 {{name}}",
+    "review": {
+      "approve": "核准",
+      "approved": "已核准",
+      "filter": "依狀態篩選",
+      "keepAlternative": "存為備選",
+      "useAlternative": "使用此備選",
+      "dropAlternative": "刪除備選",
+      "issue": {
+        "inconsistent": "同原文譯法不同",
+        "glossary": "術語未套用",
+        "sameAsSource": "與原文相同"
+      }
+    }
   },
   "styles": {
     "clearOverrides": "清除覆寫",

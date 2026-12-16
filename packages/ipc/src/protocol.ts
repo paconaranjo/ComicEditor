@@ -141,6 +141,13 @@ export type Block = {
   /**  As an XLIFF segment holds zero or one target. */
   translation?: Text | null
   /**
+   *  That a reviewer approved the translation as it stands; approval wins
+   *  over every derived review state while a translation is present.
+   */
+  approved?: boolean
+  /**  Other translations a reviewer kept for this block, to swap in later. */
+  alternatives?: string[]
+  /**
    *  Where the source's glyphs are: the clean-up shows only inside it while
    *  it's visible.
    */

@@ -663,10 +663,24 @@
       "untranslated": "OCR · 未翻訳",
       "doubtful": "要確認",
       "translated": "翻訳済み",
-      "protected": "保護中"
+      "protected": "保護中",
+      "approved": "承認済み"
     },
     "title": "ストーリー",
-    "translate": "{{name}}を翻訳"
+    "translate": "{{name}}を翻訳",
+    "review": {
+      "approve": "承認",
+      "approved": "承認済み",
+      "filter": "状態で絞り込む",
+      "keepAlternative": "候補として保存",
+      "useAlternative": "この候補を使う",
+      "dropAlternative": "候補を削除",
+      "issue": {
+        "inconsistent": "同じ原文で訳が異なる",
+        "glossary": "用語集が未適用",
+        "sameAsSource": "原文と同じ"
+      }
+    }
   },
   "styles": {
     "clearOverrides": "オーバーライドを消去",
