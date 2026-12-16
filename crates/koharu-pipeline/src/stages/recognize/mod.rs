@@ -4,6 +4,7 @@
 //! lettering, which would be read as this block's. One call reads every page
 //! the task holds.
 
+mod clean;
 mod model;
 
 use image::{DynamicImage, GrayImage, Luma, Rgb, RgbImage};
@@ -51,7 +52,11 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
             let (blocks, images): (Vec<LayerId>, Vec<DynamicImage>) =
                 crops.into_iter().flatten().unzip();
             let _span = tracing::info_span!("ocr", crops = images.len()).entered();
-            let texts = recognizer.inference(&images)?;
+            let texts: Vec<String> = recognizer
+                .inference(&images)?
+                .iter()
+                .map(|text| clean::clean(text))
+                .collect();
             anyhow::ensure!(
                 texts.len() == images.len(),
                 "{} texts for {} blocks",

@@ -1,0 +1,229 @@
+//! Western OCR: RapidOCR's PP-OCRv5 latin recognizer (English, Spanish,
+//! French and the other latin-script languages), run with ONNX Runtime.
+//! Blocks arrive already detected, so this splits each crop into text lines
+//! by ink projection and reads line by line, instead of running a second
+//! text detector over the page.
+//!
+//! Models: https://huggingface.co/monkt/paddleocr-onnx (Apache-2.0,
+//! PP-OCRv5 latin recognition), downloaded on first use like every model.
+
+use anyhow::{Context, Result, ensure};
+use image::{DynamicImage, GrayImage, imageops::FilterType};
+use koharu_runtime::Repository;
+
+const REPOSITORY: Repository = Repository::model(
+    "monkt/paddleocr-onnx",
+    "7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65",
+);
+
+/// The recognizer's input height.
+const HEIGHT: u32 = 48;
+
+pub struct WesternOcr {
+    session: ort::session::Session,
+    dictionary: Vec<String>,
+}
+
+impl WesternOcr {
+    pub async fn load(_device: &crate::Device) -> Result<Self> {
+        let [model, dictionary] = REPOSITORY
+            .resolve(["languages/latin/rec.onnx", "languages/latin/dict.txt"])
+            .await
+            .context("failed to resolve PP-OCRv5 latin's files")?;
+        let dictionary: Vec<String> = fs_err::read_to_string(&dictionary)?
+            .lines()
+            .map(str::to_owned)
+            .collect();
+        ensure!(!dictionary.is_empty(), "PP-OCRv5 latin dictionary is empty");
+        let session = ort::session::Session::builder()
+            .map_err(|error| anyhow::anyhow!("{error}"))?
+            .commit_from_file(&model)
+            .map_err(|error| anyhow::anyhow!("{error}"))?;
+        Ok(Self {
+            session,
+            dictionary,
+        })
+    }
+
+    /// The text of each crop, its lines joined with spaces.
+    pub fn inference(&self, images: &[DynamicImage]) -> Result<Vec<String>> {
+        images
+            .iter()
+            .map(|image| {
+                let mut lines = Vec::new();
+                for line in text_lines(image) {
+                    let text = self.recognize(&line)?;
+                    if !text.trim().is_empty() {
+                        lines.push(text.trim().to_owned());
+                    }
+                }
+                Ok(lines.join(" "))
+            })
+            .collect()
+    }
+
+    fn recognize(&self, line: &GrayImage) -> Result<String> {
+        let width = ((line.width() * HEIGHT) / line.height().max(1)).clamp(16, 2048);
+        let resized = image::imageops::resize(line, width, HEIGHT, FilterType::Triangle);
+        let mut input = vec![0f32; 3 * (HEIGHT * width) as usize];
+        for (x, y, pixel) in resized.enumerate_pixels() {
+            let value = (f32::from(pixel[0]) / 255.0 - 0.5) / 0.5;
+            for channel in 0..3 {
+                input[channel * (HEIGHT * width) as usize + (y * width + x) as usize] = value;
+            }
+        }
+        let tensor = ort::value::Tensor::from_array((
+            [1usize, 3, HEIGHT as usize, width as usize],
+            input.into_boxed_slice(),
+        ))
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+        let outputs = self
+            .session
+            .run(ort::inputs![tensor])
+            .map_err(|error| anyhow::anyhow!("{error}"))?;
+        let (shape, data) = outputs[0]
+            .try_extract_tensor::<f32>()
+            .map_err(|error| anyhow::anyhow!("{error}"))?;
+        ensure!(shape.len() == 3, "PP-OCRv5 output shape {shape:?}");
+        let (steps, classes) = (shape[1] as usize, shape[2] as usize);
+        Ok(ctc_decode(data, steps, classes, &self.dictionary))
+    }
+}
+
+/// CTC greedy decode: blank is class 0, dictionary entry `i` is class
+/// `i + 1`, and a repeated class with no blank between counts once.
+fn ctc_decode(data: &[f32], steps: usize, classes: usize, dictionary: &[String]) -> String {
+    let mut text = String::new();
+    let mut last = 0usize;
+    for step in 0..steps {
+        let row = &data[step * classes..(step + 1) * classes];
+        let best = row
+            .iter()
+            .enumerate()
+            .max_by(|a, b| a.1.total_cmp(b.1))
+            .map_or(0, |(index, _)| index);
+        if best != 0 && best != last {
+            if let Some(entry) = dictionary.get(best - 1) {
+                text.push_str(entry);
+            }
+        }
+        last = best;
+    }
+    text
+}
+
+/// Splits a crop into horizontal text lines. Ink is whatever differs from
+/// the crop's median, so white lettering on a dark credits page and black
+/// lettering on a white balloon both work.
+fn text_lines(image: &DynamicImage) -> Vec<GrayImage> {
+    let gray = image.to_luma8();
+    let (width, height) = gray.dimensions();
+    if width == 0 || height == 0 {
+        return Vec::new();
+    }
+    let mut counts = [0usize; 256];
+    for pixel in gray.pixels() {
+        counts[usize::from(pixel[0])] += 1;
+    }
+    let middle = gray.pixels().len() / 2;
+    let mut seen = 0;
+    let mut median = u8::MAX;
+    for (value, count) in counts.into_iter().enumerate() {
+        seen += count;
+        if seen > middle {
+            median = value as u8;
+            break;
+        }
+    }
+    // A row holds ink when enough of it stands away from the background.
+    let ink_row: Vec<bool> = (0..height)
+        .map(|y| {
+            let ink = (0..width)
+                .filter(|x| gray.get_pixel(*x, y)[0].abs_diff(median) > 48)
+                .count();
+            ink * 200 >= width as usize
+        })
+        .collect();
+    let mut lines = Vec::new();
+    let mut start: Option<u32> = None;
+    let mut gap = 0u32;
+    for y in 0..=height {
+        let ink = y < height && ink_row[y as usize];
+        match (start, ink) {
+            (None, true) => start = Some(y),
+            (Some(_), true) => gap = 0,
+            (Some(top), false) => {
+                gap += 1;
+                // Two blank rows end a line; one can be a descender gap.
+                if gap >= 2 || y == height {
+                    let bottom = y + 1 - gap;
+                    if bottom > top + 3 {
+                        lines.push(crop_line(&gray, top, bottom, median));
+                    }
+                    start = None;
+                    gap = 0;
+                }
+            }
+            (None, false) => {}
+        }
+    }
+    if lines.is_empty() {
+        lines.push(gray);
+    }
+    lines
+}
+
+/// One line's crop, trimmed to its ink columns with a small margin, and
+/// inverted when the lettering is light on dark: the recognizer expects
+/// dark text on light ground.
+fn crop_line(gray: &GrayImage, top: u32, bottom: u32, median: u8) -> GrayImage {
+    let width = gray.width();
+    let ink_column = |x: u32| {
+        (top..bottom).any(|y| gray.get_pixel(x, y)[0].abs_diff(median) > 48)
+    };
+    let left = (0..width).find(|x| ink_column(*x)).unwrap_or(0).saturating_sub(4);
+    let right = (0..width)
+        .rev()
+        .find(|x| ink_column(*x))
+        .map_or(width, |x| (x + 5).min(width));
+    let top = top.saturating_sub(2);
+    let bottom = (bottom + 2).min(gray.height());
+    let mut line = image::imageops::crop_imm(gray, left, top, right - left, bottom - top).to_image();
+    if median < 128 {
+        image::imageops::invert(&mut line);
+    }
+    line
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ctc_decode, text_lines};
+    use image::{DynamicImage, GrayImage, Luma};
+
+    #[test]
+    fn ctc_collapses_repeats_and_blanks() {
+        let dictionary: Vec<String> = ["a", "b", " "].iter().map(|s| s.to_string()).collect();
+        // a a blank a b, as one-hot rows over 4 classes.
+        let mut data = vec![0f32; 5 * 4];
+        for (step, class) in [1usize, 1, 0, 1, 2].into_iter().enumerate() {
+            data[step * 4 + class] = 1.0;
+        }
+        assert_eq!(ctc_decode(&data, 5, 4, &dictionary), "aab");
+    }
+
+    #[test]
+    fn splits_white_lines_on_dark_ground() {
+        let mut image = GrayImage::from_pixel(120, 60, Luma([20]));
+        for y in [8..16, 34..42] {
+            for row in y {
+                for x in 10..110 {
+                    image.put_pixel(x, row, Luma([240]));
+                }
+            }
+        }
+        let lines = text_lines(&DynamicImage::ImageLuma8(image));
+        assert_eq!(lines.len(), 2);
+        // Inverted for the recognizer: light ground.
+        assert!(lines[0].get_pixel(0, 0)[0] > 128);
+    }
+}
