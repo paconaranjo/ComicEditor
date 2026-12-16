@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dropMoves, removableLayers } from '@/lib/document'
+import { blockStatus, dropMoves, removableLayers, type BlockLayer } from '@/lib/document'
 import type { Layer } from '@koharu/ipc/protocol'
 
 /** A shown, unlocked layer of `kind` holding `children`, with only what dropping reads. */
@@ -45,5 +45,24 @@ describe('removableLayers', () => {
     ]
     const selected = ['free', 'held', 'boom', 'art', 'flats', 'panel', 'inner']
     expect(removableLayers(page, selected)).toEqual(['free', 'flats', 'panel'])
+  })
+})
+
+describe('blockStatus', () => {
+  const block = (source: string, translation?: string) =>
+    ({
+      source: { content: source ? [{ insert: source }] : [] },
+      translation:
+        translation === undefined
+          ? null
+          : { content: translation ? [{ insert: translation }] : [] },
+    }) as unknown as BlockLayer
+
+  it('derives pending, untranslated, doubtful and translated, with locked protected', () => {
+    expect(blockStatus(block(''), false)).toBe('pending')
+    expect(blockStatus(block('Hola'), false)).toBe('untranslated')
+    expect(blockStatus(block('Hola', 'hola'), false)).toBe('doubtful')
+    expect(blockStatus(block('Hello', 'Hola'), false)).toBe('translated')
+    expect(blockStatus(block('Hello', 'Hola'), true)).toBe('protected')
   })
 })

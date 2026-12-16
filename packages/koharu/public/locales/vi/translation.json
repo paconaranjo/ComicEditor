@@ -630,6 +630,13 @@
     "zoom": "Thu phóng"
   },
   "story": {
+    "status": {
+      "pending": "Đang chờ",
+      "untranslated": "OCR · Chưa dịch",
+      "doubtful": "Đáng ngờ",
+      "translated": "Đã dịch",
+      "protected": "Được bảo vệ"
+    },
     "noText": "Trang này chưa có văn bản.",
     "sfx": "Chữ hiệu ứng",
     "title": "Lời thoại",

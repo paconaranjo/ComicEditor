@@ -630,6 +630,13 @@
     "zoom": "Yakınlaştırma"
   },
   "story": {
+    "status": {
+      "pending": "Bekliyor",
+      "untranslated": "OCR · Çevrilmedi",
+      "doubtful": "Şüpheli",
+      "translated": "Çevrildi",
+      "protected": "Korumalı"
+    },
     "noText": "Bu sayfada metin yok.",
     "sfx": "Ses efekti",
     "title": "Hikâye",

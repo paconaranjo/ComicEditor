@@ -630,6 +630,13 @@
     "zoom": "缩放"
   },
   "story": {
+    "status": {
+      "pending": "待处理",
+      "untranslated": "OCR · 未翻译",
+      "doubtful": "要确认",
+      "translated": "已翻译",
+      "protected": "已保护"
+    },
     "noText": "箇页浪呒没文字。",
     "sfx": "音效",
     "title": "故事",

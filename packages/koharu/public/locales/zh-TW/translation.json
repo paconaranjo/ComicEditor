@@ -630,6 +630,13 @@
     "zoom": "縮放"
   },
   "story": {
+    "status": {
+      "pending": "待處理",
+      "untranslated": "OCR · 未翻譯",
+      "doubtful": "存疑",
+      "translated": "已翻譯",
+      "protected": "已保護"
+    },
     "noText": "此頁面沒有文字。",
     "sfx": "音效",
     "title": "故事",
