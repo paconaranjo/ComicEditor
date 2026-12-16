@@ -82,6 +82,7 @@ pub fn export(
         builder: PsdBuilder::new(width, height).resolution(72.0),
         folders: Vec::new(),
         texts: 0,
+        blocks: 0,
     };
     if let Some(background) = view.background {
         export.background(background)?;
@@ -128,6 +129,9 @@ struct Export<'a> {
     /// record, in the order its groups end.
     folders: Vec<(Vec<TaggedBlock>, Option<MaskSpec>)>,
     texts: i32,
+    /// Blocks numbered in export order, as LimpiarGlobos numbers its text
+    /// layers, so a block's parts share one `#N`.
+    blocks: usize,
 }
 
 /// A pixel layer's properties.
@@ -183,18 +187,34 @@ impl Export<'_> {
         let drawn = drawn(self.frame.layer(layer.id), || format!("layer {}", layer.id))?;
         match &layer.content {
             Content::Group(_) | Content::Panel(_) => {
-                self.folder(layer, blocks, |export| export.children(layer))?;
+                self.folder(layer, &layer.name.clone(), blocks, |export| {
+                    export.children(layer)
+                })?;
                 return Ok(());
             }
             Content::Balloon(balloon) => {
-                self.folder(layer, blocks, |export| {
+                self.folder(layer, &layer.name.clone(), blocks, |export| {
                     export.outline(balloon)?;
                     export.children(layer)
                 })?;
                 return Ok(());
             }
             Content::Block(block) => {
-                self.folder(layer, blocks, |export| export.block(layer.id, block))?;
+                self.blocks += 1;
+                let number = self.blocks;
+                // Approval counts only with a translation present, as in
+                // review; the marks ride on the translation layer's name.
+                let mut marks = String::new();
+                if block.approved && block.translation.is_some() {
+                    marks.push_str(" \u{2713}");
+                }
+                if layer.locked {
+                    marks.push_str(" \u{1f512}");
+                }
+                let name = format!("#{number}");
+                self.folder(layer, &name, blocks, |export| {
+                    export.block(layer.id, block, number, &marks)
+                })?;
                 return Ok(());
             }
             Content::Shape(shape) => blocks.extend(blocks::shape(shape, self.size)?),
@@ -227,11 +247,12 @@ impl Export<'_> {
     fn folder(
         &mut self,
         layer: &Layer,
+        name: &str,
         blocks: Vec<TaggedBlock>,
         inside: impl FnOnce(&mut Self) -> Result<()>,
     ) -> Result<()> {
         self.builder.begin_group(GroupSpec {
-            name: layer.name.clone(),
+            name: name.to_owned(),
             blend_mode: blend_mode(layer.blend),
             opacity: alpha(layer.opacity),
             visible: layer.visible,
@@ -269,15 +290,16 @@ impl Export<'_> {
     }
 
     /// A block's parts, bottom to top: its clean-up, masked by its mask; its
-    /// source as a hidden type layer; and its translation as a type layer.
-    fn block(&mut self, id: LayerId, block: &Block) -> Result<()> {
+    /// source as a hidden type layer; and its translation as a type layer
+    /// named `#N`, with the review marks after it.
+    fn block(&mut self, id: LayerId, block: &Block, number: usize, marks: &str) -> Result<()> {
         let cleanup = &block.cleanup;
         let cleaned = drawn(self.frame.layer(cleanup.id), || {
             format!("clean-up {}", cleanup.id)
         })?;
         let mask = self.user_mask(cleaned)?;
         let name = match cleanup.name.is_empty() {
-            true => self.labels.cleanup.clone(),
+            true => format!("{} #{number}", self.labels.cleanup),
             false => cleanup.name.clone(),
         };
         self.leaf(
@@ -301,7 +323,7 @@ impl Export<'_> {
             blocks.extend(typed);
             self.texts += 1;
         }
-        let name = source.content.text();
+        let name = format!("#{number} \u{b7} {}", source.content.text());
         self.leaf(
             None,
             Leaf {
@@ -328,7 +350,7 @@ impl Export<'_> {
             blocks.extend(typed);
             self.texts += 1;
         }
-        let name = text.content.text();
+        let name = format!("#{number}{marks}");
         self.leaf(
             Some(translation),
             Leaf {
