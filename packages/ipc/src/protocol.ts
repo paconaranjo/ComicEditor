@@ -763,6 +763,12 @@ export type Meta = {
    *  project applies the same way.
    */
   glossary?: GlossaryTerm[]
+  /**
+   *  The series translation memory: source texts and the translation
+   *  this project settled on, newest last, so a repeated line is
+   *  translated the same way on every page and chapter.
+   */
+  memory?: MemoryEntry[]
 }
 
 /**
@@ -773,6 +779,15 @@ export type GlossaryTerm = {
   source: string
   target?: string
   protected?: boolean
+}
+
+/**
+ *  One translation-memory entry: `source` was translated as `target` in
+ *  this series, and a later page holding the same text reuses it.
+ */
+export type MemoryEntry = {
+  source: string
+  target: string
 }
 
 /**  A model the translator or the agent can use, as rig's catalog describes it. */

@@ -643,6 +643,19 @@
       "hint": "İçe aktarırken satır başına bir terim: kaynak, sekme, çeviri; !kaynak çevrilmeden kalır.",
       "empty": "Henüz terim yok. Buraya eklenen adlar her sayfada aynı çevrilir."
     },
+    "memory": {
+      "title": "Çeviri belleği",
+      "source": "Kaynak",
+      "target": "Çeviri",
+      "filter": "Kayıtları filtrele",
+      "remove": "Kaydı kaldır",
+      "clear": "Tümünü temizle",
+      "import": "İçe aktar",
+      "export": "Dışa aktar",
+      "more": "…ve {{count}} kayıt daha; daraltmak için filtreleyin.",
+      "hint": "Kesinleşen çeviriler burada saklanır. Tekrarlanan satır kaydını yeniden kullanır; içe aktarırken satır başına bir kayıt: kaynak, sekme, çeviri.",
+      "empty": "Henüz bir şey saklanmadı. Sayfalar çevrildikçe çeviriler burada birikir ve tekrarlanan satırlar onları yeniden kullanır."
+    },
     "noText": "Bu sayfada metin yok.",
     "sfx": "Ses efekti",
     "status": {

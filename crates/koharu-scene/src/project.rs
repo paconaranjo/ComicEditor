@@ -46,6 +46,20 @@ pub struct Meta {
     /// project applies the same way.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub glossary: Vec<GlossaryTerm>,
+    /// The series translation memory: source texts and the translation
+    /// this project settled on, newest last, so a repeated line is
+    /// translated the same way on every page and chapter.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub memory: Vec<MemoryEntry>,
+}
+
+/// One translation-memory entry: `source` was translated as `target` in
+/// this series, and a later page holding the same text reuses it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct MemoryEntry {
+    pub source: String,
+    pub target: String,
 }
 
 /// One glossary entry: `source` is always translated as `target`, or kept

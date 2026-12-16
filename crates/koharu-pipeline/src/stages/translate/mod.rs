@@ -24,7 +24,7 @@ use icu_locale::LocaleExpander;
 use icu_locale_core::{LanguageIdentifier, Locale, langid, subtags::language};
 use indoc::formatdoc;
 use koharu_llm::rig::{completion::Reasoning, driver::DynModel};
-use koharu_scene::{Block, GlossaryTerm, LayerId, Op, PageId, Project};
+use koharu_scene::{Block, GlossaryTerm, LayerId, MemoryEntry, Op, PageId, Project};
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::{Value, json};
 use tokio::sync::OwnedMutexGuard;
@@ -85,6 +85,7 @@ impl Default for TranslatorConfig {
 fn system(
     config: &TranslatorConfig,
     glossary: &[GlossaryTerm],
+    memory: &[MemoryEntry],
     texts: &[String],
 ) -> Result<String> {
     let template = formatdoc! {"
@@ -94,6 +95,9 @@ fn system(
     let mut prompt = template;
     if let Some(glossary) = glossary_prompt(glossary, texts) {
         prompt = format!("{prompt}\n\n{glossary}");
+    }
+    if let Some(memory) = memory_prompt(memory, texts) {
+        prompt = format!("{prompt}\n\n{memory}");
     }
     Ok(match config.instructions.trim() {
         "" => prompt,
@@ -170,6 +174,130 @@ fn exact(glossary: &[GlossaryTerm], text: &str) -> Option<String> {
     })
 }
 
+/// A text as the memory compares it: case folded, whitespace collapsed,
+/// and the punctuation a balloon's lettering varies dropped, so "Wait!"
+/// and " wait " are the same line.
+fn normalized(text: &str) -> String {
+    text.to_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .trim_matches(|c: char| !c.is_alphanumeric())
+        .to_owned()
+}
+
+/// What the memory holds for `text`, matched exactly once normalized, so
+/// a repeated line needs no model. The newest entry wins.
+fn memory_exact(memory: &[MemoryEntry], text: &str) -> Option<String> {
+    let wanted = normalized(text);
+    (!wanted.is_empty()).then(|| {
+        memory.iter().rev().find_map(|entry| {
+            (normalized(&entry.source) == wanted && !entry.target.trim().is_empty())
+                .then(|| entry.target.trim().to_owned())
+        })
+    })?
+}
+
+/// The memory entries near this page's texts, as prompt lines: an entry
+/// sharing at least half its words with a text, best first, a few at
+/// most, so the model keeps the series' phrasing without the whole
+/// memory riding along.
+fn memory_prompt(memory: &[MemoryEntry], texts: &[String]) -> Option<String> {
+    let words = |text: &str| -> Vec<String> {
+        normalized(text)
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| word.chars().count() > 2)
+            .map(str::to_owned)
+            .collect()
+    };
+    let mut scored: Vec<(usize, &MemoryEntry)> = memory
+        .iter()
+        .filter_map(|entry| {
+            let held = words(&entry.source);
+            if held.is_empty() || entry.target.trim().is_empty() {
+                return None;
+            }
+            let shared = texts
+                .iter()
+                .map(|text| {
+                    let asked = words(text);
+                    held.iter().filter(|word| asked.contains(word)).count()
+                })
+                .max()
+                .unwrap_or(0);
+            (shared * 2 >= held.len() && shared > 0).then_some((shared, entry))
+        })
+        .collect();
+    scored.sort_by_key(|(shared, _)| std::cmp::Reverse(*shared));
+    let lines: Vec<String> = scored
+        .into_iter()
+        .take(8)
+        .map(|(_, entry)| {
+            format!(
+                "- {:?} was translated as {:?}.",
+                entry.source.trim(),
+                entry.target.trim()
+            )
+        })
+        .collect();
+    (!lines.is_empty()).then(|| {
+        format!(
+            "Earlier in this series, keep the same phrasing:\n{}",
+            lines.join("\n")
+        )
+    })
+}
+
+/// The memory a page translates with: the project's stored entries, then
+/// every translation the project already holds, so work done before the
+/// memory existed — or fixed by hand since — is reused too. A stored
+/// entry for the same text is the later word and wins.
+fn remembered(project: &Project, target: &LanguageIdentifier) -> Vec<MemoryEntry> {
+    let mut memory: Vec<MemoryEntry> = Vec::new();
+    for page in project.pages() {
+        let Ok(blocks) = project.blocks(page.id) else {
+            continue;
+        };
+        for (_, block) in blocks {
+            let Some(translation) = &block.translation else {
+                continue;
+            };
+            if translation.language != *target
+                && translation.language != LanguageIdentifier::UNKNOWN
+            {
+                continue;
+            }
+            let (source, target) = (
+                block.source.content.text(),
+                translation.content.text(),
+            );
+            if !source.trim().is_empty()
+                && !target.trim().is_empty()
+                && normalized(&source) != normalized(&target)
+            {
+                memory.push(MemoryEntry { source, target });
+            }
+        }
+    }
+    memory.extend(project.meta().memory.iter().cloned());
+    memory
+}
+
+/// `memory` with `learned` recorded: one entry per normalized source, the
+/// newest last, capped so a long series keeps its recent phrasing.
+fn recorded(memory: &[MemoryEntry], learned: Vec<MemoryEntry>) -> Vec<MemoryEntry> {
+    const CAP: usize = 2000;
+    let mut kept: Vec<MemoryEntry> = Vec::new();
+    for entry in memory.iter().cloned().chain(learned) {
+        if entry.source.trim().is_empty() || entry.target.trim().is_empty() {
+            continue;
+        }
+        kept.retain(|held| normalized(&held.source) != normalized(&entry.source));
+        kept.push(entry);
+    }
+    kept.split_off(kept.len().saturating_sub(CAP))
+}
+
 fn target<'de, D: Deserializer<'de>>(deserializer: D) -> Result<LanguageIdentifier, D::Error> {
     let target = LanguageIdentifier::deserialize(deserializer)?;
     name(&target).map_err(D::Error::custom)?;
@@ -185,6 +313,7 @@ struct Page {
     image: Option<String>,
     history: Vec<Exchange>,
     glossary: Vec<GlossaryTerm>,
+    memory: Vec<MemoryEntry>,
 }
 
 pub(crate) async fn translate(
@@ -203,7 +332,24 @@ pub(crate) async fn translate(
     let Some(page) = page else {
         return Ok(());
     };
+    // A text the glossary or the memory already settles is not asked of
+    // the model at all; a page of nothing but repeats loads no model.
+    let known: Vec<Option<String>> = page
+        .texts
+        .iter()
+        .map(|text| exact(&page.glossary, text).or_else(|| memory_exact(&page.memory, text)))
+        .collect();
+    let asked: Vec<String> = page
+        .texts
+        .iter()
+        .zip(&known)
+        .filter(|(_, known)| known.is_none())
+        .map(|(text, _)| text.clone())
+        .collect();
     let conversation = &mut *conversation;
+    let translations: Vec<String> = if asked.is_empty() {
+        known.into_iter().map(Option::unwrap_or_default).collect()
+    } else {
     let model = match key(Stage::Translate, config) {
         // A local model loads on the GPU thread, which only hands it over:
         // its engine runs on a thread of its own, so the turn waits off the
@@ -221,34 +367,36 @@ pub(crate) async fn translate(
             conversation.hosted(&translator).await?
         }
     };
-    let system = system(&translator, &page.glossary, &page.texts)?;
+    let system = system(&translator, &page.glossary, &page.memory, &asked)?;
     let turn = Turn::new(
         system,
         target_lang(&translator.target),
-        &page.texts,
+        &asked,
         page.image.as_deref(),
         translator.reasoning,
     );
     let answer = turn
         .take(conversation, &page.history, &model)
-        .instrument(info_span!("llm", texts = page.texts.len()));
-    let translations = tokio::select! {
+        .instrument(info_span!("llm", texts = asked.len()));
+    let answer = tokio::select! {
         answer = answer => answer?,
         () = member.cancel.cancelled() => return Err(Stopped.into()),
     };
-    let translations: Vec<String> = page
-        .texts
-        .iter()
-        .zip(translations)
-        .map(|(source, text)| exact(&page.glossary, source).unwrap_or(text))
-        .collect();
+    let mut answer = answer.into_iter();
+    known
+        .into_iter()
+        .map(|known| known.unwrap_or_else(|| answer.next().unwrap_or_default()))
+        .collect()
+    };
     let translated = page
         .blocks
         .into_iter()
+        .zip(page.texts)
         .zip(translations)
-        .map(|((block, source), text)| Translated {
+        .map(|(((block, source), original), text)| Translated {
             block,
             source,
+            original,
             text,
             placed: None,
         })
@@ -295,6 +443,7 @@ fn page(member: &Member, vision: bool, target: &LanguageIdentifier) -> Result<Op
         image,
         history: conversation::history(&project, member.page, target),
         glossary: project.meta().glossary.clone(),
+        memory: remembered(&project, target),
     }))
 }
 
@@ -321,6 +470,8 @@ struct Translated {
     block: LayerId,
     /// Its source's language.
     source: LanguageIdentifier,
+    /// Its source text, as the memory records it beside the translation.
+    original: String,
     text: String,
     /// The patch placing it, unless it isn't written.
     placed: Option<Value>,
@@ -363,6 +514,7 @@ fn placed(
 fn written(project: &Project, translated: Vec<Translated>, config: &TranslatorConfig) -> Vec<Op> {
     let target = &config.target;
     let mut ops = Vec::new();
+    let mut learned: Vec<MemoryEntry> = Vec::new();
     for each in translated {
         let block = each.block;
         let Some(found) = writable(project, block) else {
@@ -377,6 +529,10 @@ fn written(project: &Project, translated: Vec<Translated>, config: &TranslatorCo
             }
             continue;
         };
+        learned.push(MemoryEntry {
+            source: each.original.clone(),
+            target: each.text.clone(),
+        });
         ops.push(Op::SetText {
             layer: block.into(),
             text: each.text,
@@ -395,6 +551,14 @@ fn written(project: &Project, translated: Vec<Translated>, config: &TranslatorCo
             namespace: "c2pa".to_owned(),
             key: "translation".to_owned(),
             value: Some(action("c2pa.translated", &config.model, Some(parameters))),
+        });
+    }
+    // What this page settled joins the series memory, in the same edit,
+    // so undoing the translation undoes what it taught.
+    if !learned.is_empty() {
+        let memory = recorded(&project.meta().memory, learned);
+        ops.push(Op::UpdateMeta {
+            patch: json!({"memory": memory}),
         });
     }
     ops
@@ -480,6 +644,7 @@ mod tests {
             .map(|(block, _)| Translated {
                 block,
                 source: langid!("ja"),
+                original: "猫".to_owned(),
                 text: "Cat".to_owned(),
                 placed: Some(json!({})),
             })
@@ -507,7 +672,7 @@ mod tests {
 
     #[test]
     fn instructions_follow_the_whole_template() {
-        let template = system(&TranslatorConfig::default(), &[], &[]).expect("English names it");
+        let template = system(&TranslatorConfig::default(), &[], &[], &[]).expect("English names it");
         let config = TranslatorConfig {
             instructions: indoc! {"
 
@@ -520,7 +685,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            system(&config, &[], &[]).expect("English names it"),
+            system(&config, &[], &[], &[]).expect("English names it"),
             formatdoc! {"
                 {template}
 
@@ -552,7 +717,7 @@ mod tests {
             },
         ];
         let texts = vec!["Abe, look at TITAN!".to_owned()];
-        let prompt = system(&TranslatorConfig::default(), &glossary, &texts)
+        let prompt = system(&TranslatorConfig::default(), &glossary, &[], &texts)
             .expect("English names it");
         assert!(prompt.contains(r#"- Translate "Abe" as "Abejorro"."#), "{prompt}");
         assert!(
@@ -564,5 +729,41 @@ mod tests {
         assert_eq!(exact(&glossary, " abe ").as_deref(), Some("Abejorro"));
         assert_eq!(exact(&glossary, "TITAN").as_deref(), Some("TITAN"));
         assert_eq!(exact(&glossary, "Abe, look"), None);
+    }
+
+    #[test]
+    fn the_memory_reuses_a_repeat_and_hints_at_a_near_one() {
+        let memory = vec![
+            MemoryEntry {
+                source: "Wait for me!".to_owned(),
+                target: "¡Espérame!".to_owned(),
+            },
+            MemoryEntry {
+                source: "The train leaves at dawn".to_owned(),
+                target: "El tren sale al amanecer".to_owned(),
+            },
+        ];
+        // Case, spacing, and trailing punctuation don't make a new line.
+        assert_eq!(
+            memory_exact(&memory, " wait  for me ").as_deref(),
+            Some("¡Espérame!")
+        );
+        assert_eq!(memory_exact(&memory, "Wait for us!"), None);
+        // A near line reaches the prompt; an unrelated page's doesn't.
+        let texts = vec!["The train leaves at noon".to_owned()];
+        let prompt = system(&TranslatorConfig::default(), &[], &memory, &texts)
+            .expect("English names it");
+        assert!(prompt.contains("El tren sale al amanecer"), "{prompt}");
+        assert!(!prompt.contains("Espérame"), "{prompt}");
+        // Recording replaces a source's entry and keeps the newest last.
+        let kept = recorded(
+            &memory,
+            vec![MemoryEntry {
+                source: "wait for me".to_owned(),
+                target: "¡Aguántame!".to_owned(),
+            }],
+        );
+        assert_eq!(kept.len(), 2);
+        assert_eq!(kept[1].target, "¡Aguántame!");
     }
 }

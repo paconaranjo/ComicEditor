@@ -9,6 +9,7 @@ import {
   type Kernel,
   type Layer,
   type LayerId,
+  type MemoryEntry,
   type Op,
   type PageId,
   type PathFit,
@@ -216,4 +217,9 @@ export function movePage(page: PageId, index: number): Promise<Change> {
 /** Replaces this project's series glossary, which every translation applies. */
 export function setGlossary(glossary: GlossaryTerm[]): Promise<Change> {
   return edit('set_glossary', [{ op: 'update_meta', patch: { glossary } }])
+}
+
+/** Replaces this project's translation memory, which repeated lines reuse. */
+export function setMemory(memory: MemoryEntry[]): Promise<Change> {
+  return edit('set_memory', [{ op: 'update_meta', patch: { memory } }])
 }

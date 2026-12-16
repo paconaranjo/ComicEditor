@@ -643,6 +643,19 @@
       "hint": "Khi nhập, mỗi dòng một thuật ngữ: nguồn, tab, bản dịch; !nguồn giữ nguyên không dịch.",
       "empty": "Chưa có thuật ngữ. Tên thêm ở đây được dịch giống nhau trên mọi trang."
     },
+    "memory": {
+      "title": "Bộ nhớ dịch",
+      "source": "Nguyên văn",
+      "target": "Bản dịch",
+      "filter": "Lọc mục",
+      "remove": "Xóa mục",
+      "clear": "Xóa tất cả",
+      "import": "Nhập",
+      "export": "Xuất",
+      "more": "…và {{count}} mục nữa; lọc để thu hẹp.",
+      "hint": "Các bản dịch đã chốt được ghi ở đây. Dòng lặp lại dùng lại mục của nó; khi nhập, mỗi dòng một mục: nguyên văn, tab, bản dịch.",
+      "empty": "Chưa ghi nhớ gì. Bản dịch lắng lại ở đây khi dịch các trang và các dòng lặp lại sẽ dùng lại chúng."
+    },
     "noText": "Trang này chưa có văn bản.",
     "sfx": "Chữ hiệu ứng",
     "status": {

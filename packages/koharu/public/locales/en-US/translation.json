@@ -643,6 +643,19 @@
       "hint": "One term a line when importing: source, a tab, translation; !source keeps it untranslated.",
       "empty": "No terms yet. Names added here are translated the same way on every page."
     },
+    "memory": {
+      "title": "Translation memory",
+      "source": "Source",
+      "target": "Translation",
+      "filter": "Filter entries",
+      "remove": "Remove entry",
+      "clear": "Clear all",
+      "import": "Import",
+      "export": "Export",
+      "more": "…and {{count}} more; filter to narrow them.",
+      "hint": "Settled translations are recorded here. A repeated line reuses its entry; importing adds one entry a line: source, a tab, translation.",
+      "empty": "Nothing remembered yet. Translations settle here as pages are translated, and repeated lines reuse them."
+    },
     "noText": "No text on this page.",
     "sfx": "Sound effect",
     "status": {
