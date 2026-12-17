@@ -158,7 +158,7 @@ pub(crate) async fn restore(task: &Task, config: &PipelineConfig) -> anyhow::Res
         let page = member.page;
         member
             .apply(Stage::Restore, move |session| {
-                write(session.project(), page, &image, &chain)
+                write(&session.project(), page, &image, &chain)
             })
             .await?;
     }
