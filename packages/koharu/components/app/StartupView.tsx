@@ -4,8 +4,9 @@ import { LoaderCircle } from 'lucide-react'
 import Image from 'next/image'
 import { useTranslation } from 'react-i18next'
 
+import { LogoVideo } from '@/components/app/LogoVideo'
 import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
-import { logoStatic, logoVideo } from '@/lib/logo'
+import { logoStatic } from '@/lib/logo'
 
 export function StartupView() {
   const { t } = useTranslation()
@@ -45,18 +46,7 @@ export function StartupView() {
           aria-live='polite'
           aria-labelledby='startup-title'
         >
-          <video
-            className='mx-auto rounded-3xl'
-            src={logoVideo}
-            poster={logoStatic}
-            width={112}
-            height={112}
-            autoPlay
-            loop
-            muted
-            playsInline
-            aria-hidden='true'
-          />
+          <LogoVideo size={112} className='mx-auto rounded-3xl' />
           <LoaderCircle
             className='startup-spinner mx-auto mt-5 size-8 text-primary'
             aria-hidden='true'

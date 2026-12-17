@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getVersion } from '@tauri-apps/api/app'
 import { useTranslation } from 'react-i18next'
 
-import { logoStatic, logoVideo } from '@/lib/logo'
+import { LogoVideo } from '@/components/app/LogoVideo'
 import {
   Dialog,
   DialogContent,
@@ -36,7 +36,7 @@ export function AboutDialog({
       <DialogContent className='max-w-xs gap-4 p-5'>
         <div className='flex items-center gap-3'>
           <div className='grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl'>
-            <video src={logoVideo} poster={logoStatic} width={48} height={48} autoPlay loop muted playsInline aria-hidden='true' />
+            <LogoVideo size={48} />
           </div>
           <DialogHeader className='min-w-0 gap-1'>
             <DialogTitle className='text-[15px]'>ComicEditor</DialogTitle>
