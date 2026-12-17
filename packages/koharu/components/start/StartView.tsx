@@ -6,6 +6,7 @@ import { Folder, FolderPlus, Library, Plus, Settings, Trash2 } from 'lucide-reac
 import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Logo } from '@/components/app/Logo'
 import { ListSearch } from '@/components/controls/PickerSearch'
 import { Gallery } from '@/components/start/Gallery'
 import { pageKey, projectKey, projectsKey, refresh, useProjects } from '@/lib/queries'
@@ -80,13 +81,16 @@ export function StartView() {
           aria-labelledby='start-title'
         >
           <header className='flex items-start justify-between gap-6'>
-            <div>
+            <div className='flex items-center gap-4'>
+              <Logo size={56} className='shrink-0' />
+              <div>
               <h1 id='start-title' className='text-[24px] font-semibold tracking-[-0.03em]'>
                 {t('start.title')}
               </h1>
               <p className='mt-1 text-[12px] leading-5 text-muted-foreground'>
                 {t('start.description')}
               </p>
+              </div>
             </div>
             <div className='flex shrink-0 items-center gap-2'>
               <ToggleGroup

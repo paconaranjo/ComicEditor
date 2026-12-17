@@ -4,7 +4,7 @@ import { LoaderCircle } from 'lucide-react'
 import Image from 'next/image'
 import { useTranslation } from 'react-i18next'
 
-import { LogoVideo } from '@/components/app/LogoVideo'
+import { Logo } from '@/components/app/Logo'
 import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
 import { logoStatic } from '@/lib/logo'
 
@@ -34,7 +34,7 @@ export function StartupView() {
           )}
         </div>
         <div className='grid h-full place-items-center text-[11px] text-muted-foreground select-none'>
-          Koharu
+          ComicEditor
         </div>
         {!macOS && <WindowControls />}
       </header>
@@ -46,7 +46,7 @@ export function StartupView() {
           aria-live='polite'
           aria-labelledby='startup-title'
         >
-          <LogoVideo size={112} className='mx-auto rounded-3xl' />
+          <Logo size={112} className='mx-auto' />
           <LoaderCircle
             className='startup-spinner mx-auto mt-5 size-8 text-primary'
             aria-hidden='true'
