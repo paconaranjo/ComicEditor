@@ -20,7 +20,7 @@ El flujo completo corre en tu equipo: detección de viñetas y globos, OCR, trad
 > [!NOTE]
 > Los modelos de visión y los LLM locales se ejecutan **en tu equipo** para mantener tus datos privados. Solo salen datos si configuras un proveedor en la nube (traducción u OCR) con tu propia clave.
 
-![captura de pantalla](docs/comiceditor.gif)
+![captura de pantalla](docs/ComicEditor.gif)
 
 ## Qué añade este fork
 
