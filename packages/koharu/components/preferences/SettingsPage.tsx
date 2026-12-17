@@ -44,6 +44,7 @@ import {
 } from '@/lib/queries'
 import { useKoharuStore, type CanvasColor } from '@/lib/store'
 import { Button } from '@koharu/ui/components/button'
+import { Input } from '@koharu/ui/components/input'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@koharu/ui/components/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@koharu/ui/components/toggle-group'
@@ -168,6 +169,8 @@ export function SettingsPage() {
 function AppearancePreferences() {
   const { theme, setTheme } = useTheme()
   const { t, i18n } = useTranslation()
+  const agentName = useKoharuStore((state) => state.agentName)
+  const setAgentName = useKoharuStore((state) => state.setAgentName)
   const themes = [
     ['light', Sun],
     ['dark', Moon],
@@ -200,6 +203,19 @@ function AppearancePreferences() {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+        </PreferenceRow>
+        <PreferenceRow
+          title={t('settings.appearance.agentName')}
+          description={t('settings.appearance.agentNameDescription')}
+        >
+          <Input
+            value={agentName}
+            maxLength={40}
+            placeholder='Koharu'
+            aria-label={t('settings.appearance.agentName')}
+            className='h-8 text-[12px]'
+            onChange={(event) => setAgentName(event.currentTarget.value)}
+          />
         </PreferenceRow>
         <PreferenceRow title={t('settings.appearance.language')}>
           <Choice

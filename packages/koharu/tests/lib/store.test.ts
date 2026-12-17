@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { receiveDownload, useKoharuStore } from '@/lib/store'
+import { agentDisplayName, receiveDownload, useKoharuStore } from '@/lib/store'
 
 describe('editor state', () => {
   it('retains failed downloads until they are dismissed', () => {
@@ -19,6 +19,12 @@ describe('editor state', () => {
 
     useKoharuStore.getState().dismissDownload(9)
     expect(useKoharuStore.getState().downloads[9]).toBeUndefined()
+  })
+
+  it('shows the custom agent name, or Koharu while it is empty', () => {
+    expect(agentDisplayName('')).toBe('Koharu')
+    expect(agentDisplayName('   ')).toBe('Koharu')
+    expect(agentDisplayName('  Calci  ')).toBe('Calci')
   })
 
   it('defaults paint brush color to pure white (#FFFFFF)', () => {

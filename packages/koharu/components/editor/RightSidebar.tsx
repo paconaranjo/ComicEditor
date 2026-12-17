@@ -7,7 +7,7 @@ import { AgentPanel } from '@/components/editor/AgentPanel'
 import { LayersPanel } from '@/components/editor/LayersPanel'
 import { StoryPanel } from '@/components/editor/StoryPanel'
 import { useKeyboard, useShortcut } from '@/lib/shortcuts'
-import { useKoharuStore, type Panel } from '@/lib/store'
+import { agentDisplayName, useKoharuStore, type Panel } from '@/lib/store'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@koharu/ui/components/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 
@@ -23,6 +23,9 @@ export function RightSidebar() {
   const { t } = useTranslation()
   const panel = useKoharuStore((state) => state.panel)
   const showPanel = useKoharuStore((state) => state.showPanel)
+  const agentName = useKoharuStore((state) => state.agentName)
+  const label = (value: Panel) =>
+    value === 'agent' && agentName.trim() ? agentDisplayName(agentName) : t(`${value}.title`)
   // Photoshop's key for Layers, which shows Story in its place when it's in front. It works from a
   // field too, where it types nothing: an input method's own F7 doesn't come as that key.
   const next = panel === 'layers' ? 'story' : 'layers'
@@ -45,10 +48,10 @@ export function RightSidebar() {
           {tabs.map(([value, Icon]) => (
             <Tooltip key={value} disabled={value !== next}>
               <TooltipTrigger render={<TabsTrigger value={value} className={tab} />}>
-                <Icon /> {t(`${value}.title`)}
+                <Icon /> {label(value)}
               </TooltipTrigger>
               <TooltipContent side='bottom'>
-                {t(`${value}.title`)}
+                {label(value)}
                 <span className='ml-2 opacity-60'>{keyboard.label('layers')}</span>
               </TooltipContent>
             </Tooltip>
