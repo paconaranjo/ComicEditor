@@ -40,13 +40,13 @@ import {
   isContainer,
   isRemovableLayer,
   isTextLayer,
+  layerRows,
   numbering,
   outermostLayers,
   plainText,
   type BlockLayer,
   type Drop,
   type Part,
-  type Placed,
 } from '@/lib/document'
 import { send, usePage } from '@/lib/queries'
 import { deleteLayers, moveLayers, setLocked, setPartVisibility, setVisibility } from '@/lib/scene'
@@ -57,24 +57,9 @@ import { ScrollArea } from '@koharu/ui/components/scroll-area'
 import { Slider } from '@koharu/ui/components/slider'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 
-/** The page's layers topmost first, as Photoshop's Layers panel lists them, each with its depth:
- * the scene keeps them in reading order and draws the last on top. A block's clean-up and mask
- * are its own, shown on its row, not listed. */
-function displayedLayers(layers: Layer[], depth = 0): { placed: Placed; depth: number }[] {
-  return layers.toReversed().flatMap((layer) => {
-    const placed = { layer, ancestors: [] as Layer[] }
-    return [
-      { placed, depth },
-      ...displayedLayers(layer.children ?? [], depth + 1).map(({ placed: child, depth }) => ({
-        placed: { layer: child.layer, ancestors: [layer, ...child.ancestors] },
-        depth,
-      })),
-    ]
-  })
-}
-
-/** The shown page's layers topmost first, each a row to select, show, lock, fade, or delete, a
- * block's with its clean-up and mask. */
+/** The shown page's layers in reading order, the first panel read at the top with its balloons
+ * and texts under it, each a row to select, show, lock, fade, or delete, a block's with its
+ * clean-up and mask. */
 export function LayersPanel() {
   const { t } = useTranslation()
   const page = usePage().data
@@ -89,14 +74,14 @@ export function LayersPanel() {
     setExpandedLayer(selected.length === 1 ? (selected[0] ?? null) : null)
   }, [selected])
 
-  const rows = useMemo(() => (page ? displayedLayers(page.layers) : []), [page])
+  const rows = useMemo(() => (page ? layerRows(page.layers) : []), [page])
   const labels = useMemo(() => (page ? numbering(page.layers) : new Map<LayerId, string>()), [page])
   const pickedPart = (layer: Layer) =>
     isBlockLayer(layer)
       ? (['cleanup', 'mask'] as const).find((part) => selected.includes(layer[part]?.id ?? ''))
       : undefined
-  // The topmost selected row scrolls into view; selecting more below it, as a range does, scrolls
-  // nothing.
+  // The first selected row in reading order scrolls into view; selecting more below it, as a
+  // range does, scrolls nothing.
   const topmost = rows.find(
     ({ placed: { layer } }) => selected.includes(layer.id) || pickedPart(layer),
   )?.placed.layer.id
@@ -134,8 +119,9 @@ export function LayersPanel() {
     selected.includes(layer) ? outermostLayers(page.layers, selected) : [layer]
 
   /** Where the pointer is over the row under it: its top or bottom quarter puts the layers above
-   * or below it, and a container's middle into it; another row's halves, above or below. Above is
-   * after it in the scene, which draws later layers on top. Only a place the scene allows. */
+   * or below it in the list, and a container's middle into it; another row's halves, above or
+   * below. The list runs in the scene's order, so above is before it in the scene and below
+   * after it, which also draws it on top. Only a place the scene allows. */
   const follow = ({ active, over, activatorEvent, delta }: DragMoveEvent) => {
     const layers = drag?.layers ?? carried(String(active.id))
     const target = over ? findLayer(page.layers, String(over.id))?.layer : undefined
@@ -145,13 +131,13 @@ export function LayersPanel() {
       const at = (start.clientY + delta.y - over.rect.top) / over.rect.height
       const zone: Drop['zone'] = isContainer(target)
         ? at < 0.25
-          ? 'after'
+          ? 'before'
           : at > 0.75
-            ? 'before'
+            ? 'after'
             : 'inside'
         : at < 0.5
-          ? 'after'
-          : 'before'
+          ? 'before'
+          : 'after'
       const candidate = { target: target.id, zone }
       if (dropMoves(page.layers, layers, candidate)) drop = candidate
     }
@@ -296,7 +282,7 @@ function LayerRow({
   /** Whether the drag in progress carries it. */
   carried: boolean
   /** Where the drag in progress would put its layers relative to this row's layer in the scene:
-   * after it shows above the row, before it below. */
+   * before it shows above the row, after it below, as the list reads. */
   drop: Drop['zone'] | undefined
   onDelete?: () => void
 }) {
@@ -332,7 +318,7 @@ function LayerRow({
           {(drop === 'before' || drop === 'after') && (
             <span
               aria-hidden='true'
-              className={`pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-primary ${drop === 'after' ? '-top-px' : '-bottom-px'}`}
+              className={`pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-primary ${drop === 'before' ? '-top-px' : '-bottom-px'}`}
             />
           )}
           <button
