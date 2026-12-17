@@ -348,9 +348,13 @@
     "targetLanguage": "Target language"
   },
   "modelPicker": {
+    "addFavorite": "Add {{model}} to favorites",
     "empty": "No models are available.",
+    "favorites": "Favorites",
     "loading": "Loading models…",
     "noResults": "No models match this search.",
+    "recommendedFor": "Recommended for {{language}}",
+    "removeFavorite": "Remove {{model}} from favorites",
     "search": "Search models",
     "title": "Choose a model",
     "useModel": "Use {{model}} from {{provider}}"

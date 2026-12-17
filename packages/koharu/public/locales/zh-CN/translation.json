@@ -348,9 +348,13 @@
     "targetLanguage": "目标语言"
   },
   "modelPicker": {
+    "addFavorite": "将 {{model}} 加入收藏",
     "empty": "没有可用模型。",
+    "favorites": "收藏",
     "loading": "正在加载模型…",
     "noResults": "没有与此搜索匹配的模型。",
+    "recommendedFor": "推荐用于{{language}}",
+    "removeFavorite": "将 {{model}} 移出收藏",
     "search": "搜索模型",
     "title": "选择模型",
     "useModel": "使用 {{provider}} 的 {{model}}"

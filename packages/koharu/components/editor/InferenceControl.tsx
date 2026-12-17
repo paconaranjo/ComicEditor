@@ -219,6 +219,7 @@ function RuntimeSelector({
           <ModelPicker
             value={model}
             models={choices}
+            targetLanguage={target}
             loading={models.isFetching}
             disabled={running || saveModel.isPending}
             onBack={() => setView('root')}

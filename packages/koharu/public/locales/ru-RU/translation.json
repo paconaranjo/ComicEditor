@@ -348,9 +348,13 @@
     "targetLanguage": "Язык перевода"
   },
   "modelPicker": {
+    "addFavorite": "Добавить {{model}} в избранное",
     "empty": "Нет доступных моделей.",
+    "favorites": "Избранное",
     "loading": "Загрузка моделей…",
     "noResults": "Нет моделей, соответствующих поиску.",
+    "recommendedFor": "Рекомендуется для {{language}}",
+    "removeFavorite": "Убрать {{model}} из избранного",
     "search": "Искать модели",
     "title": "Выбрать модель",
     "useModel": "Использовать {{model}} от {{provider}}"

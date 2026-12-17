@@ -348,9 +348,13 @@
     "targetLanguage": "대상 언어"
   },
   "modelPicker": {
+    "addFavorite": "{{model}} 즐겨찾기에 추가",
     "empty": "사용 가능한 모델이 없습니다.",
+    "favorites": "즐겨찾기",
     "loading": "모델 불러오는 중…",
     "noResults": "검색과 일치하는 모델이 없습니다.",
+    "recommendedFor": "{{language}} 추천",
+    "removeFavorite": "{{model}} 즐겨찾기에서 제거",
     "search": "모델 검색",
     "title": "모델 선택",
     "useModel": "{{provider}}의 {{model}} 사용"

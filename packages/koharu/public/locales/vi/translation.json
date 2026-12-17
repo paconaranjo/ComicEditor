@@ -348,9 +348,13 @@
     "targetLanguage": "Ngôn ngữ đích"
   },
   "modelPicker": {
+    "addFavorite": "Thêm {{model}} vào yêu thích",
     "empty": "Chưa có mô hình nào.",
+    "favorites": "Yêu thích",
     "loading": "Đang tải mô hình…",
     "noResults": "Không tìm thấy mô hình phù hợp.",
+    "recommendedFor": "Đề xuất cho {{language}}",
+    "removeFavorite": "Xóa {{model}} khỏi yêu thích",
     "search": "Tìm mô hình",
     "title": "Chọn mô hình",
     "useModel": "Dùng {{model}} của {{provider}}"
