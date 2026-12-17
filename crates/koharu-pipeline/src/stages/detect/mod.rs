@@ -30,8 +30,8 @@ use crate::{PipelineConfig, Stage};
 pub struct DetectorConfig {
     pub model: Detector,
     /// Which way the page's rows run: manga right to left, western left to
-    /// right. Detection lays the blocks out in this order, and the story
-    /// panel, the canvas numbers, translation and the PSD export all follow
+    /// right. Detection lays the blocks out in this order, and the layers and story
+    /// panels, the canvas numbers, translation and the PSD export all follow
     /// it; changing it takes a fresh detection to renumber a page.
     pub reading_order: ReadingOrder,
     /// Whether onomatopoeia get blocks, as text does.

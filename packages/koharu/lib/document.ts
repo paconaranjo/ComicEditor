@@ -38,6 +38,15 @@ export function walkLayers(layers: Layer[], ancestors: Layer[] = []): Placed[] {
   ])
 }
 
+/** The rows the Layers panel lists: the scene's order as it stands, which detection lays out in
+ * the selected reading order — western left to right, manga right to left, rows top to bottom
+ * either way — so the first panel read heads the list, its balloons and texts under it, as the
+ * Story panel lists its texts and as `numbering` counts them. Not Photoshop's topmost-first:
+ * reversing each level would put the last panel read first and the numbers descending. */
+export function layerRows(layers: Layer[]): { placed: Placed; depth: number }[] {
+  return walkLayers(layers).map((placed) => ({ placed, depth: placed.ancestors.length }))
+}
+
 /** What Select All Layers selects: every layer, those inside panels, balloons, and groups among
  * them, as Photoshop's selects every layer, but the masks, which Photoshop keeps on their layer. */
 export function allLayers(layers: Layer[]): LayerId[] {

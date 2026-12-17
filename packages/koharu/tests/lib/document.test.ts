@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   blockStatus,
   dropMoves,
+  layerRows,
   numbering,
   removableLayers,
   reviewIssues,
@@ -37,6 +38,51 @@ describe('dropMoves', () => {
       { layer: 'free', parent: 'balloon', index: 1 },
     ])
     expect(dropMoves(page, ['panel'], { target: 'balloon', zone: 'after' })).toBeNull()
+  })
+})
+
+describe('layerRows', () => {
+  it('lists panels, balloons, and texts in reading order, first panel at the top', () => {
+    // The scene as western detection lays it out: rows top to bottom, left
+    // to right across a row. Manga detection lays the same page out right
+    // to left, and the rows follow that order just the same.
+    const page = [
+      layer('panel-1', 'panel', [
+        layer('balloon-1', 'balloon', [layer('a', 'block'), layer('b', 'text')]),
+        layer('balloon-2', 'balloon', [layer('c', 'block')]),
+      ]),
+      layer('panel-2', 'panel', [layer('balloon-3', 'balloon', [layer('d', 'block')])]),
+    ]
+    const rows = layerRows(page)
+    expect(rows.map(({ placed }) => placed.layer.id)).toEqual([
+      'panel-1',
+      'balloon-1',
+      'a',
+      'b',
+      'balloon-2',
+      'c',
+      'panel-2',
+      'balloon-3',
+      'd',
+    ])
+    expect(rows.map(({ depth }) => depth)).toEqual([0, 1, 2, 2, 1, 2, 0, 1, 2])
+    // The numbers ascend down the list, as they do in Story and the PSD.
+    const labels = numbering(page)
+    expect(rows.map(({ placed }) => labels.get(placed.layer.id))).toEqual([
+      '1',
+      '1.1',
+      '1.1.1',
+      '1.1.2',
+      '1.2',
+      '1.2.1',
+      '2',
+      '2.1',
+      '2.1.1',
+    ])
+    expect(rows.at(-1)?.placed.ancestors.map((ancestor) => ancestor.id)).toEqual([
+      'panel-2',
+      'balloon-3',
+    ])
   })
 })
 
