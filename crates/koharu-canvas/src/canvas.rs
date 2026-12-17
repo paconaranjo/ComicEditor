@@ -1462,7 +1462,7 @@ fn laid<'a>(
                 true => selection,
                 false => Rgba([1.0, 1.0, 1.0, 1.0]),
             };
-            Label::new(text, 9.0, 600, fill)?.map(|label| place.insert(label))
+            Label::new(text, 9.0, 600, fill)?.map(|label| &*place.insert(label))
         }
     })
 }
