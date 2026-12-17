@@ -20,7 +20,9 @@
     "stop": "停止",
     "timeLeft": "剩余约 {{time}}",
     "title": "活动",
-    "waitingForConnection": "正在等待连接…"
+    "waitingForConnection": "正在等待连接…",
+    "loadingModel": "正在下载或加载模型…",
+    "tileProgress": "{{model}} · 图块 {{completed}} / {{total}}"
   },
   "agent": {
     "cancel": "取消",
@@ -835,6 +837,8 @@
 "before": "Before",
     "after": "After",
     "apply": "Apply",
-    "discard": "Discard"
+    "discard": "Discard",
+    "moveUp": "上移 {{model}}",
+    "moveDown": "下移 {{model}}"
   }
 }

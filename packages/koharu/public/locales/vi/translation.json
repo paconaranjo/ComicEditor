@@ -20,7 +20,9 @@
     "stop": "Dừng",
     "timeLeft": "còn khoảng {{time}}",
     "title": "Hoạt động",
-    "waitingForConnection": "Đang chờ kết nối…"
+    "waitingForConnection": "Đang chờ kết nối…",
+    "loadingModel": "Đang tải xuống hoặc tải mô hình…",
+    "tileProgress": "{{model}} · ô {{completed}} / {{total}}"
   },
   "agent": {
     "cancel": "Hủy",
@@ -835,6 +837,8 @@
 "before": "Before",
     "after": "After",
     "apply": "Apply",
-    "discard": "Discard"
+    "discard": "Discard",
+    "moveUp": "Di chuyển {{model}} lên",
+    "moveDown": "Di chuyển {{model}} xuống"
   }
 }

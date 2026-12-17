@@ -20,7 +20,9 @@
     "stop": "Durdur",
     "timeLeft": "yaklaşık {{time}} kaldı",
     "title": "Etkinlik",
-    "waitingForConnection": "Bağlantı bekleniyor…"
+    "waitingForConnection": "Bağlantı bekleniyor…",
+    "loadingModel": "Model indiriliyor veya yükleniyor…",
+    "tileProgress": "{{model}} · karo {{completed}} / {{total}}"
   },
   "agent": {
     "cancel": "İptal",
@@ -835,6 +837,8 @@
 "before": "Before",
     "after": "After",
     "apply": "Apply",
-    "discard": "Discard"
+    "discard": "Discard",
+    "moveUp": "{{model}} yukarı taşı",
+    "moveDown": "{{model}} aşağı taşı"
   }
 }

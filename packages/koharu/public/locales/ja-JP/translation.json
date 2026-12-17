@@ -20,7 +20,9 @@
     "stop": "停止",
     "timeLeft": "残り約 {{time}}",
     "title": "アクティビティ",
-    "waitingForConnection": "接続を待っています…"
+    "waitingForConnection": "接続を待っています…",
+    "loadingModel": "モデルをダウンロードまたは読み込み中…",
+    "tileProgress": "{{model}} · タイル {{completed}} / {{total}}"
   },
   "agent": {
     "cancel": "キャンセル",
@@ -835,6 +837,8 @@
 "before": "Before",
     "after": "After",
     "apply": "Apply",
-    "discard": "Discard"
+    "discard": "Discard",
+    "moveUp": "{{model}} を上へ移動",
+    "moveDown": "{{model}} を下へ移動"
   }
 }

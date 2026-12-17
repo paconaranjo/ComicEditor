@@ -20,7 +20,9 @@
     "stop": "Arrêter",
     "timeLeft": "environ {{time}} restantes",
     "title": "Activité",
-    "waitingForConnection": "En attente de la connexion…"
+    "waitingForConnection": "En attente de la connexion…",
+    "loadingModel": "Téléchargement ou chargement du modèle…",
+    "tileProgress": "{{model}} · tuile {{completed}} sur {{total}}"
   },
   "agent": {
     "cancel": "Annuler",
@@ -835,6 +837,8 @@
 "before": "Before",
     "after": "After",
     "apply": "Apply",
-    "discard": "Discard"
+    "discard": "Discard",
+    "moveUp": "Monter {{model}}",
+    "moveDown": "Descendre {{model}}"
   }
 }

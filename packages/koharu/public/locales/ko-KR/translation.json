@@ -20,7 +20,9 @@
     "stop": "중지",
     "timeLeft": "약 {{time}} 남음",
     "title": "활동",
-    "waitingForConnection": "연결을 기다리는 중…"
+    "waitingForConnection": "연결을 기다리는 중…",
+    "loadingModel": "모델 다운로드 또는 로드 중…",
+    "tileProgress": "{{model}} · 타일 {{completed}} / {{total}}"
   },
   "agent": {
     "cancel": "취소",
@@ -835,6 +837,8 @@
 "before": "Before",
     "after": "After",
     "apply": "Apply",
-    "discard": "Discard"
+    "discard": "Discard",
+    "moveUp": "{{model}} 위로 이동",
+    "moveDown": "{{model}} 아래로 이동"
   }
 }

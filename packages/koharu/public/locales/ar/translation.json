@@ -20,7 +20,9 @@
     "stop": "إيقاف",
     "timeLeft": "بقي نحو {{time}}",
     "title": "النشاط",
-    "waitingForConnection": "في انتظار الاتصال…"
+    "waitingForConnection": "في انتظار الاتصال…",
+    "loadingModel": "جارٍ تنزيل النموذج أو تحميله…",
+    "tileProgress": "{{model}} · بلاطة {{completed}} من {{total}}"
   },
   "agent": {
     "cancel": "إلغاء",
@@ -835,6 +837,8 @@
 "before": "Before",
     "after": "After",
     "apply": "Apply",
-    "discard": "Discard"
+    "discard": "Discard",
+    "moveUp": "نقل {{model}} لأعلى",
+    "moveDown": "نقل {{model}} لأسفل"
   }
 }
