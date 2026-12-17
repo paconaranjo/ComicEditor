@@ -517,6 +517,10 @@
         "onomatopoeiaThreshold": "Seuil des onomatopées",
         "prompt": "Prompt",
         "promptDescription": "Ne s’applique qu’aux modèles génératifs.",
+        "readingOrder": "Ordre de lecture",
+        "readingOrderDescription": "Le sens des rangées d'une page. S'applique à la détection ; le scénario, la numérotation des blocs et l'export PSD le suivent.",
+        "readingOrderManga": "Manga (droite à gauche)",
+        "readingOrderWestern": "Occidental (gauche à droite)",
         "style": "Détection du style",
         "styleDescription": "Reprend le style de l’original.",
         "textThreshold": "Seuil du texte"

@@ -517,6 +517,10 @@
         "onomatopoeiaThreshold": "Umbral de onomatopeyas",
         "prompt": "Indicación",
         "promptDescription": "Solo se aplica a los modelos generativos.",
+        "readingOrder": "Orden de lectura",
+        "readingOrderDescription": "En qué sentido van las filas de la página. Se aplica al detectar; el guion, la numeración de bloques y la exportación PSD lo siguen.",
+        "readingOrderManga": "Manga (derecha a izquierda)",
+        "readingOrderWestern": "Occidental (izquierda a derecha)",
         "style": "Detección de estilo",
         "styleDescription": "Usa el estilo del original.",
         "textThreshold": "Umbral de texto"

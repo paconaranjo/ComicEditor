@@ -517,6 +517,10 @@
         "onomatopoeiaThreshold": "Yansıma sözcük eşiği",
         "prompt": "İstem",
         "promptDescription": "Yalnızca üretken modellere uygulanır.",
+        "readingOrder": "Okuma sırası",
+        "readingOrderDescription": "Sayfa sıralarının yönü. Algılamada uygulanır; senaryo, blok numaraları ve PSD dışa aktarımı bunu izler.",
+        "readingOrderManga": "Manga (sağdan sola)",
+        "readingOrderWestern": "Batı (soldan sağa)",
         "style": "Stil algılama",
         "styleDescription": "Özgün metnin stilini kullanır.",
         "textThreshold": "Metin eşiği"

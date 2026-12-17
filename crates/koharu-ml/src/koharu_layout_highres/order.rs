@@ -1,7 +1,18 @@
-//! The order a reader of Japanese comics reads a page's lettering in: panel
-//! by panel, all of a panel's text and onomatopoeia before the next panel's,
-//! and among panels and among a panel's lettering alike, top to bottom and
-//! then right to left.
+//! The order a reader reads a page's lettering in: panel by panel, all of
+//! a panel's text and onomatopoeia before the next panel's, and among
+//! panels and among a panel's lettering alike, top to bottom and then
+//! across the row: right to left for manga, left to right for western
+//! comics.
+
+/// Which way a page's rows run.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ReadingOrder {
+    /// Japanese comics: rows read right to left.
+    #[default]
+    Manga,
+    /// Western comics: rows read left to right.
+    Western,
+}
 
 use super::Detection;
 
@@ -25,7 +36,7 @@ const EROSIONS: [f32; 6] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5];
 /// Puts `detections`' panels, text, and onomatopoeia first, in reading
 /// order, each panel just before what's read in it, and the rest after them
 /// in their order.
-pub(super) fn sort(detections: &mut Vec<Detection>) {
+pub(super) fn sort(detections: &mut Vec<Detection>, order: ReadingOrder) {
     let panels: Vec<usize> = (0..detections.len())
         .filter(|&index| detections[index].label == "panel")
         .collect();
@@ -50,12 +61,12 @@ pub(super) fn sort(detections: &mut Vec<Detection>) {
         }
     }
 
-    let mut order = Vec::new();
-    read(detections, page, &content, &mut order);
+    let mut order_out = Vec::new();
+    read(detections, page, &content, order, &mut order_out);
     let mut slots: Vec<Option<Detection>> =
         std::mem::take(detections).into_iter().map(Some).collect();
     detections.extend(
-        order
+        order_out
             .into_iter()
             .map(|index| slots[index].take().expect("read once")),
     );
@@ -129,12 +140,13 @@ fn read(
     detections: &[Detection],
     items: Vec<usize>,
     content: &[Vec<usize>],
+    reading: ReadingOrder,
     order: &mut Vec<usize>,
 ) {
-    for item in cut(detections, items) {
+    for item in cut(detections, items, reading) {
         if detections[item].label == "panel" {
             order.push(item);
-            read(detections, content[item].clone(), content, order);
+            read(detections, content[item].clone(), content, reading, order);
         } else {
             order.push(item);
         }
@@ -142,10 +154,10 @@ fn read(
 }
 
 /// `items` in reading order: split at gutters into rows read top to bottom,
-/// or else into columns read right to left, and each part in turn the same
-/// way. Where no gutter crosses them, as when a tall panel spans two rows
-/// beside them, they're ordered pair by pair.
-fn cut(detections: &[Detection], items: Vec<usize>) -> Vec<usize> {
+/// or else into columns read across, and each part in turn the same way.
+/// Where no gutter crosses them, as when a tall panel spans two rows beside
+/// them, they're ordered pair by pair.
+fn cut(detections: &[Detection], items: Vec<usize>, reading: ReadingOrder) -> Vec<usize> {
     if items.len() < 2 {
         return items;
     }
@@ -157,23 +169,25 @@ fn cut(detections: &[Detection], items: Vec<usize>) -> Vec<usize> {
     if rows.len() > 1 {
         return rows
             .into_iter()
-            .flat_map(|row| cut(detections, row))
+            .flat_map(|row| cut(detections, row, reading))
             .collect();
     }
-    let columns = split(&items, |index| extent(index, 0));
+    let mut columns = split(&items, |index| extent(index, 0));
     if columns.len() > 1 {
+        if reading == ReadingOrder::Manga {
+            columns.reverse();
+        }
         return columns
             .into_iter()
-            .rev()
-            .flat_map(|column| cut(detections, column))
+            .flat_map(|column| cut(detections, column, reading))
             .collect();
     }
-    pairwise(detections, items)
+    pairwise(detections, items, reading)
 }
 
 /// `items` read one at a time, each the one the fewest unread items come
 /// before, so a cycle in the pairwise order still yields every item once.
-fn pairwise(detections: &[Detection], mut items: Vec<usize>) -> Vec<usize> {
+fn pairwise(detections: &[Detection], mut items: Vec<usize>, reading: ReadingOrder) -> Vec<usize> {
     let centre = |index: usize| {
         let [x1, y1, x2, y2] = detections[index].bbox;
         ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
@@ -183,7 +197,7 @@ fn pairwise(detections: &[Detection], mut items: Vec<usize>) -> Vec<usize> {
         let earlier = |item: usize| {
             items
                 .iter()
-                .filter(|&&other| other != item && before(detections, other, item))
+                .filter(|&&other| other != item && before(detections, other, item, reading))
                 .count()
         };
         let next = (0..items.len())
@@ -191,7 +205,10 @@ fn pairwise(detections: &[Detection], mut items: Vec<usize>) -> Vec<usize> {
                 let (left, right) = (items[left], items[right]);
                 earlier(left).cmp(&earlier(right)).then_with(|| {
                     let ((left_x, left_y), (right_x, right_y)) = (centre(left), centre(right));
-                    left_y.total_cmp(&right_y).then(right_x.total_cmp(&left_x))
+                    left_y.total_cmp(&right_y).then(match reading {
+                        ReadingOrder::Manga => right_x.total_cmp(&left_x),
+                        ReadingOrder::Western => left_x.total_cmp(&right_x),
+                    })
                 })
             })
             .expect("items isn't empty");
@@ -201,9 +218,14 @@ fn pairwise(detections: &[Detection], mut items: Vec<usize>) -> Vec<usize> {
 }
 
 /// Whether `first` is read before `second`: the one above, or else the one
-/// to the right, at the smallest erosion that separates them; or else the
-/// one whose centre is higher, then further right.
-fn before(detections: &[Detection], first: usize, second: usize) -> bool {
+/// the row starts from, at the smallest erosion that separates them; or
+/// else the one whose centre is higher, then nearer the row's start.
+fn before(
+    detections: &[Detection],
+    first: usize,
+    second: usize,
+    reading: ReadingOrder,
+) -> bool {
     let (a, b) = (detections[first].bbox, detections[second].bbox);
     for erosion in EROSIONS {
         let erode = |[x1, y1, x2, y2]: [f32; 4]| {
@@ -215,14 +237,20 @@ fn before(detections: &[Detection], first: usize, second: usize) -> bool {
             return a[3] <= b[1];
         }
         if a[0] >= b[2] || b[0] >= a[2] {
-            return a[0] >= b[2];
+            return match reading {
+                ReadingOrder::Manga => a[0] >= b[2],
+                ReadingOrder::Western => b[0] >= a[2],
+            };
         }
     }
     let (ay, by) = (a[1] + a[3], b[1] + b[3]);
     if ay != by {
         return ay < by;
     }
-    a[0] + a[2] > b[0] + b[2]
+    match reading {
+        ReadingOrder::Manga => a[0] + a[2] > b[0] + b[2],
+        ReadingOrder::Western => a[0] + a[2] < b[0] + b[2],
+    }
 }
 
 /// `items` in groups whose extents chain into one, in order along the axis.
@@ -256,7 +284,7 @@ fn area(bbox: [f32; 4]) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{super::Mask, Detection, sort};
+    use super::{super::Mask, Detection, ReadingOrder, sort};
 
     fn detection(label: &str, bbox: [f32; 4]) -> Detection {
         Detection {
@@ -299,7 +327,7 @@ mod tests {
             .map(|index| page[index].bbox)
             .collect();
 
-        sort(&mut page);
+        sort(&mut page, ReadingOrder::Manga);
 
         assert_eq!(
             page.iter()
@@ -307,5 +335,41 @@ mod tests {
                 .collect::<Vec<_>>(),
             expected
         );
+    }
+    #[test]
+    fn a_western_page_reads_rows_top_to_bottom_then_left_to_right() {
+        // Pakito's page: a narrow panel left of a wide one on top, a wide
+        // panel across the middle, two panels at the bottom. Balloons sit
+        // where his screenshot numbers them; western order is the left
+        // panel's balloon, then the wide panel's, the middle, then the
+        // bottom pair left to right. Manga order swaps each row's sides.
+        let page = || {
+            vec![
+                detection("panel", [0.0, 0.0, 300.0, 400.0]),
+                detection("text", [120.0, 40.0, 240.0, 90.0]), // TABITHA RENS?
+                detection("panel", [320.0, 0.0, 800.0, 400.0]),
+                detection("text", [620.0, 150.0, 720.0, 210.0]), // WHO'S ASKI--
+                detection("panel", [0.0, 420.0, 800.0, 700.0]),
+                detection("text", [40.0, 440.0, 140.0, 490.0]), // TAB?!
+                detection("panel", [0.0, 720.0, 520.0, 1000.0]),
+                detection("text", [180.0, 900.0, 300.0, 950.0]), // HOLY--
+                detection("panel", [540.0, 720.0, 800.0, 1000.0]),
+                detection("text", [620.0, 740.0, 740.0, 810.0]), // WHO THE HELL
+            ]
+        };
+        let texts = |page: &[Detection]| {
+            page.iter()
+                .filter(|detection| detection.label == "text")
+                .map(|detection| detection.bbox[0])
+                .collect::<Vec<_>>()
+        };
+
+        let mut western = page();
+        sort(&mut western, ReadingOrder::Western);
+        assert_eq!(texts(&western), [120.0, 620.0, 40.0, 180.0, 620.0]);
+
+        let mut manga = page();
+        sort(&mut manga, ReadingOrder::Manga);
+        assert_eq!(texts(&manga), [620.0, 120.0, 40.0, 620.0, 180.0]);
     }
 }

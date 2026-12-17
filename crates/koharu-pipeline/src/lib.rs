@@ -17,7 +17,7 @@ pub use event::{Event, Outcome, RunId};
 pub use pipeline::Pipeline;
 pub use request::{Area, Request, Stage, Target};
 pub use stages::{
-    detect::{Detector, DetectorConfig, Thresholds},
+    detect::{Detector, DetectorConfig, ReadingOrder, Thresholds},
     inpaint::{Inpainter, InpainterConfig},
     recognize::{Recognizer, RecognizerConfig},
     translate::TranslatorConfig,

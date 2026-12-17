@@ -517,6 +517,10 @@
         "onomatopoeiaThreshold": "擬聲詞閾值",
         "prompt": "提示詞",
         "promptDescription": "僅適用於生成式模型。",
+        "readingOrder": "閱讀順序",
+        "readingOrderDescription": "頁面列的走向。偵測時生效；劇本、區塊編號和 PSD 匯出都遵循它。",
+        "readingOrderManga": "漫畫（由右至左）",
+        "readingOrderWestern": "西式（由左至右）",
         "style": "書體辨識",
         "styleDescription": "沿用原文的書體。",
         "textThreshold": "文字閾值"

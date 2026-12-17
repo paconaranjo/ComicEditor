@@ -517,6 +517,10 @@
         "onomatopoeiaThreshold": "Onomatopoeia threshold",
         "prompt": "Prompt",
         "promptDescription": "Applies only to generative models.",
+        "readingOrder": "Reading order",
+        "readingOrderDescription": "Which way a page's rows run. Applies when detection runs; the story panel, block numbers and PSD export follow it.",
+        "readingOrderManga": "Manga (right to left)",
+        "readingOrderWestern": "Western (left to right)",
         "style": "Style detection",
         "styleDescription": "Match the source's lettering style.",
         "textThreshold": "Text threshold"

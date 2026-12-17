@@ -517,6 +517,10 @@
         "onomatopoeiaThreshold": "Ngưỡng nhận diện từ tượng thanh",
         "prompt": "Lời nhắc",
         "promptDescription": "Chỉ áp dụng cho mô hình tạo sinh.",
+        "readingOrder": "Thứ tự đọc",
+        "readingOrderDescription": "Hướng các hàng của trang. Áp dụng khi phát hiện; kịch bản, số khối và xuất PSD đều theo đó.",
+        "readingOrderManga": "Manga (phải sang trái)",
+        "readingOrderWestern": "Phương Tây (trái sang phải)",
         "style": "Nhận diện kiểu chữ",
         "styleDescription": "Theo kiểu chữ của bản gốc.",
         "textThreshold": "Ngưỡng nhận diện chữ"

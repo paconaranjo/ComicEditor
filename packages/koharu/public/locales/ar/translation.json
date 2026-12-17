@@ -517,6 +517,10 @@
         "onomatopoeiaThreshold": "عتبة المحاكاة الصوتية",
         "prompt": "الطلب",
         "promptDescription": "ينطبق على النماذج التوليدية فقط.",
+        "readingOrder": "ترتيب القراءة",
+        "readingOrderDescription": "اتجاه صفوف الصفحة. يُطبق عند الاكتشاف؛ ويتبعه السيناريو وترقيم الكتل وتصدير PSD.",
+        "readingOrderManga": "مانغا (من اليمين إلى اليسار)",
+        "readingOrderWestern": "غربي (من اليسار إلى اليمين)",
         "style": "اكتشاف النمط",
         "styleDescription": "يطابق نمط النص الأصلي.",
         "textThreshold": "عتبة النص"

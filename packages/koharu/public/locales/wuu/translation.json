@@ -517,6 +517,10 @@
         "onomatopoeiaThreshold": "拟声词阈值",
         "prompt": "提示词",
         "promptDescription": "只对生成式模型有用。",
+        "readingOrder": "阅读顺序",
+        "readingOrderDescription": "页面行列个走向。检测辰光生效；剧本、块编号搭 PSD 导出侪跟牢伊。",
+        "readingOrderManga": "漫画（从右到左）",
+        "readingOrderWestern": "西式（从左到右）",
         "style": "书体识别",
         "styleDescription": "跟牢原文个书体。",
         "textThreshold": "文本阈值"
