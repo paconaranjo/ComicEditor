@@ -284,18 +284,18 @@ const statusOrder: BlockStatus[] = [
 
 const statusStyles: Record<BlockStatus, string> = {
   untranslated: 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300',
-  protected: 'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300',
+  protected: 'border-purple-500/40 bg-purple-500/10 text-purple-700 dark:text-purple-300',
   doubtful: 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-200',
-  translated: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  translated: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
   approved: 'border-emerald-600/60 bg-emerald-500/25 text-emerald-800 dark:text-emerald-200',
   pending: 'border-zinc-500/30 bg-zinc-500/10 text-zinc-600 dark:text-zinc-300',
 }
 
 const statusDots: Record<BlockStatus, string> = {
   untranslated: 'bg-red-500',
-  protected: 'bg-blue-500',
+  protected: 'bg-purple-500',
   doubtful: 'bg-amber-500',
-  translated: 'bg-emerald-500',
+  translated: 'bg-sky-500',
   approved: 'bg-emerald-600',
   pending: 'bg-zinc-400',
 }
