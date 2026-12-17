@@ -70,6 +70,7 @@ impl WesternOcr {
             .lines()
             .map(str::to_owned)
             .collect();
+        let dictionary = with_space(dictionary);
         ensure!(!dictionary.is_empty(), "PP-OCRv5 latin dictionary is empty");
         init_runtime()?;
         let session = ort::session::Session::builder()
@@ -90,8 +91,9 @@ impl WesternOcr {
                 let mut lines = Vec::new();
                 for line in text_lines(image) {
                     let text = self.recognize(&line)?;
-                    if !text.trim().is_empty() {
-                        lines.push(text.trim().to_owned());
+                    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                    if !text.is_empty() {
+                        lines.push(text);
                     }
                 }
                 Ok(lines.join(" "))
@@ -128,6 +130,18 @@ impl WesternOcr {
         let (steps, classes) = (shape[1] as usize, shape[2] as usize);
         Ok(ctc_decode(data, steps, classes, &self.dictionary))
     }
+}
+
+/// PP-OCR's dictionary file lists every class except blank and space:
+/// the model emits `dictionary + 2` classes, blank first and space last
+/// (PaddleOCR's `use_space_char`). Without appending it, the space class
+/// falls off the end of the dictionary and every word glues to the next
+/// ("BorninSegovia,Spainin1975").
+fn with_space(mut dictionary: Vec<String>) -> Vec<String> {
+    if !dictionary.iter().any(|entry| entry == " ") {
+        dictionary.push(" ".to_owned());
+    }
+    dictionary
 }
 
 /// CTC greedy decode: blank is class 0, dictionary entry `i` is class
@@ -237,7 +251,7 @@ fn crop_line(gray: &GrayImage, top: u32, bottom: u32, median: u8) -> GrayImage {
 
 #[cfg(test)]
 mod tests {
-    use super::{ctc_decode, text_lines};
+    use super::{ctc_decode, text_lines, with_space};
     use image::{DynamicImage, GrayImage, Luma};
 
     #[test]
@@ -249,6 +263,24 @@ mod tests {
             data[step * 4 + class] = 1.0;
         }
         assert_eq!(ctc_decode(&data, 5, 4, &dictionary), "aab");
+    }
+
+    #[test]
+    fn space_is_the_last_class() {
+        // The latin dictionary has no space entry; the model's last class
+        // is space and must decode, not glue words together.
+        let dictionary = with_space(vec!["B".into(), "o".into(), "r".into(), "n".into(), "i".into()]);
+        assert_eq!(dictionary.last().map(String::as_str), Some(" "));
+        // B o r n space i n, blank-separated where a class repeats.
+        let classes = dictionary.len() + 1;
+        let sequence = [1usize, 2, 3, 4, 6, 5, 4];
+        let mut data = vec![0f32; sequence.len() * classes];
+        for (step, class) in sequence.into_iter().enumerate() {
+            data[step * classes + class] = 1.0;
+        }
+        assert_eq!(ctc_decode(&data, sequence.len(), classes, &dictionary), "Born in");
+        // A dictionary that already carries space is left alone.
+        assert_eq!(with_space(dictionary.clone()), dictionary);
     }
 
     #[test]
