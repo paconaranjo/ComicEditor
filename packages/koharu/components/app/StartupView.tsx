@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { useTranslation } from 'react-i18next'
 
 import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
+import { logoAnimated, logoStatic } from '@/lib/logo'
 
 export function StartupView() {
   const { t } = useTranslation()
@@ -21,7 +22,7 @@ export function StartupView() {
             <div className='grid h-full w-10 place-items-center rounded-br-lg'>
               <Image
                 className='pointer-events-none'
-                src='/icon.png'
+                src={logoStatic}
                 alt=''
                 width={17}
                 height={17}
@@ -44,8 +45,18 @@ export function StartupView() {
           aria-live='polite'
           aria-labelledby='startup-title'
         >
+          <Image
+            className='mx-auto rounded-3xl'
+            src={logoAnimated}
+            alt=''
+            width={112}
+            height={112}
+            draggable={false}
+            priority
+            unoptimized
+          />
           <LoaderCircle
-            className='startup-spinner mx-auto size-11 text-primary'
+            className='startup-spinner mx-auto mt-5 size-8 text-primary'
             aria-hidden='true'
           />
           <h1

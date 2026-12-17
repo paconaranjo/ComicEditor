@@ -5,6 +5,7 @@ import { getVersion } from '@tauri-apps/api/app'
 import Image from 'next/image'
 import { useTranslation } from 'react-i18next'
 
+import { logoAnimated } from '@/lib/logo'
 import {
   Dialog,
   DialogContent,
@@ -35,8 +36,8 @@ export function AboutDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='max-w-xs gap-4 p-5'>
         <div className='flex items-center gap-3'>
-          <div className='grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10'>
-            <Image src='/icon.png' alt='' width={30} height={30} priority />
+          <div className='grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl'>
+            <Image src={logoAnimated} alt='' width={48} height={48} priority unoptimized />
           </div>
           <DialogHeader className='min-w-0 gap-1'>
             <DialogTitle className='text-[15px]'>ComicEditor</DialogTitle>
