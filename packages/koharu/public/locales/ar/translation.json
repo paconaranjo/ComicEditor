@@ -1,7 +1,8 @@
 {
   "about": {
     "author": "المؤلف",
-    "description": "أدوات ترجمة المانغا",
+    "description": "أدوات ترجمة المانغا والقصص المصورة",
+    "forkDeveloper": "مطوّر النسخة المتفرعة",
     "unavailable": "غير متاح",
     "version": "الإصدار"
   },

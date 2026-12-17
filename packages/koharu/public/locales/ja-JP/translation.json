@@ -1,7 +1,8 @@
 {
   "about": {
     "author": "作者",
-    "description": "漫画翻訳ツール",
+    "description": "漫画・コミック翻訳ツール",
+    "forkDeveloper": "フォーク開発者",
     "unavailable": "利用不可",
     "version": "バージョン"
   },

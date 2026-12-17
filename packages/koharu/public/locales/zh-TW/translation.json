@@ -1,7 +1,8 @@
 {
   "about": {
     "author": "作者",
-    "description": "漫畫翻譯工具",
+    "description": "漫畫與連環畫翻譯工具",
+    "forkDeveloper": "衍生版開發者",
     "unavailable": "無法使用",
     "version": "版本"
   },

@@ -1,7 +1,8 @@
 {
   "about": {
     "author": "작성자",
-    "description": "만화 번역 도구",
+    "description": "만화 및 코믹 번역 도구",
+    "forkDeveloper": "포크 개발자",
     "unavailable": "사용할 수 없음",
     "version": "버전"
   },
