@@ -10,7 +10,7 @@
 use anyhow::{Context, Result, ensure};
 use image::{DynamicImage, GrayImage, imageops::FilterType};
 use koharu_runtime::Repository;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 const REPOSITORY: Repository = Repository::model(
     "monkt/paddleocr-onnx",
@@ -25,6 +25,41 @@ pub struct WesternOcr {
     dictionary: Vec<String>,
 }
 
+/// Loads ONNX Runtime once, from `ORT_DYLIB_PATH` or beside the executable.
+/// It is never linked into the app: the prebuilt static library carries the
+/// dynamic MSVC runtime, which cannot link beside CEF's static one.
+fn init_runtime() -> Result<()> {
+    static RUNTIME: OnceLock<std::result::Result<(), String>> = OnceLock::new();
+    RUNTIME
+        .get_or_init(|| {
+            let name = if cfg!(windows) {
+                "onnxruntime.dll"
+            } else if cfg!(target_os = "macos") {
+                "libonnxruntime.dylib"
+            } else {
+                "libonnxruntime.so"
+            };
+            let beside_exe = std::env::current_exe()
+                .ok()
+                .and_then(|exe| exe.parent().map(|folder| folder.join(name)));
+            let path = std::env::var_os("ORT_DYLIB_PATH")
+                .map(std::path::PathBuf::from)
+                .or_else(|| beside_exe.filter(|path| path.is_file()))
+                .ok_or_else(|| {
+                    format!(
+                        "{name} (ONNX Runtime 1.22.x) was not found beside the executable; \
+                         set ORT_DYLIB_PATH to its path"
+                    )
+                })?;
+            ort::init_from(path.to_string_lossy().into_owned())
+                .commit()
+                .map(|_| ())
+                .map_err(|error| format!("couldn't load {}: {error}", path.display()))
+        })
+        .clone()
+        .map_err(anyhow::Error::msg)
+}
+
 impl WesternOcr {
     pub async fn load(_device: &crate::Device) -> Result<Self> {
         let [model, dictionary] = REPOSITORY
@@ -36,6 +71,7 @@ impl WesternOcr {
             .map(str::to_owned)
             .collect();
         ensure!(!dictionary.is_empty(), "PP-OCRv5 latin dictionary is empty");
+        init_runtime()?;
         let session = ort::session::Session::builder()
             .map_err(|error| anyhow::anyhow!("{error}"))?
             .commit_from_file(&model)
