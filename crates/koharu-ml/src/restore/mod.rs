@@ -124,6 +124,9 @@ const OVERLAP: u32 = 32;
 /// A loaded chain: one session per step, in chain order.
 pub struct Restore {
     steps: Vec<(RestoreModel, Mutex<ort::session::Session>)>,
+    /// The execution provider the sessions run on: `DirectML` on a
+    /// Windows GPU when it registers, `CPU` otherwise.
+    provider: &'static str,
 }
 
 impl Restore {
@@ -141,14 +144,21 @@ impl Restore {
         }
         crate::western_ocr::init_runtime()?;
         let mut steps = Vec::with_capacity(chain.len());
+        let mut provider = "CPU";
         for (model, path) in chain.iter().zip(paths) {
-            let session = ort::session::Session::builder()
-                .map_err(|error| anyhow::anyhow!("{error}"))?
-                .commit_from_file(&path)
+            let (session, used) = session(&path)
                 .with_context(|| format!("couldn't load {}", model.id()))?;
+            provider = used;
             steps.push((*model, Mutex::new(session)));
         }
-        Ok(Self { steps })
+        Ok(Self { steps, provider })
+    }
+
+    /// The execution provider the chain runs on, for the interface to
+    /// name beside the tiles: `DirectML` or `CPU`.
+    #[must_use]
+    pub fn provider(&self) -> &'static str {
+        self.provider
     }
 
     /// `image` through every step in order. Alpha is carried through,
@@ -187,6 +197,53 @@ impl Restore {
         }
         Ok(current)
     }
+}
+
+/// A session for one model, on the GPU when DirectML registers and on
+/// the CPU when it does not (no Windows GPU, or the runtime beside the
+/// executable is a CPU build). DirectML wants sequential execution and
+/// no memory pattern, and its registration is made to error instead of
+/// failing silently, so the provider named is the provider running.
+fn session(path: &std::path::Path) -> Result<(ort::session::Session, &'static str)> {
+    #[cfg(windows)]
+    {
+        use ort::execution_providers::DirectMLExecutionProvider;
+        let gpu = ort::session::Session::builder()
+            .map_err(|error| anyhow::anyhow!("{error}"))
+            .and_then(|builder| {
+                builder
+                    .with_parallel_execution(false)
+                    .map_err(|error| anyhow::anyhow!("{error}"))
+            })
+            .and_then(|builder| {
+                builder
+                    .with_memory_pattern(false)
+                    .map_err(|error| anyhow::anyhow!("{error}"))
+            })
+            .and_then(|builder| {
+                builder
+                    .with_execution_providers([
+                        DirectMLExecutionProvider::default().build().error_on_failure()
+                    ])
+                    .map_err(|error| anyhow::anyhow!("{error}"))
+            })
+            .and_then(|mut builder| {
+                builder
+                    .commit_from_file(path)
+                    .map_err(|error| anyhow::anyhow!("{error}"))
+            });
+        match gpu {
+            Ok(session) => return Ok((session, "DirectML")),
+            Err(error) => {
+                eprintln!("restore: DirectML unavailable ({error}); running on CPU");
+            }
+        }
+    }
+    let session = ort::session::Session::builder()
+        .map_err(|error| anyhow::anyhow!("{error}"))?
+        .commit_from_file(path)
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+    Ok((session, "CPU"))
 }
 
 /// One model over a whole picture, tile by tile with feathered overlap.
