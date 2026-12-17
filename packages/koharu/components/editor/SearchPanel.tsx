@@ -57,7 +57,7 @@ export function SearchPanel({
 }) {
   const { t } = useTranslation()
   const project = useProject().data
-  const target = usePreferences().data?.pipeline.translator.target ?? 'es'
+  const target = usePreferences().data?.pipeline?.translator?.target ?? 'es'
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [replacement, setReplacement] = useState('')
