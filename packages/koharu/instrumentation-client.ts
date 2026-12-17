@@ -5,17 +5,12 @@ import { setRunner } from '@koharu/ipc/protocol'
 
 // Everything the SDK records, sent through the Rust SDK, which has the DSN, the release,
 // and the user. Koharu reports page content, so replays aren't masked. The feedback form
-// opens from the Help menu with the interface's own strings.
+// Help > Send Feedback opens a prefilled GitHub issue instead.
 Sentry.init({
   ...tauriOptions,
   integrations: (defaults) => [
     ...tauriOptions.integrations(defaults),
     Sentry.replayIntegration({ maskAllText: false, maskAllInputs: false, blockAllMedia: false }),
-    Sentry.feedbackIntegration({
-      autoInject: false,
-      colorScheme: 'system',
-      enableScreenshot: false,
-    }),
     Sentry.consoleLoggingIntegration(),
   ],
   tracesSampleRate: 1,
