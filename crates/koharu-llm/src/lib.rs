@@ -12,7 +12,9 @@ use anyhow::{Context as _, Result};
 use rig_core::{catalog::ModelSpec, driver::DynModel, operation::Completion};
 
 pub use context::{Context, compaction};
-pub use hosted::{Endpoint, Providers, SignInPrompt, VENDORS, sign_in, sign_out};
+pub use hosted::{
+    Endpoint, Providers, SignInPrompt, VENDORS, mistral_access, sign_in, sign_out,
+};
 pub use local::{Local, Quantization, Sampling, Size, local};
 pub use model::answers;
 pub use rig_agent::{agent::AgentBuilder, completion::PromptError};
@@ -26,6 +28,9 @@ pub const KOHARU: &str = "koharu";
 /// pipeline tag names one. rig keeps models.dev's kinds there, such as
 /// `image` and `embedding`.
 pub const TRANSLATION: &str = "translation";
+
+/// The `details.kind` of a model trained only to read text off images.
+pub const OCR: &str = "ocr";
 
 /// The model `reference` names, `vendor/model` as rig's `ModelSpec::reference`
 /// writes it, its files fetched first for one of Koharu's own. One of those

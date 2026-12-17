@@ -8,7 +8,7 @@ use super::{
     Sampling,
     markup::{self, Markup},
 };
-use crate::TRANSLATION;
+use crate::{OCR, TRANSLATION};
 
 pub(crate) struct Entry {
     pub(crate) id: &'static str,
@@ -1393,6 +1393,44 @@ pub(crate) static MODELS: &[Entry] = &[
         projector: None,
         markup: None,
         kind: Some(TRANSLATION),
+        sampling: GREEDY,
+        languages: None,
+    },
+    Entry {
+        // Surya OCR 2.5: a Qwen3.5-architecture VLM trained for document
+        // OCR and layout. Its weights are modified OpenRAIL-M (free for
+        // research, personal use and startups under $5M), unlike the code's
+        // Apache-2.0; they download on first use, never bundled.
+        id: "surya-ocr-2.5",
+        name: "Surya OCR 2.5",
+        repository: Repository::model(
+            "datalab-to/surya-ocr-2.5-gguf",
+            "bb8e8dc4ee1dd3609bf31b3f738d70589ffb7ec2",
+        ),
+        quantizations: &[
+            Quantization::new("Q8_0", "Q8_0", "surya-2.5-Q8_0.gguf"),
+            Quantization::new("BF16", "BF16", "surya-2.5.gguf"),
+        ],
+        projector: Some("surya-2.5-mmproj.gguf"),
+        markup: Some(&markup::FUNCTION_TAGS),
+        kind: Some(OCR),
+        sampling: GREEDY,
+        languages: None,
+    },
+    Entry {
+        id: "qwen3-vl-4b",
+        name: "Qwen3-VL 4B Instruct",
+        repository: Repository::model(
+            "Qwen/Qwen3-VL-4B-Instruct-GGUF",
+            "1cd86afb9a95c410a6038ab3b40d8b578c892266",
+        ),
+        quantizations: &[
+            Quantization::new("Q4_K_M", "Q4_K_M", "Qwen3VL-4B-Instruct-Q4_K_M.gguf"),
+            Quantization::new("Q8_0", "Q8_0", "Qwen3VL-4B-Instruct-Q8_0.gguf"),
+        ],
+        projector: Some("mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf"),
+        markup: Some(&markup::FUNCTION_TAGS),
+        kind: None,
         sampling: GREEDY,
         languages: None,
     },

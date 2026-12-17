@@ -406,3 +406,15 @@ mod tests {
         assert_eq!(spec.context_window, None);
     }
 }
+
+/// Mistral's API key and base URL, as Opciones → Proveedores holds them:
+/// the same key translation uses, for the OCR endpoint rig doesn't wrap.
+/// `None` while no key is configured. Never log the key.
+pub async fn mistral_access() -> Result<Option<(String, String)>> {
+    let Some(key) = key(mistral::PROVIDER_NAME).await? else {
+        return Ok(None);
+    };
+    let base = base_url(mistral::PROVIDER_NAME)?
+        .unwrap_or_else(|| "https://api.mistral.ai".to_owned());
+    Ok(Some((key, base)))
+}
