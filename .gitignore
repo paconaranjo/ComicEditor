@@ -57,3 +57,6 @@ test-results/
 # Local documentation output
 /packages/docs/.mintlify/
 /packages/docs/site/
+
+# ONNX Runtime DLLs, fetched pinned by scripts/fetch-onnxruntime.ts
+crates/koharu/resources/onnxruntime/

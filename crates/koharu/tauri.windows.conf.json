@@ -1,0 +1,10 @@
+{
+  "bundle": {
+    "resources": {
+      "resources/onnxruntime/onnxruntime.dll": "onnxruntime.dll",
+      "resources/onnxruntime/onnxruntime_providers_shared.dll": "onnxruntime_providers_shared.dll",
+      "resources/onnxruntime/LICENSE-ONNXRuntime.txt": "LICENSE-ONNXRuntime.txt",
+      "resources/onnxruntime/ThirdPartyNotices-ONNXRuntime.txt": "ThirdPartyNotices-ONNXRuntime.txt"
+    }
+  }
+}
