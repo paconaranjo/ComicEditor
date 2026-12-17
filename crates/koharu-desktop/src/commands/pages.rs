@@ -51,6 +51,39 @@ pub async fn get_page_thumbnail(app: State<'_, Arc<App>>, page: PageId) -> Resul
     .await??)
 }
 
+/// How tall the restoration preview is at most, in pixels: near the page's
+/// own height, so before and after differ visibly on screen. The 256-pixel
+/// thumbnail stretched over the canvas made both sides equally blurry.
+const PREVIEW_HEIGHT: u32 = 2048;
+
+/// The page as it renders, up to `PREVIEW_HEIGHT` pixels tall (never above
+/// its own height), as WebP: the restoration preview's before and after.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_page_preview(app: State<'_, Arc<App>>, page: PageId) -> Result<Bytes> {
+    let app = Arc::clone(&app);
+    Ok(tokio::task::spawn_blocking(move || {
+        let session = app.session()?;
+        let frame = app.renderer.passing().render(&session.lock(), page)?;
+        let area = frame.area();
+        ensure!(!area.is_zero_area(), "the page is empty");
+        let height = area.height().min(f64::from(PREVIEW_HEIGHT));
+        let width = area.width() * height / area.height();
+        let shrink = (f64::from(WEBP_WIDEST) / width).min(1.0);
+        let (width, height) = (
+            (width * shrink).max(1.0) as u32,
+            (height * shrink).max(1.0) as u32,
+        );
+        let image = frame.rasterize_scaled(width, height)?;
+        let encoder = webp::Encoder::from_rgba(image.as_raw(), image.width(), image.height());
+        let encoded = encoder
+            .encode_simple(false, 90.0)
+            .map_err(|error| anyhow!("libwebp failed with {error:?}"))?;
+        Ok(Bytes(encoded.to_vec()))
+    })
+    .await??)
+}
+
 /// The page the canvas shows.
 #[tauri::command]
 #[specta::specta]

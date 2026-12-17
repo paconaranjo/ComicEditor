@@ -40,7 +40,7 @@ export function CanvasCommandBar() {
  * Apply keeps the restored base and runs the rest, Discard undoes the
  * restoration (one undo step) and runs the rest on the original. */
 async function runWithPreview(target: Target, page: PageId, ordered: Stage[]) {
-  const before = await thumbnail(page)
+  const before = await previewImage(page)
   const known = new Set(Object.keys(useKoharuStore.getState().jobs))
   send(commands.runPipeline, target, ['restore'])
   const outcome = await waitForRun(known)
@@ -54,7 +54,7 @@ async function runWithPreview(target: Target, page: PageId, ordered: Stage[]) {
     continueRest()
     return
   }
-  const after = await thumbnail(page)
+  const after = await previewImage(page)
   if (!after) {
     continueRest()
     return
@@ -82,9 +82,11 @@ async function runWithPreview(target: Target, page: PageId, ordered: Stage[]) {
   })
 }
 
-async function thumbnail(page: PageId): Promise<string | null> {
+/** Near full height, not the rail's 256-pixel thumbnail: stretched over
+ * the canvas, the thumbnail made before and after equally blurry. */
+async function previewImage(page: PageId): Promise<string | null> {
   try {
-    const bytes = new Uint8Array(await commands.getPageThumbnail(page))
+    const bytes = new Uint8Array(await commands.getPagePreview(page))
     return URL.createObjectURL(new Blob([bytes.buffer], { type: 'image/webp' }))
   } catch {
     return null

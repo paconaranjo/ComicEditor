@@ -1670,6 +1670,11 @@ export const commands = {
     runner('get_page_thumbnail', (options) =>
       invoke<ArrayBuffer>('get_page_thumbnail', { page }, options),
     ),
+  /** The page as it renders, up to `PREVIEW_HEIGHT` pixels tall (never above its own height), as WebP: the restoration preview's before and after. */
+  getPagePreview: (page: PageId) =>
+    runner('get_page_preview', (options) =>
+      invoke<ArrayBuffer>('get_page_preview', { page }, options),
+    ),
   /** Runs `stages` on `target`; each run's events go out as `pipeline`. */
   runPipeline: (target: Target, stages: Stage[]) =>
     runner('run_pipeline', (options) => invoke<RunId>('run_pipeline', { target, stages }, options)),
