@@ -145,6 +145,11 @@ export type Block = {
    *  over every derived review state while a translation is present.
    */
   approved?: boolean
+  /**
+   *  That a reviewer marked the block doubtful by hand, whatever its
+   *  derived review state says; an approval still wins over it.
+   */
+  doubtful?: boolean
   /**  Other translations a reviewer kept for this block, to swap in later. */
   alternatives?: string[]
   /**
@@ -783,6 +788,11 @@ export type Meta = {
    *  translated the same way on every page and chapter.
    */
   memory?: MemoryEntry[]
+  /**
+   *  The persistent corrections: find-and-replace rules every OCR and
+   *  translation of this project applies itself, each in its own box.
+   */
+  corrections?: CorrectionRule[]
 }
 
 /**
@@ -802,6 +812,19 @@ export type GlossaryTerm = {
 export type MemoryEntry = {
   source: string
   target: string
+}
+
+/**
+ *  One persistent correction: `find` always becomes `replace`, in the box
+ *  `field` names, while `enabled` holds.
+ */
+export type CorrectionRule = {
+  find: string
+  replace: string
+  field?: 'source' | 'translation' | 'both'
+  enabled?: boolean
+  wholeWord?: boolean
+  caseSensitive?: boolean
 }
 
 /**  A model the translator or the agent can use, as rig's catalog describes it. */

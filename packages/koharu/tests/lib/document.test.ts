@@ -125,6 +125,14 @@ describe('blockStatus', () => {
     const emptied = { ...block('Hello', ''), approved: true } as BlockLayer
     expect(blockStatus(emptied, false)).toBe('untranslated')
   })
+
+  it('shows a doubtful mark by hand over derived states, under approval', () => {
+    const marked = { ...block('Hello', 'Hola'), doubtful: true } as BlockLayer
+    expect(blockStatus(marked, false)).toBe('doubtful')
+    expect(blockStatus(marked, true)).toBe('doubtful')
+    const approved = { ...marked, approved: true } as BlockLayer
+    expect(blockStatus(approved, false)).toBe('approved')
+  })
 })
 
 describe('reviewIssues', () => {

@@ -105,6 +105,10 @@ pub struct Block {
     /// over every derived review state while a translation is present.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub approved: bool,
+    /// That a reviewer marked the block doubtful by hand, whatever its
+    /// derived review state says; an approval still wins over it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub doubtful: bool,
     /// Other translations a reviewer kept for this block, to swap in later.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alternatives: Vec<String>,
