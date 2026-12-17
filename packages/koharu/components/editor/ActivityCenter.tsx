@@ -281,15 +281,30 @@ function JobItem({ job }: { job: Job }) {
       />
     )
   }
+  const progress = job.progress
+  const detailLine = progress
+    ? [
+        progress.detail === 'loading'
+          ? t('activity.loadingModel')
+          : t('activity.tileProgress', {
+              model: progress.detail,
+              completed: progress.completed,
+              total: progress.total,
+            }),
+        detail,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : detail
   return (
     <ProgressRow
       icon={<span className='mt-1.5 size-1.5 justify-self-center rounded-full bg-primary' />}
       label={
         job.stage ? t(`phase.${job.stage}`, { defaultValue: job.stage }) : t('activity.processing')
       }
-      detail={detail}
-      completed={job.completed}
-      total={job.total}
+      detail={detailLine}
+      completed={progress && progress.total > 0 ? progress.completed : job.completed}
+      total={progress && progress.total > 0 ? progress.total : job.total}
       action={
         <Button
           size='icon-xs'

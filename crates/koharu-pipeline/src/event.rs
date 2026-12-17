@@ -48,6 +48,18 @@ pub enum Event {
         page: PageId,
         stage: Stage,
     },
+    /// How far a stage is inside one page, for a stage long enough that
+    /// its page alone would sit at 0%: restoration's tiles, counted over
+    /// the whole chain. `detail` names what runs (a model id, or
+    /// `loading` while its model downloads or loads).
+    Progress {
+        run: RunId,
+        page: PageId,
+        stage: Stage,
+        completed: usize,
+        total: usize,
+        detail: String,
+    },
     Finished {
         run: RunId,
         page: PageId,
@@ -114,6 +126,7 @@ impl Events {
     pub(crate) fn send(&self, event: Event) {
         let (Event::Queued { run, .. }
         | Event::Started { run, .. }
+        | Event::Progress { run, .. }
         | Event::Finished { run, .. }
         | Event::Failed { run, .. }
         | Event::Ended { run, .. }) = &event;
@@ -143,6 +156,7 @@ impl Events {
                         record.stages.insert((*page, *stage), stage_span);
                     }
                 }
+                Event::Progress { .. } => {}
                 Event::Finished { page, stage, .. } => {
                     record.stages.remove(&(*page, *stage));
                 }

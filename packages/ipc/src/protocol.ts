@@ -1091,6 +1091,15 @@ export type PipelineEvent =
    */
   | { kind: 'queued'; run: RunId; steps: number }
   | { kind: 'started'; run: RunId; page: PageId; stage: Stage }
+  | {
+      kind: 'progress'
+      run: RunId
+      page: PageId
+      stage: Stage
+      completed: number
+      total: number
+      detail: string
+    }
   | { kind: 'finished'; run: RunId; page: PageId; stage: Stage }
   /**  A failure that is the page's alone: the run goes on. */
   | { kind: 'failed'; run: RunId; page: PageId; stage: Stage; reason: string }
