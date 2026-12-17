@@ -134,8 +134,7 @@ export function TitleBar() {
       `- OS: ${os}`,
       `- User agent: ${navigator.userAgent}`,
       `- Interface language: ${navigator.language}`,
-    ].join('
-')
+    ].join('\n')
     const params = new URLSearchParams({ title, body })
     await openUrl(`https://github.com/paconaranjo/ComicEditor/issues/new?${params}`)
   }
