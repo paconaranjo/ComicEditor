@@ -108,7 +108,8 @@ impl Member {
                 .get("restore")
                 .and_then(|restore| restore.get("region"))
                 .and_then(|region| serde_json::from_value::<Rect>(region.clone()).ok());
-            (project, image.file, region)
+            let file = image.file;
+            (project, file, region)
         };
         let (project, file, region) = found;
         let read = || Ok(self.session.lock().file(&file)?);
