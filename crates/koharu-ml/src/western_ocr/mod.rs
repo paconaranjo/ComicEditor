@@ -10,6 +10,7 @@
 use anyhow::{Context, Result, ensure};
 use image::{DynamicImage, GrayImage, imageops::FilterType};
 use koharu_runtime::Repository;
+use std::sync::Mutex;
 
 const REPOSITORY: Repository = Repository::model(
     "monkt/paddleocr-onnx",
@@ -20,7 +21,7 @@ const REPOSITORY: Repository = Repository::model(
 const HEIGHT: u32 = 48;
 
 pub struct WesternOcr {
-    session: ort::session::Session,
+    session: Mutex<ort::session::Session>,
     dictionary: Vec<String>,
 }
 
@@ -40,7 +41,7 @@ impl WesternOcr {
             .commit_from_file(&model)
             .map_err(|error| anyhow::anyhow!("{error}"))?;
         Ok(Self {
-            session,
+            session: Mutex::new(session),
             dictionary,
         })
     }
@@ -77,8 +78,11 @@ impl WesternOcr {
             input.into_boxed_slice(),
         ))
         .map_err(|error| anyhow::anyhow!("{error}"))?;
-        let outputs = self
+        let mut session = self
             .session
+            .lock()
+            .map_err(|_| anyhow::anyhow!("western OCR session lock poisoned"))?;
+        let outputs = session
             .run(ort::inputs![tensor])
             .map_err(|error| anyhow::anyhow!("{error}"))?;
         let (shape, data) = outputs[0]
