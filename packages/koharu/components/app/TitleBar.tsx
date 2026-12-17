@@ -1,8 +1,7 @@
 'use client'
 
-import * as Sentry from '@sentry/nextjs'
 import { useIsMutating } from '@tanstack/react-query'
-import { invoke } from '@tauri-apps/api/core'
+import { getVersion } from '@tauri-apps/api/app'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { BookOpen, FilePlus2, FolderOpen, LoaderCircle, PenLine } from 'lucide-react'
 import Image from 'next/image'
@@ -111,62 +110,34 @@ export function TitleBar() {
   const paste = usePaste()
   const exportable = pages.map(({ id }) => id).filter((id) => selectedPages.includes(id))
 
-  /** Sentry's feedback form, in the interface's language; it leaves the page when it closes. */
+  /** Opens a prefilled GitHub issue in the ComicEditor repository. */
   const sendFeedback = async () => {
-    const feedback = Sentry.getFeedback()
-    if (!feedback) return
-    // The window, its native canvas included, goes with the feedback: the form's own
-    // screenshot asks for a screen capture, which CEF refuses. The capture waits for the Help
-    // menu to close and for CEF to paint the page without it, two frames after that.
-    for (let frame = 0, clear = 0; frame < 30 && clear < 4; frame++) {
-      await new Promise((resolve) => requestAnimationFrame(resolve))
-      clear = document.querySelector('[role="menu"]') ? 0 : clear + 1
-    }
-    const image = new Uint8Array(await invoke<ArrayBuffer>('capture'))
-    const attach = Sentry.getClient()?.on('preprocessEvent', (event, hint) => {
-      if (event.type === 'feedback' && hint) {
-        hint.attachments = [
-          ...(hint.attachments ?? []),
-          { filename: 'screenshot.png', data: image },
-        ]
-      }
-    })
-    const form = await feedback.createForm({
-      formTitle: t('feedback.title'),
-      nameLabel: t('feedback.name'),
-      namePlaceholder: t('feedback.namePlaceholder'),
-      emailLabel: t('feedback.email'),
-      emailPlaceholder: t('feedback.emailPlaceholder'),
-      messageLabel: t('feedback.message'),
-      messagePlaceholder: t('feedback.messagePlaceholder'),
-      isRequiredLabel: t('feedback.required'),
-      submitButtonLabel: t('feedback.submit'),
-      cancelButtonLabel: t('feedback.cancel'),
-      successMessageText: t('feedback.sent'),
-      errorEmptyMessageText: t('feedback.emptyMessage'),
-      errorNoClientText: t('feedback.noClient'),
-      errorTimeoutText: t('feedback.timeout'),
-      errorForbiddenText: t('feedback.forbidden'),
-      errorGenericText: t('feedback.failed'),
-      onFormClose: () => {
-        release()
-        form.removeFromDom()
-      },
-      onFormSubmitted: () => release(),
-    })
-    // Keys typed in the form stay in it: the editor's shortcuts can't see into its shadow DOM
-    // and would take them for the page's, deleting the selection on Backspace.
-    const host = document.getElementById('sentry-feedback')
-    const keep = (event: Event) => event.stopPropagation()
-    host?.addEventListener('keydown', keep)
-    host?.addEventListener('keyup', keep)
-    const release = () => {
-      attach?.()
-      host?.removeEventListener('keydown', keep)
-      host?.removeEventListener('keyup', keep)
-    }
-    form.appendToDom()
-    form.open()
+    const version = await getVersion().catch(() => 'unknown')
+    const nav = navigator as Navigator & { userAgentData?: { platform?: string } }
+    const os = nav.userAgentData?.platform ?? navigator.platform ?? 'unknown'
+    const title = '[Feedback] '
+    const body = [
+      '## What happened?',
+      '',
+      '<!-- Describe the problem or suggestion. -->',
+      '',
+      '## Steps to reproduce',
+      '',
+      '1. ',
+      '',
+      '## Expected behavior',
+      '',
+      '',
+      '## Environment',
+      '',
+      `- ComicEditor: ${version}`,
+      `- OS: ${os}`,
+      `- User agent: ${navigator.userAgent}`,
+      `- Interface language: ${navigator.language}`,
+    ].join('
+')
+    const params = new URLSearchParams({ title, body })
+    await openUrl(`https://github.com/paconaranjo/ComicEditor/issues/new?${params}`)
   }
 
   return (
