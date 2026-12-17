@@ -348,9 +348,13 @@
     "targetLanguage": "اللغة المستهدفة"
   },
   "modelPicker": {
+    "addFavorite": "إضافة {{model}} إلى المفضلة",
     "empty": "لا توجد نماذج متاحة.",
+    "favorites": "المفضلة",
     "loading": "جارٍ تحميل النماذج…",
     "noResults": "لا توجد نماذج تطابق هذا البحث.",
+    "recommendedFor": "موصى به لـ{{language}}",
+    "removeFavorite": "إزالة {{model}} من المفضلة",
     "search": "ابحث عن نماذج",
     "title": "اختر نموذجًا",
     "useModel": "استخدام {{model}} من {{provider}}"

@@ -1,11 +1,11 @@
 'use client'
 
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
-import { ModelPicker } from '@/components/controls/ModelPicker'
+import { FavoriteStar, ModelPicker, useModelFavorites } from '@/components/controls/ModelPicker'
 import {
   NumberField,
   PreferencePage,
@@ -202,6 +202,7 @@ export function PipelinePreferences({
           <TranslatorModel
             value={translator.model ?? ''}
             models={models}
+            targetLanguage={translator.target ?? 'en'}
             label={t('settings.pipeline.modelLabel', {
               stage: t('settings.pipeline.stages.translate.title'),
             })}
@@ -240,6 +241,8 @@ function Stage({
   )
 }
 
+/** A stage's model from its short list, the starred favorites first under their heading, as the
+ * translator's picker orders its own. A row's star favorites it without picking it. */
 function ModelSelect<Model extends Detector | Recognizer | Inpainter>({
   stage,
   value,
@@ -252,15 +255,61 @@ function ModelSelect<Model extends Detector | Recognizer | Inpainter>({
   onChange: (model: Model) => void
 }) {
   const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const [favorites, toggle] = useModelFavorites(stage)
+  const entries = Object.entries(names) as [Model, string][]
+  const starred = favorites.flatMap((favorite) => entries.filter(([model]) => model === favorite))
+  const rest = entries.filter(([model]) => !favorites.includes(model))
+  const row = ([model, name]: [Model, string]) => (
+    <div key={model} className='flex items-center gap-1'>
+      <button
+        type='button'
+        aria-label={name}
+        aria-current={model === value || undefined}
+        className='flex min-h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-0.5 text-left text-[11px] outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground'
+        onClick={() => {
+          onChange(model)
+          setOpen(false)
+        }}
+      >
+        <span className='min-w-0 flex-1 wrap-anywhere'>{name}</span>
+        {model === value && <Check className='size-3.5 shrink-0' />}
+      </button>
+      <FavoriteStar
+        name={name}
+        favorite={favorites.includes(model)}
+        onToggle={() => toggle(model)}
+      />
+    </div>
+  )
   return (
-    <Choice
-      value={value}
-      choices={names}
-      label={t('settings.pipeline.modelLabel', {
-        stage: t(`settings.pipeline.stages.${stage}.title`),
-      })}
-      onChange={onChange}
-    />
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        type='button'
+        aria-label={t('settings.pipeline.modelLabel', {
+          stage: t(`settings.pipeline.stages.${stage}.title`),
+        })}
+        className='flex min-h-8 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-2.5 py-1 text-[11px] transition-colors outline-none hover:bg-foreground/[0.03] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
+      >
+        <span className='min-w-0 wrap-anywhere text-left'>{names[value]}</span>
+        <ChevronDown className='size-3.5 shrink-0 text-muted-foreground' />
+      </PopoverTrigger>
+      <PopoverContent
+        align='start'
+        sideOffset={4}
+        className='w-(--anchor-width) min-w-64 gap-0 overflow-hidden p-1'
+      >
+        {starred.length > 0 && (
+          <>
+            <div className='flex h-6 items-end truncate px-2 pb-0.5 text-[10px] text-muted-foreground'>
+              {t('modelPicker.favorites')}
+            </div>
+            {starred.map(row)}
+          </>
+        )}
+        {rest.map(row)}
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -268,11 +317,13 @@ function ModelSelect<Model extends Detector | Recognizer | Inpainter>({
 function TranslatorModel({
   value,
   models,
+  targetLanguage,
   label,
   onChange,
 }: {
   value: string
   models: Model[]
+  targetLanguage: string
   label: string
   onChange: (model: string) => void
 }) {
@@ -305,6 +356,7 @@ function TranslatorModel({
         <ModelPicker
           value={value}
           models={models}
+          targetLanguage={targetLanguage}
           onSelect={(reference) => {
             onChange(reference)
             setOpen(false)

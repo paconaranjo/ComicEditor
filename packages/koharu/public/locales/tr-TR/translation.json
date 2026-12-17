@@ -348,9 +348,13 @@
     "targetLanguage": "Hedef dil"
   },
   "modelPicker": {
+    "addFavorite": "{{model}} favorilere ekle",
     "empty": "Kullanılabilir model yok.",
+    "favorites": "Favoriler",
     "loading": "Modeller yükleniyor…",
     "noResults": "Bu aramayla eşleşen model yok.",
+    "recommendedFor": "{{language}} için önerilenler",
+    "removeFavorite": "{{model}} favorilerden çıkar",
     "search": "Model ara",
     "title": "Model seç",
     "useModel": "{{provider}} sağlayıcısından {{model}} kullan"

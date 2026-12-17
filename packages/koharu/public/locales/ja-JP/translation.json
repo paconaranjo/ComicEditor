@@ -348,9 +348,13 @@
     "targetLanguage": "対象言語"
   },
   "modelPicker": {
+    "addFavorite": "{{model}}をお気に入りに追加",
     "empty": "利用できるモデルがありません。",
+    "favorites": "お気に入り",
     "loading": "モデルを読み込み中…",
     "noResults": "この検索に一致するモデルはありません。",
+    "recommendedFor": "{{language}}向けのおすすめ",
+    "removeFavorite": "{{model}}をお気に入りから削除",
     "search": "モデルを検索",
     "title": "モデルを選択",
     "useModel": "{{provider}}の{{model}}を使用"
