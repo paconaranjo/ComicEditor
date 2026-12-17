@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/comiceditor-logo.gif" alt="Calcifer, logotipo de ComicEditor" width="128" height="128" />
+</p>
+
 <h1 align="center">ComicEditor</h1>
 
 <p align="center">Editor y traductor de cómics occidentales con aprendizaje automático, escrito en <b>Rust</b>.</p>
