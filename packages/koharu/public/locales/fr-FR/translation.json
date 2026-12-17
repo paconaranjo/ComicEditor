@@ -1,7 +1,8 @@
 {
   "about": {
     "author": "Auteur",
-    "description": "Outils de traduction de mangas",
+    "description": "Outils de traduction de mangas et de bandes dessinées",
+    "forkDeveloper": "Développeur du fork",
     "unavailable": "Indisponible",
     "version": "Version"
   },

@@ -1,7 +1,8 @@
 {
   "about": {
     "author": "Yazar",
-    "description": "Manga çeviri araçları",
+    "description": "Manga ve çizgi roman çeviri araçları",
+    "forkDeveloper": "Fork geliştiricisi",
     "unavailable": "Kullanılamıyor",
     "version": "Sürüm"
   },

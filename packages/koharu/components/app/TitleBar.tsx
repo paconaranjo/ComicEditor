@@ -386,7 +386,7 @@ export function TitleBar() {
                 {t('menu.github')}
               </MenubarItem>
               <MenubarItem
-                onClick={() => void openUrl('https://discord.gg/mHvHkxGnUY').catch(() => undefined)}
+                onClick={() => void openUrl('https://discord.gg/db5KnqSPk').catch(() => undefined)}
               >
                 {t('menu.discord')}
               </MenubarItem>

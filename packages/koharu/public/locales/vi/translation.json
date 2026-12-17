@@ -1,7 +1,8 @@
 {
   "about": {
     "author": "Tác giả",
-    "description": "Công cụ dịch truyện tranh",
+    "description": "Công cụ dịch manga và truyện tranh",
+    "forkDeveloper": "Nhà phát triển bản fork",
     "unavailable": "Không có thông tin",
     "version": "Phiên bản"
   },

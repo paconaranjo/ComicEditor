@@ -14,6 +14,7 @@ import {
 } from '@koharu/ui/components/dialog'
 
 const author = 'Mayo Takanashi'
+const forkDeveloper = 'paconaranjo'
 
 export function AboutDialog({
   open,
@@ -50,6 +51,8 @@ export function AboutDialog({
           </dd>
           <dt className='text-muted-foreground'>{t('about.author')}</dt>
           <dd className='text-right font-medium'>{author}</dd>
+          <dt className='text-muted-foreground'>{t('about.forkDeveloper')}</dt>
+          <dd className='text-right font-medium'>{forkDeveloper}</dd>
         </dl>
       </DialogContent>
     </Dialog>
