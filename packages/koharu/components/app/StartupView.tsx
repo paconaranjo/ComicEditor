@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { useTranslation } from 'react-i18next'
 
 import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
-import { logoAnimated, logoStatic } from '@/lib/logo'
+import { logoStatic, logoVideo } from '@/lib/logo'
 
 export function StartupView() {
   const { t } = useTranslation()
@@ -45,15 +45,17 @@ export function StartupView() {
           aria-live='polite'
           aria-labelledby='startup-title'
         >
-          <Image
+          <video
             className='mx-auto rounded-3xl'
-            src={logoAnimated}
-            alt=''
+            src={logoVideo}
+            poster={logoStatic}
             width={112}
             height={112}
-            draggable={false}
-            priority
-            unoptimized
+            autoPlay
+            loop
+            muted
+            playsInline
+            aria-hidden='true'
           />
           <LoaderCircle
             className='startup-spinner mx-auto mt-5 size-8 text-primary'
