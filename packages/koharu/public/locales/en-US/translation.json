@@ -378,6 +378,7 @@
     "pageNumber": "Page {{number}}",
     "pages": "Pages",
     "run": {
+      "restore": "Restore",
       "detect": "Detect",
       "inpaint": "Inpaint",
       "recognize": "Recognize",
@@ -544,7 +545,7 @@
       "stages": {
         "restore": {
           "title": "Restore",
-          "description": "Clean and upscale the page before detection. The original stays intact under the restored base layer."
+          "description": "Clean and upscale the page before detection. Only the restored layer remains; the untouched original is kept in the project so restoring again starts from it."
         },
         "detect": {
           "description": "Find text, speech bubbles, and panels.",
@@ -829,10 +830,11 @@
     "maxPpi": "Max ppi",
     "capNote": "The restored page is brought down with Lanczos to the tighter cap (ppi for a 170 mm page), keeping its proportion. Empty means no cap. Models download on first use.",
     "preview": "Preview before applying",
-    "previewNote": "With one page selected, a before/after slider appears before detection. A whole project applies directly. The original stays intact under the restored base layer.",
+    "previewNote": "With one page selected, a before/after slider appears before detection. A whole project applies directly. Only the restored layer remains; the untouched original is kept in the project so restoring again starts from it.",
     "previewTitle": "Restoration preview",
     "previewSlider": "Before/after",
-    "before": "Before",
+        "previewZoomReset": "Reset zoom",
+"before": "Before",
     "after": "After",
     "apply": "Apply",
     "discard": "Discard",

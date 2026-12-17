@@ -21,7 +21,7 @@ use std::{
 use anyhow::anyhow;
 use image::{DynamicImage, GrayImage, Luma};
 use koharu_renderer::Renderer;
-use koharu_scene::{Block, Content, Edit, LayerId, Op, PageId, Project, Rect, Session};
+use koharu_scene::{Block, Content, Edit, Hash, LayerId, Op, PageId, Project, Rect, Session};
 use kurbo::{BezPath, ParamCurve as _};
 use parking_lot::Mutex;
 use petgraph::stable_graph::NodeIndex;
@@ -67,13 +67,70 @@ impl Member {
         self.background_scan()
     }
 
-    /// The untouched picture restoration starts from: the Original layer a
-    /// resize left, else the scan.
+    /// The untouched picture restoration starts from: the file the
+    /// restored base records, else an Original layer an earlier version
+    /// left, else the scan.
     pub(crate) fn original(&self) -> anyhow::Result<Option<(Project, Arc<DynamicImage>)>> {
+        if let Some(found) = self.recorded_original()? {
+            return Ok(Some(found));
+        }
         if let Some(found) = self.restore_layer("original")? {
             return Ok(Some(found));
         }
         self.background_scan()
+    }
+
+    /// The untouched picture the restored base's `restore.original`
+    /// record names, decoded (its recorded region cropped, for a page
+    /// cut from a strip). No Original layer is kept for this any more.
+    fn recorded_original(&self) -> anyhow::Result<Option<(Project, Arc<DynamicImage>)>> {
+        let found = {
+            let session = self.session.lock();
+            let project = session.project();
+            let Some(page) = project.page(self.page).ok() else {
+                return Ok(None);
+            };
+            let record = page.layers.iter().find_map(|layer| {
+                let restore = layer.attributes.get("restore")?;
+                (restore.get("base").and_then(Value::as_bool) == Some(true))
+                    .then(|| restore.get("original"))
+                    .flatten()
+            });
+            let Some(record) = record else {
+                return Ok(None);
+            };
+            let Some(file) = record
+                .get("file")
+                .and_then(Value::as_str)
+                .and_then(|file| file.parse::<Hash>().ok())
+            else {
+                return Ok(None);
+            };
+            let region = record
+                .get("region")
+                .and_then(|region| serde_json::from_value::<Rect>(region.clone()).ok());
+            (project, file, region)
+        };
+        let (project, file, region) = found;
+        let read = || Ok(self.session.lock().file(&file)?);
+        let decoded = Renderer::get().decoded(file, read)?;
+        let image = match region {
+            Some(region)
+                if region.x > 0
+                    || region.y > 0
+                    || region.width != decoded.width()
+                    || region.height != decoded.height() =>
+            {
+                Arc::new(decoded.crop_imm(
+                    region.x.unsigned_abs(),
+                    region.y.unsigned_abs(),
+                    region.width,
+                    region.height,
+                ))
+            }
+            _ => decoded,
+        };
+        Ok(Some((project, image)))
     }
 
     /// The top-level image layer marked `restore.<mark>`, decoded (its
