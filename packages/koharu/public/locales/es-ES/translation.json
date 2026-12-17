@@ -378,6 +378,7 @@
     "pageNumber": "Página {{number}}",
     "pages": "Páginas",
     "run": {
+      "restore": "Restaurar",
       "detect": "Detectar",
       "inpaint": "Rellenar",
       "recognize": "Reconocer",
@@ -544,7 +545,7 @@
       "stages": {
         "restore": {
           "title": "Restaurar",
-          "description": "Limpia y escala la página antes de detectar. El original queda intacto bajo la capa base restaurada."
+          "description": "Limpia y escala la página antes de detectar. Solo queda la capa restaurada; el original intacto se guarda en el proyecto para que restaurar de nuevo parta de él."
         },
         "detect": {
           "description": "Encuentra texto, bocadillos y viñetas.",
@@ -829,10 +830,11 @@
     "maxPpi": "Ppi máx.",
     "capNote": "La página restaurada se baja con Lanczos al tope más estricto (ppi para una página de 170 mm), respetando la proporción. Vacío = sin tope. Los modelos se descargan al primer uso.",
     "preview": "Vista previa antes de aplicar",
-    "previewNote": "Con una página seleccionada aparece un deslizador antes/después antes de detectar. El proyecto entero se aplica directo. El original queda intacto bajo la capa base restaurada.",
+    "previewNote": "Con una página seleccionada aparece un deslizador antes/después antes de detectar. El proyecto entero se aplica directo. Solo queda la capa restaurada; el original intacto se guarda en el proyecto para que restaurar de nuevo parta de él.",
     "previewTitle": "Vista previa de restauración",
     "previewSlider": "Antes/después",
-    "before": "Antes",
+        "previewZoomReset": "Restablecer zoom",
+"before": "Antes",
     "after": "Después",
     "apply": "Aplicar",
     "discard": "Descartar",

@@ -376,6 +376,7 @@
     "pageNumber": "Trang {{number}}",
     "pages": "Trang",
     "run": {
+      "restore": "Khôi phục",
       "detect": "Phát hiện vùng chữ",
       "inpaint": "Phục hồi nền",
       "recognize": "Nhận dạng chữ",
@@ -830,7 +831,8 @@
     "previewNote": "With one page selected, a before/after slider appears before detection. A whole project applies directly. The original stays intact under the restored base layer.",
     "previewTitle": "Restoration preview",
     "previewSlider": "Before/after",
-    "before": "Before",
+        "previewZoomReset": "Đặt lại thu phóng",
+"before": "Before",
     "after": "After",
     "apply": "Apply",
     "discard": "Discard"

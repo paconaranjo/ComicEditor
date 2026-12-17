@@ -382,15 +382,15 @@ function PageItem({
           }}
         >
           <div className='grid h-16 w-12 place-items-center overflow-hidden rounded-lg bg-[var(--surface-well)]'>
-            {page.background ? (
-              <PageThumbnail
-                page={page.id}
-                version={revision ?? page.background.file}
-                label={name}
-              />
-            ) : (
-              <span className='text-[9px] text-muted-foreground'>{t('navigator.noImage')}</span>
-            )}
+            {/* Always the page as it renders: a restored page that was
+                resized has no background (its picture is the Restored
+                layer), and gating on the background left those pages
+                showing "no image" in the rail. */}
+            <PageThumbnail
+              page={page.id}
+              version={revision ?? page.background?.file ?? page.id}
+              label={name}
+            />
           </div>
           <div className='min-w-0 py-0.5'>
             <div className='flex items-start gap-1'>
@@ -519,12 +519,13 @@ function PageThumbnail({ page, version, label }: { page: string; version: string
   // Read once the page settles, not on every change of a stroke or a drag.
   const [settled] = useDebounce(version, 100)
 
-  const thumbnail = useQuery({
+  const query = useQuery({
     queryKey: [...thumbnailKey, page, settled],
     queryFn: async () => new Uint8Array(await commands.getPageThumbnail(page)),
     staleTime: Number.POSITIVE_INFINITY,
-    notifyOnChangeProps: ['data'],
-  }).data
+    notifyOnChangeProps: ['data', 'isError'],
+  })
+  const thumbnail = query.data
 
   useEffect(() => {
     if (!thumbnail) return
@@ -541,7 +542,9 @@ function PageThumbnail({ page, version, label }: { page: string; version: string
         // eslint-disable-next-line @next/next/no-img-element
         <img src={source} alt={label} draggable={false} className='size-full object-contain' />
       ) : (
-        <span className='text-[9px] text-muted-foreground'>{t('common.loading')}</span>
+        <span className='text-[9px] text-muted-foreground'>
+          {query.isError ? t('navigator.noImage') : t('common.loading')}
+        </span>
       )}
     </div>
   )

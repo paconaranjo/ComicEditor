@@ -1,9 +1,11 @@
 //! Restoration: the page's picture cleaned and upscaled by a chain of
 //! local ONNX models, before detection reads it. The result lands as the
-//! bottom layer over the untouched original, the page resized to it with
-//! every layer's coordinates scaled along, as one undo step. Later stages
-//! read the restored layer while it shows (see `Member::scan`); running
-//! restoration again starts from the original, never from its own output.
+//! page's bottom layer, the page resized to it with every layer's
+//! coordinates scaled along, as one undo step. No Original layer is left
+//! behind: the restored layer records the untouched picture's file (and
+//! region) in its attributes, so running restoration again starts from
+//! the original, never from its own output. Later stages read the
+//! restored layer while it shows (see `Member::scan`).
 
 use std::{collections::BTreeMap, io::Cursor, sync::Arc};
 
@@ -201,9 +203,12 @@ fn fit(image: &RgbaImage, size: Size) -> RgbaImage {
 }
 
 /// The ops that put `image` on `page` as its restored base: the file, the
-/// page resized to it (the original background becoming the Original
-/// layer under it), any earlier restored base removed, and the new layer
-/// just above the original, marked so later stages read it.
+/// page resized to it, any earlier restored base and any Original layer
+/// an earlier version left removed, and the new layer at the bottom,
+/// marked so later stages read it and recording the untouched picture's
+/// file and region, so a later run starts from it again. A resize would
+/// turn the background into an Original layer, so the background is
+/// cleared first; its file stays in the project, named by the attribute.
 fn write(
     project: &koharu_scene::Project,
     page: koharu_scene::PageId,
@@ -221,62 +226,97 @@ fn write(
     DynamicImage::ImageRgba8(image.clone()).write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)?;
     let file = Hash::of(&bytes);
     let mut ops = vec![Op::AddFile { bytes }];
-    // An earlier restored base goes; the new one takes its place.
-    let earlier = page_view.layers.iter().position(|layer| {
+    let marked = |layer: &koharu_scene::Layer, mark: &str| {
         layer
             .attributes
             .get("restore")
-            .and_then(|restore| restore.get("base"))
+            .and_then(|restore| restore.get(mark))
             .and_then(serde_json::Value::as_bool)
             == Some(true)
-    });
-    if let Some(at) = earlier {
-        ops.push(Op::RemoveLayer {
-            layer: page_view.layers[at].id.into(),
+    };
+    // The untouched picture, wherever an earlier run left it: the
+    // background, an Original layer, or the earlier base's record.
+    let original = page_view
+        .background
+        .map(|background| (background.file, background.region))
+        .or_else(|| {
+            page_view
+                .layers
+                .iter()
+                .find(|layer| marked(layer, "original"))
+                .and_then(|layer| match &layer.content {
+                    Content::Image(image) => Some((
+                        image.file,
+                        layer
+                            .attributes
+                            .get("restore")
+                            .and_then(|restore| restore.get("region"))
+                            .and_then(|region| {
+                                serde_json::from_value::<koharu_scene::Rect>(region.clone()).ok()
+                            }),
+                    )),
+                    _ => None,
+                })
+        })
+        .or_else(|| {
+            page_view
+                .layers
+                .iter()
+                .find(|layer| marked(layer, "base"))
+                .and_then(|layer| {
+                    let record = layer.attributes.get("restore")?.get("original")?;
+                    let file = record.get("file")?.as_str()?.parse().ok()?;
+                    let region = record
+                        .get("region")
+                        .and_then(|region| {
+                            serde_json::from_value::<koharu_scene::Rect>(region.clone()).ok()
+                        });
+                    Some((file, region))
+                })
         });
+    // An earlier restored base and any Original layer go; the new base
+    // takes the bottom.
+    for layer in &page_view.layers {
+        if marked(layer, "base") || marked(layer, "original") {
+            ops.push(Op::RemoveLayer {
+                layer: layer.id.into(),
+            });
+        }
     }
-    let had_background = page_view.background.is_some();
-    let resized = page_view.size != size;
-    if resized {
+    if page_view.size != size {
+        if page_view.background.is_some() {
+            ops.push(Op::SetBackground {
+                page: page.into(),
+                background: None,
+            });
+        }
         ops.push(Op::ResizePage {
             page: page.into(),
             size,
         });
     }
-    // Where the restored base sits: above the Original layer a resize
-    // left at the bottom, else at the bottom itself.
-    let index = match (earlier, resized && had_background) {
-        (Some(at), _) => at,
-        (None, true) => 1,
-        (None, false) => {
-            usize::from(page_view.layers.first().is_some_and(|layer| {
-                layer
-                    .attributes
-                    .get("restore")
-                    .and_then(|restore| restore.get("original"))
-                    .and_then(serde_json::Value::as_bool)
-                    == Some(true)
-            }))
-        }
-    };
+    let mut restore = BTreeMap::from([
+        ("base".to_owned(), json!(true)),
+        (
+            "models".to_owned(),
+            json!(chain.iter().map(|model| model.id()).collect::<Vec<_>>()),
+        ),
+        (
+            "licenses".to_owned(),
+            json!(chain
+                .iter()
+                .map(|model| model.license())
+                .collect::<Vec<_>>()),
+        ),
+    ]);
+    if let Some((file, region)) = original {
+        restore.insert(
+            "original".to_owned(),
+            json!({ "file": file.to_string(), "region": region }),
+        );
+    }
     let mut attributes = BTreeMap::new();
-    attributes.insert(
-        "restore".to_owned(),
-        BTreeMap::from([
-            ("base".to_owned(), json!(true)),
-            (
-                "models".to_owned(),
-                json!(chain.iter().map(|model| model.id()).collect::<Vec<_>>()),
-            ),
-            (
-                "licenses".to_owned(),
-                json!(chain
-                    .iter()
-                    .map(|model| model.license())
-                    .collect::<Vec<_>>()),
-            ),
-        ]),
-    );
+    attributes.insert("restore".to_owned(), restore);
     attributes.insert(
         "c2pa".to_owned(),
         BTreeMap::from([(
@@ -296,7 +336,7 @@ fn write(
         id: None,
         page: page.into(),
         parent: None,
-        index,
+        index: 0,
         layer: Box::new(NewLayer {
             name: "Restored".to_owned(),
             visible: true,
