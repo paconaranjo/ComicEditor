@@ -168,6 +168,7 @@
       "perspective": "Perspectiva",
       "recognize": "OCR",
       "resize": "Cambiar tamaño",
+      "restore": "Restaurar",
       "rotate": "Rotar",
       "search_replace": "Buscar y reemplazar",
       "set_corrections": "Editar correcciones",
@@ -391,12 +392,14 @@
     "title": "Salida de traducción"
   },
   "phase": {
+    "restore": "Restaurar",
     "detect": "Detección",
     "inpaint": "Relleno",
     "recognize": "OCR",
     "translate": "Traducción"
   },
   "phaseDescription": {
+    "restore": "Limpia y escala la página antes de detectar.",
     "detect": "Localiza el texto en la página.",
     "inpaint": "Reconstruye el dibujo tras eliminar el texto.",
     "recognize": "Lee el texto dentro de cada región.",
@@ -535,6 +538,10 @@
         "textThreshold": "Umbral de texto"
       },
       "stages": {
+        "restore": {
+          "title": "Restaurar",
+          "description": "Limpia y escala la página antes de detectar. El original queda intacto bajo la capa base restaurada."
+        },
         "detect": {
           "description": "Encuentra texto, bocadillos y viñetas.",
           "title": "Detector"
@@ -795,5 +802,36 @@
     "maximize": "Maximizar",
     "minimize": "Minimizar",
     "restore": "Restaurar"
+  },
+  "restore": {
+    "preset": "Preajuste",
+    "presets": {
+      "clean": "Solo limpiar",
+      "clean-scale-comic": "Limpiar + escalar cómic",
+      "scale-photo": "Escalar foto",
+      "custom": "Personalizado"
+    },
+    "chain": "Cadena de modelos",
+    "addModel": "Añadir modelo",
+    "removeModel": "Quitar {{model}}",
+    "emptyChain": "Sin modelos. Añade uno para restaurar.",
+    "nonCommercial": "uso no comercial",
+    "models": {
+      "1x-dejpg": "Quita artefactos JPEG",
+      "1x-dehalftone": "Quita la trama de semitonos",
+      "2x-animesharp": "Escala dibujo y anime 2x",
+      "4x-ultrasharp": "Escala fotografías 4x"
+    },
+    "maxWidth": "Ancho máx. (px)",
+    "maxPpi": "Ppi máx.",
+    "capNote": "La página restaurada se baja con Lanczos al tope más estricto (ppi para una página de 170 mm), respetando la proporción. Vacío = sin tope. Los modelos se descargan al primer uso.",
+    "preview": "Vista previa antes de aplicar",
+    "previewNote": "Con una página seleccionada aparece un deslizador antes/después antes de detectar. El proyecto entero se aplica directo. El original queda intacto bajo la capa base restaurada.",
+    "previewTitle": "Vista previa de restauración",
+    "previewSlider": "Antes/después",
+    "before": "Antes",
+    "after": "Después",
+    "apply": "Aplicar",
+    "discard": "Descartar"
   }
 }

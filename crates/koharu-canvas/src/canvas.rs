@@ -1413,8 +1413,34 @@ impl Canvas {
             .as_ref()
             .and_then(Typing::target)
             .map(|layer| snapshot.frame().without(&[layer]));
-        let scan = snapshot.frame().background().filter(|_| self.original);
-        let scan = scan.map(|scan| scan.cropped());
+        // The original alone: the background, or the Original layer a
+        // restoration resize left in its place.
+        let scan = self.original.then(|| {
+            match snapshot.frame().background() {
+                Some(background) => background.cropped(),
+                None => {
+                    let layers = &snapshot.page().layers;
+                    let original = layers.iter().find(|layer| {
+                        layer
+                            .attributes
+                            .get("restore")
+                            .and_then(|restore| restore.get("original"))
+                            .and_then(serde_json::Value::as_bool)
+                            == Some(true)
+                    });
+                    match original {
+                        Some(original) => snapshot.frame().without(
+                            &layers
+                                .iter()
+                                .filter(|layer| layer.id != original.id)
+                                .map(|layer| layer.id)
+                                .collect::<Vec<_>>(),
+                        ),
+                        None => snapshot.frame().clone(),
+                    }
+                }
+            }
+        });
         let under = self
             .gesture
             .as_ref()

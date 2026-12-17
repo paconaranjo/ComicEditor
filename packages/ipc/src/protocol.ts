@@ -893,6 +893,8 @@ export type Op =
   | { op: 'set_background'; page: Ref; background: Background | null }
   /**  Move a page to `index`, counted after the page is taken out. */
   | { op: 'move_page'; page: Ref; index: number }
+  /**  Resize a page, scaling layer geometry and resampling raster pixels. */
+  | { op: 'resize_page'; page: Ref; size: Size }
   /**  Remove a page with its layers. */
   | { op: 'remove_page'; page: Ref }
   /**
@@ -1070,6 +1072,7 @@ export type Path = string
 export type PathFit = 'shrink' | 'none' | 'best'
 
 export type PipelineConfig = {
+  restorer?: RestorerConfig
   detector?: DetectorConfig
   recognizer?: RecognizerConfig
   inpainter?: InpainterConfig
@@ -1216,6 +1219,20 @@ export type RecognizerConfig = {
   model?: Recognizer
 }
 
+/**  One restoration model a chain can hold. */
+export type RestoreModel = '1x-dejpg' | '1x-dehalftone' | '2x-animesharp' | '4x-ultrasharp'
+
+/**  A named chain, as the Run menu offers them. */
+export type RestorePreset = 'clean' | 'clean-scale-comic' | 'scale-photo' | 'custom'
+
+export type RestorerConfig = {
+  preset?: RestorePreset
+  models?: RestoreModel[]
+  max_width?: number | null
+  max_ppi?: number | null
+  preview?: boolean
+}
+
 /**  A pixel rectangle, for pixel writes and reads. */
 export type Rect = {
   x: number
@@ -1360,7 +1377,7 @@ export type Span = {
 }
 
 /**  A stage, in the order a page's stages run. */
-export type Stage = 'detect' | 'recognize' | 'inpaint' | 'translate'
+export type Stage = 'restore' | 'detect' | 'recognize' | 'inpaint' | 'translate'
 
 /**  The clone stamp's options, as Photoshop's and with its defaults. */
 export type Stamp = {

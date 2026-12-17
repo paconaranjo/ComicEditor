@@ -70,6 +70,7 @@ pub enum Target {
 #[strum(serialize_all = "snake_case")]
 #[derive(specta::Type)]
 pub enum Stage {
+    Restore,
     Detect,
     Recognize,
     Inpaint,

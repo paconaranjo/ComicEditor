@@ -88,6 +88,9 @@ impl Plan {
                 if stages.contains(&Stage::Detect) {
                     return Err(Error::invalid("detection doesn't run on blocks"));
                 }
+                if stages.contains(&Stage::Restore) {
+                    return Err(Error::invalid("restoration doesn't run on blocks"));
+                }
                 let mut held = BTreeMap::<PageId, Vec<LayerId>>::new();
                 for &block in blocks {
                     let page = match project.layer(block).map(|layer| &layer.content) {
@@ -180,6 +183,11 @@ impl Run {
                     (stage, graph.add_node(job))
                 })
                 .collect();
+            if let Some(&restore) = jobs.get(&Stage::Restore) {
+                for (_, &job) in jobs.range(Stage::Detect..) {
+                    graph.add_edge(restore, job, ());
+                }
+            }
             if let Some(&detect) = jobs.get(&Stage::Detect) {
                 for (_, &job) in jobs.range(Stage::Recognize..) {
                     graph.add_edge(detect, job, ());

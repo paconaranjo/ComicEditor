@@ -11,6 +11,7 @@ pub mod lama;
 pub mod manga_ocr_ar;
 pub mod qwen_image;
 pub mod qwen_image_uncensored;
+pub mod restore;
 pub mod western_ocr;
 pub mod yuzumarker_font_detection;
 

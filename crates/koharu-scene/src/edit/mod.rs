@@ -75,6 +75,11 @@ pub enum Op {
     },
     /// Move a page to `index`, counted after the page is taken out.
     MovePage { page: Ref, index: usize },
+    /// Resize a page to `size`, scaling every layer's geometry and
+    /// resampling raster pixels, as Photoshop's Image Size does. A
+    /// background that no longer matches becomes the bottom layer, named
+    /// Original, its file untouched.
+    ResizePage { page: Ref, size: Size },
     /// Remove a page with its layers.
     RemovePage { page: Ref },
     /// Add a layer under `parent`, or at the top level of `page`, at `index`
@@ -372,6 +377,7 @@ impl Run<'_, '_> {
                 self.set_background(index, page, background.as_ref())
             }
             Op::MovePage { page, index: to } => self.move_page(index, page, *to),
+            Op::ResizePage { page, size } => self.resize_page(index, page, *size),
             Op::RemovePage { page } => self.remove_page(page),
             Op::AddLayer {
                 id,

@@ -28,7 +28,7 @@ pub struct WesternOcr {
 /// Loads ONNX Runtime once, from `ORT_DYLIB_PATH` or beside the executable.
 /// It is never linked into the app: the prebuilt static library carries the
 /// dynamic MSVC runtime, which cannot link beside CEF's static one.
-fn init_runtime() -> Result<()> {
+pub(crate) fn init_runtime() -> Result<()> {
     static RUNTIME: OnceLock<std::result::Result<(), String>> = OnceLock::new();
     RUNTIME
         .get_or_init(|| {

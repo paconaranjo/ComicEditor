@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
 import { FavoriteStar, ModelPicker, useModelFavorites } from '@/components/controls/ModelPicker'
+import { RestoreChain } from '@/components/controls/RestoreChain'
 import {
   NumberField,
   PreferencePage,
@@ -58,6 +59,17 @@ export function PipelinePreferences({
       title={t('settings.pipeline.title')}
       description={t('settings.pipeline.description')}
     >
+      <PreferenceSection
+        title={t('settings.pipeline.stages.restore.title')}
+        description={t('settings.pipeline.stages.restore.description')}
+      >
+        <div className='py-3.5'>
+          <RestoreChain
+            value={value.restorer ?? {}}
+            onChange={(restorer) => onChange({ ...value, restorer })}
+          />
+        </div>
+      </PreferenceSection>
       <Stage
         stage='detect'
         model={

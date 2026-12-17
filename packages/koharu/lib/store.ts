@@ -52,7 +52,22 @@ export interface Camera {
 /** The right pane's tabs. */
 export type Panel = 'layers' | 'story' | 'agent'
 export type PipelineScope = 'selected-pages' | 'project'
-export const pipelineStages: readonly Stage[] = ['detect', 'recognize', 'inpaint', 'translate']
+
+/** A restoration waiting on its before/after preview: the two pictures as
+ * object URLs, and what Apply and Discard each do next. Never persisted. */
+export interface RestorePreview {
+  before: string
+  after: string
+  apply: () => void
+  discard: () => void
+}
+export const pipelineStages: readonly Stage[] = [
+  'restore',
+  'detect',
+  'recognize',
+  'inpaint',
+  'translate',
+]
 
 /** A pipeline run as the activity center shows it, from the pipeline's events. */
 export interface Job {
@@ -101,6 +116,7 @@ interface KoharuStore {
   storyHover: LayerId | null
   processingScope: PipelineScope
   processingStages: Stage[]
+  restorePreview: RestorePreview | null
   settingsOpen: boolean
   /** The tab Settings opens on. */
   settingsTab: string
@@ -130,6 +146,7 @@ interface KoharuStore {
   setStoryHover: (layer: LayerId | null) => void
   setProcessingScope: (scope: PipelineScope) => void
   setProcessingStages: (stages: Stage[]) => void
+  setRestorePreview: (preview: RestorePreview | null) => void
   setSettingsOpen: (open: boolean, tab?: string) => void
   setOriginal: (original: boolean) => void
   setRulers: (rulers: boolean) => void
@@ -173,7 +190,8 @@ export const useKoharuStore = create<KoharuStore>()(
       panel: 'layers',
       storyHover: null,
       processingScope: 'project',
-      processingStages: [...pipelineStages],
+      processingStages: pipelineStages.filter((stage) => stage !== 'restore'),
+      restorePreview: null,
       settingsOpen: false,
       settingsTab: 'appearance',
       original: false,
@@ -192,6 +210,7 @@ export const useKoharuStore = create<KoharuStore>()(
       setStoryHover: (storyHover) => set({ storyHover }),
       setProcessingScope: (processingScope) => set({ processingScope }),
       setProcessingStages: (processingStages) => set({ processingStages }),
+      setRestorePreview: (restorePreview) => set({ restorePreview }),
       setSettingsOpen: (settingsOpen, settingsTab = 'appearance') =>
         set({ settingsOpen, settingsTab }),
       setOriginal: (original) => set({ original }),
