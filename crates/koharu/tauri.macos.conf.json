@@ -14,7 +14,10 @@
         "title": "ComicEditor",
         "decorations": true,
         "titleBarStyle": "Overlay",
-        "trafficLightPosition": { "x": 16, "y": 23 },
+        "trafficLightPosition": {
+          "x": 16,
+          "y": 23
+        },
         "hiddenTitle": true,
         "transparent": false,
         "visible": false
@@ -25,6 +28,11 @@
     "macOS": {
       "minimumSystemVersion": "26.0",
       "entitlements": "./Entitlements.plist"
+    },
+    "resources": {
+      "resources/onnxruntime/libonnxruntime.dylib": "libonnxruntime.dylib",
+      "resources/onnxruntime/LICENSE-ONNXRuntime.txt": "LICENSE-ONNXRuntime.txt",
+      "resources/onnxruntime/ThirdPartyNotices-ONNXRuntime.txt": "ThirdPartyNotices-ONNXRuntime.txt"
     }
   }
 }
