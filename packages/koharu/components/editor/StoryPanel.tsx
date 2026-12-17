@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { CommitTextarea } from '@/components/controls/CommitTextarea'
 import { GlossaryPanel } from '@/components/editor/GlossaryPanel'
 import { MemoryPanel } from '@/components/editor/MemoryPanel'
+import { SearchPanel, type SearchSeed } from '@/components/editor/SearchPanel'
 import {
   blockStatus,
   findLayer,
@@ -24,7 +25,14 @@ import {
   type TextLayer,
 } from '@/lib/document'
 import { send, usePageStory, useProject } from '@/lib/queries'
-import { deleteLayers, setAlternatives, setApproved, setSourceText, setText } from '@/lib/scene'
+import {
+  deleteLayers,
+  setAlternatives,
+  setApproved,
+  setDoubtful,
+  setSourceText,
+  setText,
+} from '@/lib/scene'
 import { useKoharuStore } from '@/lib/store'
 import { commands, type LayerId, type PageId } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
@@ -55,6 +63,7 @@ export function StoryPanel() {
   // progress, or a composition, isn't lost with its field.
   const [focused, setFocused] = useState<PageId | null>(null)
   const [filter, setFilter] = useState<BlockStatus | null>(null)
+  const [seed, setSeed] = useState<SearchSeed | null>(null)
   const focusedIndex = pages.findIndex((page) => page.id === focused)
   const virtualizer = useVirtualizer({
     count: pages.length,
@@ -103,6 +112,7 @@ export function StoryPanel() {
   }
   return (
     <>
+      <SearchPanel pages={pages} shown={shown} seed={seed} />
       <GlossaryPanel />
       <MemoryPanel />
       <div className='flex flex-wrap gap-1 px-2 pt-2' aria-label={t('story.title')}>
@@ -146,6 +156,7 @@ export function StoryPanel() {
               >
                 <StoryPage
                   filter={filter}
+                  onIssue={(query) => setSeed({ query, nonce: Date.now() })}
                   page={page.id}
                   number={item.index + 1}
                   shown={page.id === shown}
@@ -176,12 +187,15 @@ function useShowPage() {
 /** A page's heading, which shows the page, and its texts, read when the list first reaches it. */
 function StoryPage({
   filter,
+  onIssue,
   page,
   number,
   shown,
   measure,
 }: {
   filter: BlockStatus | null
+  /** A consistency warning clicked: search for its text. */
+  onIssue: (query: string) => void
   page: PageId
   number: number
   shown: boolean
@@ -248,6 +262,7 @@ function StoryPage({
             layer={layer}
             locked={locked}
             issues={isBlockLayer(layer) ? (issues.get(layer.id) ?? []) : []}
+            onIssue={onIssue}
           />
         ),
       )}
@@ -328,6 +343,7 @@ function StoryText({
   layer,
   locked,
   issues,
+  onIssue,
 }: {
   page: PageId
   /** Its page is the one the canvas shows. */
@@ -337,6 +353,7 @@ function StoryText({
   layer: BlockLayer | TextLayer
   locked: boolean
   issues: ReviewIssue[]
+  onIssue: (query: string) => void
 }) {
   const { t } = useTranslation()
   const ids = isBlockLayer(layer)
@@ -490,13 +507,28 @@ function StoryText({
                 <Check className='size-3' />
                 {t(layer.approved ? 'story.review.approved' : 'story.review.approve')}
               </Button>
+              <Button
+                type='button'
+                variant={layer.doubtful ? 'default' : 'outline'}
+                size='xs'
+                className='h-5 px-1.5 text-[9px]'
+                aria-pressed={Boolean(layer.doubtful)}
+                disabled={locked}
+                title={t(layer.doubtful ? 'story.review.unmarkDoubtful' : 'story.review.markDoubtful')}
+                onClick={() => send(setDoubtful, layer.id, !layer.doubtful)}
+              >
+                {t('story.status.doubtful')}
+              </Button>
               {issues.map((issue) => (
-                <span
+                <button
                   key={issue}
-                  className='inline-flex items-center rounded-full border border-amber-500/50 bg-amber-500/10 px-1.5 py-px text-[9px] leading-3 font-medium text-amber-800 dark:text-amber-200'
+                  type='button'
+                  title={t('story.search.title')}
+                  className='inline-flex items-center rounded-full border border-amber-500/50 bg-amber-500/10 px-1.5 py-px text-[9px] leading-3 font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-200'
+                  onClick={() => onIssue(plainText(layer.source))}
                 >
                   {t(`story.review.issue.${issue}`)}
-                </span>
+                </button>
               ))}
               <Button
                 type='button'

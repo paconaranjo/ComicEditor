@@ -259,8 +259,12 @@ export type BlockStatus =
 export function blockStatus(layer: BlockLayer, locked: boolean): BlockStatus {
   const source = plainText(layer.source).trim()
   const translation = plainText(layer.translation).trim()
-  // A reviewer's approval wins over every derived state, lock included.
+  // A reviewer's approval wins over every derived state, lock included,
+  // and over a doubtful mark kept beside it.
   if (layer.approved && translation) return 'approved'
+  // A doubtful mark by hand wins over the derived states under it, so the
+  // legend and its filter show the block as the reviewer left it.
+  if (layer.doubtful) return 'doubtful'
   if (locked) return 'protected'
   if (!source) return 'pending'
   if (!translation) return 'untranslated'

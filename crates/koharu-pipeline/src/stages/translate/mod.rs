@@ -24,7 +24,10 @@ use icu_locale::LocaleExpander;
 use icu_locale_core::{LanguageIdentifier, Locale, langid, subtags::language};
 use indoc::formatdoc;
 use koharu_llm::rig::{completion::Reasoning, driver::DynModel};
-use koharu_scene::{Block, GlossaryTerm, LayerId, MemoryEntry, Op, PageId, Project};
+use koharu_scene::{
+    Block, CorrectionField, CorrectionRule, GlossaryTerm, LayerId, MemoryEntry, Op, PageId,
+    Project, apply_corrections,
+};
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::{Value, json};
 use tokio::sync::OwnedMutexGuard;
@@ -314,6 +317,7 @@ struct Page {
     history: Vec<Exchange>,
     glossary: Vec<GlossaryTerm>,
     memory: Vec<MemoryEntry>,
+    corrections: Vec<CorrectionRule>,
 }
 
 pub(crate) async fn translate(
@@ -388,6 +392,13 @@ pub(crate) async fn translate(
         .map(|known| known.unwrap_or_else(|| answer.next().unwrap_or_default()))
         .collect()
     };
+    // The project's persistent corrections settle each translation as it
+    // lands, the memory's and the glossary's included, before it is placed
+    // or remembered.
+    let translations: Vec<String> = translations
+        .iter()
+        .map(|text| apply_corrections(text, &page.corrections, CorrectionField::Translation))
+        .collect();
     let translated = page
         .blocks
         .into_iter()
@@ -444,6 +455,7 @@ fn page(member: &Member, vision: bool, target: &LanguageIdentifier) -> Result<Op
         history: conversation::history(&project, member.page, target),
         glossary: project.meta().glossary.clone(),
         memory: remembered(&project, target),
+        corrections: project.meta().corrections.clone(),
     }))
 }
 

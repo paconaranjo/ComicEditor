@@ -178,8 +178,8 @@ export function usePage(enabled = true) {
 }
 
 /** A page with its layers, and its texts in the scene's reading order, as Story lists them. */
-export function usePageStory(page: PageId, enabled = true) {
-  return useQuery({
+export function pageStoryQuery(page: PageId) {
+  return queryOptions({
     queryKey: [...pagesKey, page],
     queryFn: async () => {
       const [layers, story] = await Promise.all([
@@ -188,8 +188,11 @@ export function usePageStory(page: PageId, enabled = true) {
       ])
       return { page: layers as Page, story: story as LayerId[] }
     },
-    enabled,
   })
+}
+
+export function usePageStory(page: PageId, enabled = true) {
+  return useQuery({ ...pageStoryQuery(page), enabled })
 }
 
 export function useFonts(enabled = true) {

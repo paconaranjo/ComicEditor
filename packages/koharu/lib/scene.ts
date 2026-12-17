@@ -4,6 +4,7 @@ import {
   commands,
   type Change,
   type CharStyle,
+  type CorrectionRule,
   type Face,
   type GlossaryTerm,
   type Kernel,
@@ -224,9 +225,37 @@ export function setMemory(memory: MemoryEntry[]): Promise<Change> {
   return edit('set_memory', [{ op: 'update_meta', patch: { memory } }])
 }
 
+/** Texts rewritten by find-and-replace, a spelling suggestion, or the
+ * persistent corrections applied by hand: one edit, so one undo takes the
+ * whole batch back, however many pages it touched. */
+export function replaceTexts(
+  edits: { layer: LayerId; field: 'source' | 'translation'; text: string }[],
+): Promise<Change> {
+  return edit(
+    'search_replace',
+    edits.map(
+      ({ layer, field, text }): Op =>
+        field === 'source'
+          ? { op: 'update_layer', layer, patch: { source: { content: text } } }
+          : { op: 'set_text', layer, text },
+    ),
+  )
+}
+
+/** Replaces this project's persistent corrections, which OCR and
+ * translation apply themselves. */
+export function setCorrections(corrections: CorrectionRule[]): Promise<Change> {
+  return edit('set_corrections', [{ op: 'update_meta', patch: { corrections } }])
+}
+
 /** Marks a block's translation approved, or takes the approval back. */
 export function setApproved(layer: LayerId, approved: boolean): Promise<Change> {
   return edit('update_layer', [{ op: 'update_layer', layer, patch: { approved } }])
+}
+
+/** Marks a block doubtful by hand, or takes the mark back. */
+export function setDoubtful(layer: LayerId, doubtful: boolean): Promise<Change> {
+  return edit('update_layer', [{ op: 'update_layer', layer, patch: { doubtful } }])
 }
 
 /** Replaces a block's kept alternative translations. */

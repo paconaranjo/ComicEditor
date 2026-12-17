@@ -54,6 +54,10 @@ pub struct Meta {
     /// translated the same way on every page and chapter.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub memory: Vec<MemoryEntry>,
+    /// The persistent corrections: find-and-replace rules every OCR and
+    /// translation of this project applies itself, each in its own box.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub corrections: Vec<crate::CorrectionRule>,
 }
 
 /// One translation-memory entry: `source` was translated as `target` in

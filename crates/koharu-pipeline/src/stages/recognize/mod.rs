@@ -8,7 +8,7 @@ mod clean;
 mod model;
 
 use image::{DynamicImage, GrayImage, Luma, Rgb, RgbImage};
-use koharu_scene::{LayerId, Rect};
+use koharu_scene::{CorrectionField, LayerId, Rect, apply_corrections};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -82,6 +82,13 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
                     if writable(&project, block).is_none() {
                         continue;
                     }
+                    // The project's persistent corrections settle the OCR
+                    // as it's written, as they settle a translation.
+                    let text = apply_corrections(
+                        &text,
+                        &project.meta().corrections,
+                        CorrectionField::Source,
+                    );
                     ops.push(koharu_scene::Op::UpdateLayer {
                         layer: block.into(),
                         patch: json!({"source": {"content": text, "language": language}}),

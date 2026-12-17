@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  applyCorrections,
+  cleanCorrections,
+  findMatches,
+  parseCorrections,
+  replaceOccurrences,
+  spellIssues,
+  type SearchEntry,
+} from '@/lib/search'
+import type { LayerId, PageId } from '@koharu/ipc/protocol'
+
+function entry(partial: Partial<SearchEntry>): SearchEntry {
+  return {
+    page: 'page-1' as PageId,
+    pageNumber: 1,
+    label: '2.1.1',
+    layer: 'block-1' as LayerId,
+    field: 'translation',
+    text: '',
+    approved: false,
+    locked: false,
+    ...partial,
+  }
+}
+
+describe('findMatches', () => {
+  it('previews whole-word replacements in the chosen boxes, casing kept', () => {
+    const entries = [
+      entry({ text: 'THE WALACE MODEL, walaces apart' }),
+      entry({ field: 'source', text: 'the walace model' }),
+      entry({ text: 'Walace again', approved: true }),
+      entry({ text: 'walace locked', locked: true }),
+    ]
+    const matches = findMatches(entries, 'walace', 'Wallace', {
+      fields: 'both',
+      wholeWord: true,
+      caseSensitive: false,
+      skipApproved: true,
+    })
+    expect(matches.map((match) => match.replaced)).toEqual([
+      'THE WALLACE MODEL, walaces apart',
+      'the Wallace model',
+    ])
+    expect(matches[0]?.entry.label).toBe('2.1.1')
+  })
+
+  it('replaces inside words and with case when asked', () => {
+    expect(
+      replaceOccurrences('Wallace wallace', 'wallace', 'X', {
+        wholeWord: false,
+        caseSensitive: true,
+      }),
+    ).toEqual({ text: 'Wallace X', count: 1 })
+  })
+})
+
+describe('persistent corrections', () => {
+  it('applies each rule once, in its box, and finishes instead of looping', () => {
+    const rules = cleanCorrections([
+      { find: 'a', replace: 'aa', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
+      { find: 'b', replace: 'c', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
+      { find: 'c', replace: 'b', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
+      { find: 'resivido', replace: 'recibido', field: 'translation', enabled: false, wholeWord: true, caseSensitive: false },
+    ])
+    expect(applyCorrections('a b resivido', rules, 'translation')).toBe('aa b resivido')
+    expect(applyCorrections('a b', rules, 'source')).toBe('aa b')
+  })
+
+  it('drops self-rules and repeats, and reads its export back', () => {
+    const rules = cleanCorrections([
+      { find: 'Wallace', replace: 'wallace', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
+      { find: 'walace', replace: 'Wallace', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
+      { find: 'walace', replace: 'Wallace', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
+    ])
+    expect(rules).toHaveLength(1)
+    expect(parseCorrections(JSON.stringify(rules))).toEqual(rules)
+    expect(parseCorrections('source: teh => the\nresivido\trecibido')).toEqual([
+      { find: 'teh', replace: 'the', field: 'source', enabled: true, wholeWord: true, caseSensitive: false },
+      { find: 'resivido', replace: 'recibido', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
+    ])
+  })
+})
+
+describe('spellIssues', () => {
+  it('suggests in Spanish, English, and French without questioning names', () => {
+    const entries = [
+      entry({ text: 'Lo he resivido ayer, Wallace' }),
+      entry({ field: 'source', text: 'teh model' }),
+      entry({ text: 'je lai recu hier' }),
+    ]
+    const spanish = spellIssues(entries.slice(0, 1), { source: 'en', translation: 'es' }, ['Wallace'], true)
+    expect(spanish.map((issue) => [issue.word, issue.suggestions[0]])).toEqual([
+      ['resivido', 'recibido'],
+    ])
+    const english = spellIssues(entries.slice(1, 2), { source: 'en', translation: 'es' }, [], true)
+    expect(english[0]?.suggestions).toContain('the')
+    const french = spellIssues(entries.slice(2), { source: 'fr', translation: 'fr' }, [], true)
+    expect(french.map((issue) => issue.word)).toContain('recu')
+    expect(french.find((issue) => issue.word === 'recu')?.suggestions).toContain('reçu')
+  })
+})
