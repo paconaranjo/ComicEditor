@@ -445,7 +445,10 @@
         "light": "Light",
         "system": "System"
       },
-      "title": "Appearance"
+      "title": "Appearance",
+      "dataFolder": "Data folder",
+      "dataFolderDescription": "Models and projects. Absolute path; applies on restart and migrates what you had. Empty: default folder.",
+      "dataFolderPlaceholder": "Default"
     },
     "backToEditor": "Back to editor",
     "canvas": {

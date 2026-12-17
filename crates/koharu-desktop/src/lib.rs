@@ -43,7 +43,23 @@ pub fn run(context: tauri::Context<CefRuntime>, files: Vec<PathBuf>) -> Result<(
             .context("the user's local data folder is unknown")?
             .join(&context.config().identifier),
     };
-    let library = Library::new(data.join("projects"))?;
+    // A folder chosen in Options holds the projects too, from the next
+    // start; the default folder's projects migrate into it, merging and
+    // never overwriting.
+    let projects = match koharu_config::get::<koharu_config::StorageConfig>()
+        .ok()
+        .and_then(|storage| storage.folder())
+    {
+        Some(folder) => {
+            let projects = folder.join("projects");
+            if let Err(error) = koharu_config::migrate_dir(&data.join("projects"), &projects) {
+                tracing::error!("couldn't move projects to {}: {error}", projects.display());
+            }
+            projects
+        }
+        None => data.join("projects"),
+    };
+    let library = Library::new(projects)?;
 
     // The process's, which the pipeline draws a painted area's page with.
     let renderer = Renderer::get().clone();

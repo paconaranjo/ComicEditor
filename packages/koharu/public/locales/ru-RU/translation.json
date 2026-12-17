@@ -445,7 +445,10 @@
         "light": "Светлая",
         "system": "Системная"
       },
-      "title": "Оформление"
+      "title": "Оформление",
+      "dataFolder": "Data folder",
+      "dataFolderDescription": "Models and projects. Absolute path; applies on restart and migrates what you had. Empty: default folder.",
+      "dataFolderPlaceholder": "Default"
     },
     "backToEditor": "Вернуться в редактор",
     "canvas": {
