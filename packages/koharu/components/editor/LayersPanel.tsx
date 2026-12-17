@@ -40,6 +40,7 @@ import {
   isContainer,
   isRemovableLayer,
   isTextLayer,
+  numbering,
   outermostLayers,
   plainText,
   type BlockLayer,
@@ -89,6 +90,7 @@ export function LayersPanel() {
   }, [selected])
 
   const rows = useMemo(() => (page ? displayedLayers(page.layers) : []), [page])
+  const labels = useMemo(() => (page ? numbering(page.layers) : new Map<LayerId, string>()), [page])
   const pickedPart = (layer: Layer) =>
     isBlockLayer(layer)
       ? (['cleanup', 'mask'] as const).find((part) => selected.includes(layer[part]?.id ?? ''))
@@ -122,7 +124,7 @@ export function LayersPanel() {
   const draggedName = (layers: LayerId[]) => {
     const index = rows.findIndex((row) => layers.includes(row.placed.layer.id))
     const first = rows[index]?.placed.layer
-    const name = first ? localizedLayerName(first, index, t) : ''
+    const name = first ? numberedName(first, index, labels.get(first.id), t) : ''
     return layers.length > 1 ? `${name} +${layers.length - 1}` : name
   }
 
@@ -224,6 +226,7 @@ export function LayersPanel() {
                   ref={layer.id === topmost ? topmostRow : undefined}
                   layer={layer}
                   index={index}
+                  label={labels.get(layer.id)}
                   depth={depth}
                   selected={selected.includes(layer.id)}
                   picked={pickedPart(layer)}
@@ -260,6 +263,7 @@ function LayerRow({
   ref,
   layer,
   index,
+  label,
   depth,
   selected,
   picked,
@@ -276,6 +280,8 @@ function LayerRow({
   ref: Ref<HTMLDivElement> | undefined
   layer: Layer
   index: number
+  /** Its hierarchical number, for a panel, a balloon, or a text. */
+  label: string | undefined
   depth: number
   selected: boolean
   /** The block's part selected for the brush, if one is. */
@@ -295,7 +301,7 @@ function LayerRow({
   onDelete?: () => void
 }) {
   const { t } = useTranslation()
-  const name = localizedLayerName(layer, index, t)
+  const name = numberedName(layer, index, label, t)
   const detail = t(`layers.kinds.${layer.kind}`)
   const Icon = layerIcon(layer)
   const block = isBlockLayer(layer) ? layer : null
@@ -391,7 +397,7 @@ function LayerRow({
         </div>
         {expanded && (
           <div className='animate-in duration-150 fade-in slide-in-from-top-1 motion-reduce:animate-none'>
-            <LayerEditor layer={layer} locked={locked} onDelete={onDelete} />
+            <LayerEditor layer={layer} label={label} locked={locked} onDelete={onDelete} />
           </div>
         )}
       </div>
@@ -401,15 +407,17 @@ function LayerRow({
 
 function LayerEditor({
   layer,
+  label,
   locked,
   onDelete,
 }: {
   layer: Layer
+  label: string | undefined
   locked: boolean
   onDelete?: () => void
 }) {
   const { t } = useTranslation()
-  const name = localizedLayerName(layer, 0, t)
+  const name = numberedName(layer, 0, label, t)
   const [opacity, setOpacity] = useState(layer.opacity * 100)
   const editor = useRef<HTMLDivElement>(null)
 
@@ -587,16 +595,33 @@ function layerIcon(layer: Layer): typeof Type {
   }
 }
 
-function localizedLayerName(layer: Layer, index: number, t: TFunction): string {
+function localizedLayerName(
+  layer: Layer,
+  index: number,
+  label: string | undefined,
+  t: TFunction,
+): string {
   if (layer.name) return layer.name
-  if (isTextLayer(layer))
-    return plainText(layer).trim() || t('layers.textName', { index: index + 1 })
-  if (isBlockLayer(layer)) {
-    return (
-      plainText(layer.translation).trim() ||
-      plainText(layer.source).trim() ||
-      t('layers.textName', { index: index + 1 })
-    )
+  if (isTextLayer(layer) || isBlockLayer(layer)) {
+    const words = isTextLayer(layer)
+      ? plainText(layer).trim()
+      : plainText(layer.translation).trim() || plainText(layer.source).trim()
+    if (words) return words
+    return label ? t(`layers.kinds.${layer.kind}`) : t('layers.textName', { index: index + 1 })
   }
   return t(`layers.kinds.${layer.kind}`)
+}
+
+/** A layer's name with its hierarchical number before it, as `2.1.1 · Hola`, so a panel, a
+ * balloon, and a text carry the same number in Layers, Story, the canvas, and the PSD. The kind
+ * beside it tells apart a balloon and a text that share a label, as a panel's first balloon and
+ * its first direct text both read `2.1`. */
+function numberedName(
+  layer: Layer,
+  index: number,
+  label: string | undefined,
+  t: TFunction,
+): string {
+  const name = localizedLayerName(layer, index, label, t)
+  return label ? `${label} · ${name}` : name
 }

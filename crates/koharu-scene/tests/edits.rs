@@ -882,3 +882,105 @@ fn every_change_reaches_a_subscriber() {
     session.redo().expect("redo").expect("a step");
     assert!(changes.try_recv().is_ok());
 }
+
+#[test]
+fn removing_a_container_takes_its_texts_and_renumbers_the_rest() {
+    let (_dir, mut session, page) = session();
+    let panel = add(
+        &mut session,
+        page,
+        None,
+        json!({"kind": "panel", "outline": outline()}),
+    );
+    let balloon = add(
+        &mut session,
+        page,
+        Some(panel),
+        json!({"kind": "balloon", "outline": outline()}),
+    );
+    let spoken = |source: &str, translation: &str| {
+        json!({"kind": "block", "source": {"content": source},
+               "translation": {"content": translation}})
+    };
+    let first = add(&mut session, page, Some(balloon), spoken("Hola", "Hello"));
+    let second = add(&mut session, page, Some(balloon), spoken("Adiós", "Bye"));
+    let other = add(
+        &mut session,
+        page,
+        None,
+        json!({"kind": "panel", "outline": outline()}),
+    );
+    let other_balloon = add(
+        &mut session,
+        page,
+        Some(other),
+        json!({"kind": "balloon", "outline": outline()}),
+    );
+    let kept = add(
+        &mut session,
+        page,
+        Some(other_balloon),
+        spoken("Queda", "Stays"),
+    );
+    let (mask, cleanup) = parts(&session, first);
+    apply(
+        &mut session,
+        vec![json!({"op": "write_pixels", "layer": cleanup,
+                     "rect": {"x": 0, "y": 0, "width": 4, "height": 4},
+                     "pixels": vec![255; 64]})],
+    )
+    .expect("a clean-up");
+
+    let numbering = session.project().numbering(page).expect("numbers");
+    assert_eq!(numbering[&panel], "1");
+    assert_eq!(numbering[&balloon], "1.1");
+    assert_eq!(numbering[&first], "1.1.1");
+    assert_eq!(numbering[&second], "1.1.2");
+    assert_eq!(numbering[&kept], "2.1.1");
+
+    // Removing a block leaves its siblings, source and translation included.
+    session
+        .apply(edit(vec![Op::RemoveLayer {
+            layer: second.into(),
+        }]))
+        .expect("a removal");
+    assert!(session.project().layer(second).is_err());
+    let Content::Block(block) = &layer(&session, first).content else {
+        panic!("not a block")
+    };
+    assert_eq!(block.source.content.text(), "Hola");
+    assert_eq!(
+        block
+            .translation
+            .as_ref()
+            .map(|text| text.content.text().to_owned()),
+        Some("Hello".to_owned())
+    );
+
+    // Removing the balloon takes its block, its parts, and their tiles.
+    session
+        .apply(edit(vec![Op::RemoveLayer {
+            layer: balloon.into(),
+        }]))
+        .expect("a removal");
+    for gone in [balloon, first, mask, cleanup] {
+        assert!(session.project().layer(gone).is_err(), "{gone} is gone");
+    }
+    assert!(matches!(
+        session.tiles(cleanup, None),
+        Err(Error::NotFound(_))
+    ));
+    assert_eq!(session.project().story(page).expect("story"), [kept]);
+
+    // Removing the emptied panel renumbers the one that stays.
+    session
+        .apply(edit(vec![Op::RemoveLayer {
+            layer: panel.into(),
+        }]))
+        .expect("a removal");
+    let numbering = session.project().numbering(page).expect("numbers");
+    assert_eq!(numbering[&other], "1");
+    assert_eq!(numbering[&other_balloon], "1.1");
+    assert_eq!(numbering[&kept], "1.1.1");
+    assert_eq!(numbering.len(), 3);
+}

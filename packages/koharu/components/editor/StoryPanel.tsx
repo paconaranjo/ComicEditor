@@ -15,6 +15,7 @@ import {
   isBlockLayer,
   isLockedLayer,
   isTextLayer,
+  numbering,
   plainText,
   reviewIssues,
   type BlockLayer,
@@ -205,6 +206,11 @@ function StoryPage({
     [data],
   )
 
+  const labels = useMemo(
+    () => (data ? numbering(data.page.layers) : new Map<LayerId, string>()),
+    [data],
+  )
+
   const issues = useMemo(
     () =>
       reviewIssues(
@@ -238,7 +244,7 @@ function StoryPage({
             key={layer.id}
             page={page}
             shown={shown}
-            number={index + 1}
+            number={labels.get(layer.id) ?? String(index + 1)}
             layer={layer}
             locked={locked}
             issues={isBlockLayer(layer) ? (issues.get(layer.id) ?? []) : []}
@@ -298,7 +304,7 @@ function StatusChip({ status }: { status: BlockStatus }) {
 
 /** A text's place in reading order, as a badge: filled for dialogue, outlined for a sound
  * effect, as the canvas draws it while Story shows. */
-function ReadingNumber({ number, sfx }: { number: number; sfx: boolean }) {
+function ReadingNumber({ number, sfx }: { number: string; sfx: boolean }) {
   return (
     <span
       className={cn(
@@ -326,7 +332,8 @@ function StoryText({
   page: PageId
   /** Its page is the one the canvas shows. */
   shown: boolean
-  number: number
+  /** Its hierarchical number, as the canvas draws it. */
+  number: string
   layer: BlockLayer | TextLayer
   locked: boolean
   issues: ReviewIssue[]

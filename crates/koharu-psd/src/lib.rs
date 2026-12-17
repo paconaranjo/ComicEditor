@@ -3,6 +3,8 @@
 mod blocks;
 mod engine_data;
 
+use std::collections::HashMap;
+
 use craft_psd::{
     BlendMode, ChannelData, Compression, GroupSpec, LayerMask, LayerRecord, LayerSpec, MaskData,
     MaskSpec, PixelData, PsdBuilder, PsdError, SectionType, TaggedBlock, Version,
@@ -82,7 +84,7 @@ pub fn export(
         builder: PsdBuilder::new(width, height).resolution(72.0),
         folders: Vec::new(),
         texts: 0,
-        blocks: 0,
+        numbering: project.numbering(page)?,
     };
     if let Some(background) = view.background {
         export.background(background)?;
@@ -129,9 +131,9 @@ struct Export<'a> {
     /// record, in the order its groups end.
     folders: Vec<(Vec<TaggedBlock>, Option<MaskSpec>)>,
     texts: i32,
-    /// Blocks numbered in export order, as LimpiarGlobos numbers its text
-    /// layers, so a block's parts share one `#N`.
-    blocks: usize,
+    /// Each panel's, balloon's, and text's hierarchical number, as the
+    /// canvas and Story show it, so a block's parts share one `#2.1.1`.
+    numbering: HashMap<LayerId, String>,
 }
 
 /// A pixel layer's properties.
@@ -186,22 +188,27 @@ impl Export<'_> {
         }
         let drawn = drawn(self.frame.layer(layer.id), || format!("layer {}", layer.id))?;
         match &layer.content {
-            Content::Group(_) | Content::Panel(_) => {
+            Content::Group(_) => {
                 self.folder(layer, &layer.name.clone(), blocks, |export| {
                     export.children(layer)
                 })?;
                 return Ok(());
             }
+            Content::Panel(_) => {
+                let name = self.numbered(layer);
+                self.folder(layer, &name, blocks, |export| export.children(layer))?;
+                return Ok(());
+            }
             Content::Balloon(balloon) => {
-                self.folder(layer, &layer.name.clone(), blocks, |export| {
+                let name = self.numbered(layer);
+                self.folder(layer, &name, blocks, |export| {
                     export.outline(balloon)?;
                     export.children(layer)
                 })?;
                 return Ok(());
             }
             Content::Block(block) => {
-                self.blocks += 1;
-                let number = self.blocks;
+                let number = self.numbering.get(&layer.id).cloned().unwrap_or_default();
                 // Approval counts only with a translation present, as in
                 // review; the marks ride on the translation layer's name.
                 let mut marks = String::new();
@@ -213,7 +220,7 @@ impl Export<'_> {
                 }
                 let name = format!("#{number}");
                 self.folder(layer, &name, blocks, |export| {
-                    export.block(layer.id, block, number, &marks)
+                    export.block(layer.id, block, &number, &marks)
                 })?;
                 return Ok(());
             }
@@ -233,6 +240,16 @@ impl Export<'_> {
         }
         let mask = self.masks(layer)?;
         self.leaf(Some(drawn), leaf, blocks, mask)
+    }
+
+    /// A panel's or balloon's folder name: its number before its name, as
+    /// `#2 · Panel`, or the number alone when it has no name.
+    fn numbered(&self, layer: &Layer) -> String {
+        let number = self.numbering.get(&layer.id).cloned().unwrap_or_default();
+        match layer.name.is_empty() {
+            true => format!("#{number}"),
+            false => format!("#{number} \u{b7} {}", layer.name),
+        }
     }
 
     fn children(&mut self, layer: &Layer) -> Result<()> {
@@ -291,8 +308,8 @@ impl Export<'_> {
 
     /// A block's parts, bottom to top: its clean-up, masked by its mask; its
     /// source as a hidden type layer; and its translation as a type layer
-    /// named `#N`, with the review marks after it.
-    fn block(&mut self, id: LayerId, block: &Block, number: usize, marks: &str) -> Result<()> {
+    /// named for its number, with the review marks after it.
+    fn block(&mut self, id: LayerId, block: &Block, number: &str, marks: &str) -> Result<()> {
         let cleanup = &block.cleanup;
         let cleaned = drawn(self.frame.layer(cleanup.id), || {
             format!("clean-up {}", cleanup.id)
@@ -300,7 +317,7 @@ impl Export<'_> {
         let mask = self.user_mask(cleaned)?;
         let name = match cleanup.name.is_empty() {
             true => format!("{} #{number}", self.labels.cleanup),
-            false => cleanup.name.clone(),
+            false => format!("{} #{number}", cleanup.name),
         };
         self.leaf(
             Some(cleaned),
