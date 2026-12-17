@@ -20,7 +20,9 @@
     "stop": "停止",
     "timeLeft": "剩餘約 {{time}}",
     "title": "活動",
-    "waitingForConnection": "正在等待連線…"
+    "waitingForConnection": "正在等待連線…",
+    "loadingModel": "正在下載或載入模型…",
+    "tileProgress": "{{model}} · 圖塊 {{completed}} / {{total}}"
   },
   "agent": {
     "cancel": "取消",
@@ -835,6 +837,8 @@
 "before": "Before",
     "after": "After",
     "apply": "Apply",
-    "discard": "Discard"
+    "discard": "Discard",
+    "moveUp": "上移 {{model}}",
+    "moveDown": "下移 {{model}}"
   }
 }

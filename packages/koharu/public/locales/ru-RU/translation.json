@@ -20,7 +20,9 @@
     "stop": "Остановить",
     "timeLeft": "осталось около {{time}}",
     "title": "Активность",
-    "waitingForConnection": "Ожидание соединения…"
+    "waitingForConnection": "Ожидание соединения…",
+    "loadingModel": "Скачивание или загрузка модели…",
+    "tileProgress": "{{model}} · плитка {{completed}} из {{total}}"
   },
   "agent": {
     "cancel": "Отмена",
@@ -835,6 +837,8 @@
 "before": "Before",
     "after": "After",
     "apply": "Apply",
-    "discard": "Discard"
+    "discard": "Discard",
+    "moveUp": "Переместить {{model}} вверх",
+    "moveDown": "Переместить {{model}} вниз"
   }
 }
