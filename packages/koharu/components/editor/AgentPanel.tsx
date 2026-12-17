@@ -12,7 +12,7 @@ import { ModelPicker } from '@/components/controls/ModelPicker'
 import { useConversation, type Part, type Turn } from '@/lib/agent'
 import { modelName, REASONING } from '@/lib/models'
 import { send, useModels, usePreferences, useSavePreferences } from '@/lib/queries'
-import { useKoharuStore } from '@/lib/store'
+import { agentDisplayName, useKoharuStore } from '@/lib/store'
 import { commands, type AgentConfig, type AgentEvent, type Event } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import {
@@ -34,6 +34,7 @@ export function AgentPanel() {
   const { t } = useTranslation()
   const { turns, prompt, running } = useConversation()
   const shown = useKoharuStore((state) => state.panel === 'agent')
+  const name = agentDisplayName(useKoharuStore((state) => state.agentName))
   const [choosing, setChoosing] = useState(false)
   const busy = turns.some((turn) => turn.role === 'assistant' && turn.state === 'running')
   const models = (useModels().data ?? []).filter((model) => model.tools)
@@ -102,7 +103,7 @@ export function AgentPanel() {
           <div className='grid min-h-72 place-items-center px-6 text-center'>
             <div>
               <Bot className='mx-auto size-6 text-primary' />
-              <h3 className='mt-3 text-sm font-semibold'>{t('agent.emptyTitle')}</h3>
+              <h3 className='mt-3 text-sm font-semibold'>{t('agent.emptyTitle', { name })}</h3>
               <p className='mx-auto mt-1.5 max-w-60 text-[11px] leading-4 text-muted-foreground'>
                 {t('agent.emptyDescription')}
               </p>
@@ -116,8 +117,8 @@ export function AgentPanel() {
           <Textarea
             id='agent-message'
             value={prompt}
-            aria-label={t('agent.message')}
-            placeholder={t('agent.placeholder')}
+            aria-label={t('agent.message', { name })}
+            placeholder={t('agent.placeholder', { name })}
             className='max-h-40 min-h-10 resize-none border-0 bg-transparent px-1 py-0.5 text-xs leading-5 shadow-none focus-visible:ring-0 dark:bg-transparent'
             onChange={(event) => useConversation.setState({ prompt: event.target.value })}
             onKeyDown={(event) => {

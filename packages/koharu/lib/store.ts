@@ -119,6 +119,8 @@ interface KoharuStore {
   historyOpen: boolean
   /** Whether the start view shows the gallery, not the projects. */
   galleryOpen: boolean
+  /** The agent's custom name, as Settings → Appearance sets it; empty keeps the default. */
+  agentName: string
   /** Whether the main window reads the open project, not edits it. */
   reading: boolean
   /** How far an extension's chapter loading into the open project went. */
@@ -137,6 +139,7 @@ interface KoharuStore {
   setShortcuts: (shortcuts: Keys) => void
   setHistoryOpen: (open: boolean) => void
   setGalleryOpen: (open: boolean) => void
+  setAgentName: (name: string) => void
   setReading: (reading: boolean) => void
   selectLayers: (layers: LayerId[]) => void
   setTool: (tool: CanvasTool) => void
@@ -181,6 +184,7 @@ export const useKoharuStore = create<KoharuStore>()(
       shortcuts: {},
       historyOpen: false,
       galleryOpen: false,
+      agentName: '',
       reading: false,
       loading: null,
       selectPages: (selectedPages) => set({ selectedPages: [...new Set(selectedPages)] }),
@@ -198,6 +202,7 @@ export const useKoharuStore = create<KoharuStore>()(
       setShortcuts: (shortcuts) => set({ shortcuts }),
       setHistoryOpen: (historyOpen) => set({ historyOpen }),
       setGalleryOpen: (galleryOpen) => set({ galleryOpen }),
+      setAgentName: (agentName) => set({ agentName }),
       setReading: (reading) => set({ reading }),
       selectLayers: (selectedLayers) => set({ selectedLayers: [...new Set(selectedLayers)] }),
       setTool: (tool) => set({ tool }),
@@ -235,6 +240,7 @@ export const useKoharuStore = create<KoharuStore>()(
         processingScope,
         processingStages,
         galleryOpen,
+        agentName,
       }) => ({
         tool,
         brush,
@@ -248,6 +254,7 @@ export const useKoharuStore = create<KoharuStore>()(
         processingScope,
         processingStages,
         galleryOpen,
+        agentName,
       }),
     },
   ),
@@ -317,4 +324,9 @@ export function receivePickedColor(color: string): void {
   useKoharuStore.setState((state) => ({
     picked: { color, serial: (state.picked?.serial ?? 0) + 1 },
   }))
+}
+
+/** The agent's display name: the custom one trimmed, or `fallback` while it's empty. */
+export function agentDisplayName(name: string, fallback = 'Koharu'): string {
+  return name.trim() || fallback
 }
