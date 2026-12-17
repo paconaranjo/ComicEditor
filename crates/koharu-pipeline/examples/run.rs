@@ -170,7 +170,7 @@ async fn main() -> Result<()> {
                 }
                 break;
             }
-            Event::Queued { .. } | Event::Ended { .. } => {}
+            Event::Queued { .. } | Event::Progress { .. } | Event::Ended { .. } => {}
         }
     }
 

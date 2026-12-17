@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::{Member, Task, action, key};
+use crate::Event;
 use crate::{PipelineConfig, Stage};
 
 /// A named chain, as the Run menu offers them. Editing the chain by hand
@@ -140,13 +141,37 @@ pub(crate) async fn restore(task: &Task, config: &PipelineConfig) -> anyhow::Res
     }
     let (members, originals): (Vec<Member>, Vec<Arc<DynamicImage>>) = read.into_iter().unzip();
     let key = key(Stage::Restore, config).expect("a restorer is Koharu's");
+    let events = task.events.clone();
+    let places: Vec<_> = members.iter().map(|member| (member.run, member.page)).collect();
     let restored = task
         .inference(&members.iter().collect::<Vec<_>>(), move |models| {
+            // Say so while the chain downloads or loads: that can take as
+            // long as the tiles, and silence reads as a hang.
+            for (run, page) in &places {
+                events.send(Event::Progress {
+                    run: *run,
+                    page: *page,
+                    stage: Stage::Restore,
+                    completed: 0,
+                    total: 0,
+                    detail: "loading".to_owned(),
+                });
+            }
             let restore = models.get(&key, |_device| Restore::load(&chain))?;
             originals
                 .iter()
-                .map(|original| {
-                    let ran = restore.inference(original)?;
+                .zip(&places)
+                .map(|(original, (run, page))| {
+                    let ran = restore.inference_reporting(original, &mut |model, done, total| {
+                        events.send(Event::Progress {
+                            run: *run,
+                            page: *page,
+                            stage: Stage::Restore,
+                            completed: done,
+                            total,
+                            detail: model.id().to_owned(),
+                        });
+                    })?;
                     Ok(fit(&ran, restorer.target_size(original.width(), original.height())))
                 })
                 .collect::<anyhow::Result<Vec<RgbaImage>>>()

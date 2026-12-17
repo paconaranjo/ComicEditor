@@ -20,7 +20,9 @@
     "stop": "Detener",
     "timeLeft": "quedan unos {{time}}",
     "title": "Actividad",
-    "waitingForConnection": "Esperando la conexión…"
+    "waitingForConnection": "Esperando la conexión…",
+    "loadingModel": "Descargando o cargando el modelo…",
+    "tileProgress": "{{model}} · tesela {{completed}} de {{total}}"
   },
   "agent": {
     "cancel": "Cancelar",
@@ -833,6 +835,8 @@
     "before": "Antes",
     "after": "Después",
     "apply": "Aplicar",
-    "discard": "Descartar"
+    "discard": "Descartar",
+    "moveUp": "Subir {{model}}",
+    "moveDown": "Bajar {{model}}"
   }
 }

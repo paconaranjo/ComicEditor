@@ -20,7 +20,9 @@
     "stop": "Stop",
     "timeLeft": "about {{time}} left",
     "title": "Activity",
-    "waitingForConnection": "Waiting for the connection…"
+    "waitingForConnection": "Waiting for the connection…",
+    "loadingModel": "Downloading or loading the model…",
+    "tileProgress": "{{model}} · tile {{completed}} of {{total}}"
   },
   "agent": {
     "cancel": "Cancel",
@@ -833,6 +835,8 @@
     "before": "Before",
     "after": "After",
     "apply": "Apply",
-    "discard": "Discard"
+    "discard": "Discard",
+    "moveUp": "Move {{model}} up",
+    "moveDown": "Move {{model}} down"
   }
 }

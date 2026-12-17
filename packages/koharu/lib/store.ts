@@ -76,6 +76,9 @@ export interface Job {
   /** The page stages done, of `total`. */
   completed: number
   total: number
+  /** How far the running stage is inside its page (restoration's tiles),
+   * when it reports it; null between stages. */
+  progress: { completed: number; total: number; detail: string } | null
   /** The stage started last, and its page. */
   stage: Stage | null
   page: PageId | null
@@ -303,6 +306,7 @@ function fold(job: Job | undefined, event: PipelineEvent): Job {
     state: 'running',
     completed: 0,
     total: 0,
+    progress: null,
     stage: null,
     page: null,
     error: null,
@@ -312,9 +316,16 @@ function fold(job: Job | undefined, event: PipelineEvent): Job {
     case 'queued':
       return { ...current, total: event.steps }
     case 'started':
-      return { ...current, stage: event.stage, page: event.page }
+      return { ...current, stage: event.stage, page: event.page, progress: null }
+    case 'progress':
+      return {
+        ...current,
+        stage: event.stage,
+        page: event.page,
+        progress: { completed: event.completed, total: event.total, detail: event.detail },
+      }
     case 'finished':
-      return { ...current, completed: current.completed + 1 }
+      return { ...current, completed: current.completed + 1, progress: null }
     case 'failed':
       return { ...failed(current, event), completed: current.completed + 1 }
     case 'ended': {

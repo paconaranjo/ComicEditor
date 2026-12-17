@@ -1,6 +1,6 @@
 'use client'
 
-import { GripVertical, Plus, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, GripVertical, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -78,7 +78,12 @@ export function RestoreChain({
             <li
               key={`${model}-${index}`}
               draggable={!disabled}
-              onDragStart={() => setDragged(index)}
+              onDragStart={(event) => {
+                // WebView2 cancels a drag that carries no data.
+                event.dataTransfer.setData('text/plain', String(index))
+                event.dataTransfer.effectAllowed = 'move'
+                setDragged(index)
+              }}
               onDragEnd={() => setDragged(null)}
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
@@ -98,6 +103,26 @@ export function RestoreChain({
                   {info.scale}× · {info.license}
                   {info.nonCommercial && ` · ${t('restore.nonCommercial')}`}
                 </span>
+              </span>
+              <span className='flex shrink-0 flex-col'>
+                <button
+                  type='button'
+                  disabled={disabled || index === 0}
+                  aria-label={t('restore.moveUp', { model: info.name })}
+                  className='flex size-4 items-center justify-center rounded text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-30'
+                  onClick={() => move(index, index - 1)}
+                >
+                  <ChevronUp className='size-3' />
+                </button>
+                <button
+                  type='button'
+                  disabled={disabled || index === chain.length - 1}
+                  aria-label={t('restore.moveDown', { model: info.name })}
+                  className='flex size-4 items-center justify-center rounded text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-30'
+                  onClick={() => move(index, index + 1)}
+                >
+                  <ChevronDown className='size-3' />
+                </button>
               </span>
               <FavoriteStar
                 name={info.name}

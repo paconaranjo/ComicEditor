@@ -154,9 +154,36 @@ impl Restore {
     /// `image` through every step in order. Alpha is carried through,
     /// resized with the picture; the models see RGB only.
     pub fn inference(&self, image: &DynamicImage) -> Result<RgbaImage> {
+        self.inference_reporting(image, &mut |_, _, _| {})
+    }
+
+    /// `inference`, telling `report` after every tile: the model running,
+    /// tiles done, and tiles over the whole chain, so a page that takes
+    /// minutes on the CPU shows honest movement instead of sitting at 0%.
+    pub fn inference_reporting(
+        &self,
+        image: &DynamicImage,
+        report: &mut dyn FnMut(RestoreModel, usize, usize),
+    ) -> Result<RgbaImage> {
+        // Tiles each step runs, as the picture grows through the chain.
+        let (mut width, mut height) = (image.width(), image.height());
+        let mut counts = Vec::with_capacity(self.steps.len());
+        for (model, _) in &self.steps {
+            counts.push(tile_starts(width).len() * tile_starts(height).len());
+            width *= model.scale();
+            height *= model.scale();
+        }
+        let total: usize = counts.iter().sum();
+        let mut done = 0;
         let mut current = image.to_rgba8();
-        for (model, session) in &self.steps {
-            current = run_tiled(*model, session, &current)?;
+        for ((model, session), count) in self.steps.iter().zip(counts) {
+            report(*model, done, total);
+            let mut at = 0;
+            current = run_tiled(*model, session, &current, &mut |ran| {
+                at = ran;
+                report(*model, done + at, total);
+            })?;
+            done += count;
         }
         Ok(current)
     }
@@ -167,16 +194,21 @@ fn run_tiled(
     model: RestoreModel,
     session: &Mutex<ort::session::Session>,
     image: &RgbaImage,
+    report: &mut dyn FnMut(usize),
 ) -> Result<RgbaImage> {
     let (width, height) = image.dimensions();
     let scale = model.scale();
     let (out_width, out_height) = (width * scale, height * scale);
     let mut sum = vec![0f32; (out_width * out_height * 3) as usize];
     let mut weight = vec![0f32; (out_width * out_height) as usize];
+    let mut ran_tiles = 0;
     for top in tile_starts(height) {
         for left in tile_starts(width) {
             let tile = crop_padded(image, left, top, TILE, TILE);
-            let ran = run_tile(model, session, &tile)?;
+            let ran = run_tile(model, session, &tile)
+                .with_context(|| format!("{} tile at {left},{top}", model.id()))?;
+            ran_tiles += 1;
+            report(ran_tiles);
             ensure!(
                 ran.dimensions() == (TILE * scale, TILE * scale),
                 "{} returned {:?}, expected {}x{}",
