@@ -125,7 +125,7 @@ const OVERLAP: u32 = 32;
 pub struct Restore {
     steps: Vec<(RestoreModel, Mutex<ort::session::Session>)>,
     /// The execution provider the sessions run on: `DirectML` on a
-    /// Windows GPU when it registers, `CPU` otherwise.
+    /// Windows GPU, `CoreML` on macOS, `CPU` otherwise.
     provider: &'static str,
 }
 
@@ -155,7 +155,7 @@ impl Restore {
     }
 
     /// The execution provider the chain runs on, for the interface to
-    /// name beside the tiles: `DirectML` or `CPU`.
+    /// name beside the tiles: `DirectML`, `CoreML` or `CPU`.
     #[must_use]
     pub fn provider(&self) -> &'static str {
         self.provider
@@ -199,15 +199,29 @@ impl Restore {
     }
 }
 
-/// A session for one model, on the GPU when DirectML registers and on
-/// the CPU when it does not (no Windows GPU, or the runtime beside the
-/// executable is a CPU build). DirectML wants sequential execution and
-/// no memory pattern, and its registration is made to error instead of
-/// failing silently, so the provider named is the provider running.
+/// A session for one model, on the GPU when the platform provider
+/// registers (DirectML on Windows, CoreML on macOS) and on the CPU when
+/// it does not (no GPU, or the runtime beside the executable is a CPU
+/// build). DirectML wants sequential execution and no memory pattern,
+/// and registration is made to error instead of failing silently, so
+/// the provider named is the provider running.
 fn session(path: &std::path::Path) -> Result<(ort::session::Session, &'static str)> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        use ort::execution_providers::DirectMLExecutionProvider;
+        #[cfg(windows)]
+        let (provider, name) = (
+            ort::execution_providers::DirectMLExecutionProvider::default()
+                .build()
+                .error_on_failure(),
+            "DirectML",
+        );
+        #[cfg(target_os = "macos")]
+        let (provider, name) = (
+            ort::execution_providers::coreml::CoreMLExecutionProvider::default()
+                .build()
+                .error_on_failure(),
+            "CoreML",
+        );
         let gpu = ort::session::Session::builder()
             .map_err(|error| anyhow::anyhow!("{error}"))
             .and_then(|builder| {
@@ -222,9 +236,7 @@ fn session(path: &std::path::Path) -> Result<(ort::session::Session, &'static st
             })
             .and_then(|builder| {
                 builder
-                    .with_execution_providers([
-                        DirectMLExecutionProvider::default().build().error_on_failure()
-                    ])
+                    .with_execution_providers([provider])
                     .map_err(|error| anyhow::anyhow!("{error}"))
             })
             .and_then(|mut builder| {
@@ -233,9 +245,9 @@ fn session(path: &std::path::Path) -> Result<(ort::session::Session, &'static st
                     .map_err(|error| anyhow::anyhow!("{error}"))
             });
         match gpu {
-            Ok(session) => return Ok((session, "DirectML")),
+            Ok(session) => return Ok((session, name)),
             Err(error) => {
-                eprintln!("restore: DirectML unavailable ({error}); running on CPU");
+                eprintln!("restore: {name} unavailable ({error}); running on CPU");
             }
         }
     }

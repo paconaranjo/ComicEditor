@@ -39,12 +39,23 @@ pub(crate) fn init_runtime() -> Result<()> {
             } else {
                 "libonnxruntime.so"
             };
-            let beside_exe = std::env::current_exe()
+            // Beside the executable (Windows, dev builds), in the macOS
+            // app bundle's Resources, or in the Linux package's lib
+            // folder, wherever the bundler put the runtime.
+            let candidates = std::env::current_exe()
                 .ok()
-                .and_then(|exe| exe.parent().map(|folder| folder.join(name)));
+                .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf))
+                .map(|folder| {
+                    vec![
+                        folder.join(name),
+                        folder.join("../Resources").join(name),
+                        folder.join("../lib/ComicEditor").join(name),
+                    ]
+                })
+                .unwrap_or_default();
             let path = std::env::var_os("ORT_DYLIB_PATH")
                 .map(std::path::PathBuf::from)
-                .or_else(|| beside_exe.filter(|path| path.is_file()))
+                .or_else(|| candidates.into_iter().find(|path| path.is_file()))
                 .ok_or_else(|| {
                     format!(
                         "{name} (ONNX Runtime 1.22.x) was not found beside the executable; \
