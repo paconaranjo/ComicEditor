@@ -217,8 +217,30 @@ impl<'a, 'g> Overlay<'a, 'g> {
         label: &Label,
         sfx: bool,
     ) -> anyhow::Result<()> {
-        let scale = self.view.scale();
         let corner = self.view.to_screen() * control.corners()[0];
+        let pill = self.pill(corner, label, sfx)?;
+        if control.overflows {
+            let scale = self.view.scale();
+            let side = (HANDLE + 4.0) * scale;
+            let beside = Point::new(pill.x1 + 2.0 * scale + side * 0.5, corner.y);
+            self.overflow_mark(beside);
+        }
+        Ok(())
+    }
+
+    /// A panel's or a balloon's number in an outlined pill centred on its
+    /// outline's top-left corner, as a sound effect's number is outlined.
+    pub fn outline_number(&mut self, path: &BezPath, label: &Label) -> anyhow::Result<()> {
+        let bounds = path.bounding_box();
+        let corner = self.view.to_screen() * Point::new(bounds.x0, bounds.y0);
+        self.pill(corner, label, true)?;
+        Ok(())
+    }
+
+    /// `label` in a pill centred on `corner` in the viewport: filled, or
+    /// outlined when `outlined`. Answers the pill's rect.
+    fn pill(&mut self, corner: Point, label: &Label, outlined: bool) -> anyhow::Result<Rect> {
+        let scale = self.view.scale();
         let text = label.bounds();
         let height = NUMBER * scale;
         let width = ((text.width() + 8.0) * scale).max(height);
@@ -227,7 +249,7 @@ impl<'a, 'g> Overlay<'a, 'g> {
             height * 0.5,
         );
         let selection = color(self.colors.selection);
-        match sfx {
+        match outlined {
             true => {
                 self.filled(Affine::IDENTITY, Color::WHITE, &pill);
                 self.stroked(Stroke::new(scale), selection, &pill);
@@ -239,12 +261,7 @@ impl<'a, 'g> Overlay<'a, 'g> {
             * Affine::scale(scale)
             * Affine::translate(-text.center().to_vec2());
         label.draw(self.drawing, at)?;
-        if control.overflows {
-            let side = (HANDLE + 4.0) * scale;
-            let beside = Point::new(pill.rect().x1 + 2.0 * scale + side * 0.5, corner.y);
-            self.overflow_mark(beside);
-        }
-        Ok(())
+        Ok(pill.rect())
     }
 
     /// The corner squares of a control resizing by them, and the rotate

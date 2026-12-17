@@ -162,6 +162,9 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
     // Bottom to top, each folder over its divider: the scan, the paint, the
     // group, the sign, then the panel with its balloon of two blocks, and a
     // free block. A block holds its clean-up, its source, and its translation.
+    // Numbers are hierarchical: the panel is 1, its balloon 1.1, its blocks
+    // 1.1.1 and 1.1.2; the free block is the page's third text, after the
+    // group's line and the sign.
     let names: Vec<String> = file.layers().iter().map(LayerRecord::name).collect();
     assert_eq!(
         names,
@@ -177,17 +180,17 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
             "</Layer group>",
             "Balloon outline",
             "</Layer group>",
-            "Clean-up #1",
-            "#1 \u{b7} 最初",
-            "#1 \u{2713} \u{1f512}",
-            "#1",
+            "Clean-up #1.1.1",
+            "#1.1.1 \u{b7} 最初",
+            "#1.1.1 \u{2713} \u{1f512}",
+            "#1.1.1",
             "</Layer group>",
-            "Clean-up #2",
-            "#2 \u{b7} 二番目",
-            "#2",
-            "#2",
-            "Speech",
-            "Panel",
+            "Clean-up #1.1.2",
+            "#1.1.2 \u{b7} 二番目",
+            "#1.1.2",
+            "#1.1.2",
+            "#1.1 \u{b7} Speech",
+            "#1 \u{b7} Panel",
             "</Layer group>",
             "Clean-up #3",
             "#3 \u{b7} 自由",
@@ -283,7 +286,7 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
 
     // A panel is a folder that doesn't clip; a balloon's outline is a hidden
     // shape inside its folder.
-    let panel = record(&file, "Panel");
+    let panel = record(&file, "#1 \u{b7} Panel");
     assert_eq!(panel.section_type(), SectionType::OpenFolder);
     assert!(
         panel.block(b"vmsk").is_none(),
@@ -291,7 +294,7 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
     );
     assert!(!record(&file, "Balloon outline").is_visible());
     assert_eq!(
-        record(&file, "Speech").section_type(),
+        record(&file, "#1.1 \u{b7} Speech").section_type(),
         SectionType::OpenFolder
     );
 
@@ -300,7 +303,7 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
     let first_cleanup = file
         .layers()
         .iter()
-        .position(|record| record.name() == "#1 \u{b7} 最初")
+        .position(|record| record.name() == "#1.1.1 \u{b7} 最初")
         .map(|at| &file.layers()[at - 1])
         .expect("the first block's clean-up");
     let MaskData::Mask(mask) = &first_cleanup.mask else {
@@ -316,15 +319,15 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
         (150, 20, 180, 60)
     );
     for (number, source, translation, layer) in [
-        (1, "最初", "First line", "#1 \u{2713} \u{1f512}"),
-        (2, "二番目", "Second line", "#2"),
-        (3, "自由", "Free line", "#3"),
+        ("1.1.1", "最初", "First line", "#1.1.1 \u{2713} \u{1f512}"),
+        ("1.1.2", "二番目", "Second line", "#1.1.2"),
+        ("3", "自由", "Free line", "#3"),
     ] {
         let source_record = record(&file, &format!("#{number} \u{b7} {source}"));
         assert!(!source_record.is_visible(), "{source}");
         assert_eq!(words(source_record), source);
-        // The translation layer is the first `#N` from the bottom; its
-        // folder, also `#N`, follows it.
+        // The translation layer is the first of its number from the
+        // bottom; its folder, named the same, follows it.
         let translation_record = record(&file, layer);
         assert!(translation_record.is_visible());
         assert_eq!(words(translation_record), translation);

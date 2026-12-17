@@ -3,7 +3,10 @@
 //! and a layer its children, as values, so the tree can't disagree with
 //! itself; an index of which page holds each layer is derived from them.
 
-use std::{collections::BTreeMap, slice};
+use std::{
+    collections::{BTreeMap, HashMap},
+    slice,
+};
 
 use image::DynamicImage;
 use imbl::{OrdMap, Vector};
@@ -347,6 +350,81 @@ impl Project {
         let mut texts = Vec::new();
         walk(&self.page(page)?.layers, &mut texts);
         Ok(texts)
+    }
+
+    /// Each panel's, balloon's, and text's number on `page`, derived from
+    /// the scene's order, so deleting or moving a layer renumbers the rest
+    /// with nothing stored to keep in step. A panel counts among the page's
+    /// panels, a balloon among its panel's balloons (the page's, with no
+    /// panel), and a text among its balloon's texts, its panel's, or the
+    /// page's; the label joins the numbers of the containers it sits in,
+    /// as `2.1.1` for a panel's first balloon's first text. A group is no
+    /// container here: what's in it counts where the group sits. Hidden
+    /// layers count too, so every surface shows the same label for a layer.
+    pub fn numbering(&self, page: PageId) -> Result<HashMap<LayerId, String>> {
+        #[derive(Default)]
+        struct Counters {
+            panels: usize,
+            balloons: HashMap<Option<LayerId>, usize>,
+            texts: HashMap<Option<LayerId>, usize>,
+        }
+        fn walk(
+            layers: &[Layer],
+            panel: Option<(LayerId, String)>,
+            balloon: Option<(LayerId, String)>,
+            counters: &mut Counters,
+            labels: &mut HashMap<LayerId, String>,
+        ) {
+            for layer in layers {
+                let (mut panel, mut balloon) = (panel.clone(), balloon.clone());
+                match &layer.content {
+                    Content::Panel(_) => {
+                        counters.panels += 1;
+                        let label = counters.panels.to_string();
+                        labels.insert(layer.id, label.clone());
+                        panel = Some((layer.id, label));
+                        balloon = None;
+                    }
+                    Content::Balloon(_) => {
+                        let count = counters
+                            .balloons
+                            .entry(panel.as_ref().map(|(id, _)| *id))
+                            .or_default();
+                        *count += 1;
+                        let label = match &panel {
+                            Some((_, panel)) => format!("{panel}.{count}"),
+                            None => count.to_string(),
+                        };
+                        labels.insert(layer.id, label.clone());
+                        balloon = Some((layer.id, label));
+                    }
+                    Content::Block(_) | Content::Text(_) => {
+                        let scope = balloon
+                            .as_ref()
+                            .map(|(id, _)| *id)
+                            .or_else(|| panel.as_ref().map(|(id, _)| *id));
+                        let count = counters.texts.entry(scope).or_default();
+                        *count += 1;
+                        let label = match balloon.as_ref().or(panel.as_ref()) {
+                            Some((_, container)) => format!("{container}.{count}"),
+                            None => count.to_string(),
+                        };
+                        labels.insert(layer.id, label);
+                    }
+                    _ => {}
+                }
+                walk(&layer.children, panel, balloon, counters, labels);
+            }
+        }
+        let mut labels = HashMap::new();
+        walk(
+            &self.page(page)?.layers,
+            None,
+            None,
+            &mut Counters::default(),
+            &mut labels,
+        );
+        Ok(labels)
     }
 
     /// The blocks of `page`, in reading order.

@@ -46,6 +46,50 @@ export function allLayers(layers: Layer[]): LayerId[] {
     .map(({ layer }) => layer.id)
 }
 
+/** Each panel's, balloon's, and text's number on a page, derived from the scene's order, so
+ * deleting or moving a layer renumbers the rest with nothing stored to keep in step. A panel
+ * counts among the page's panels, a balloon among its panel's balloons (the page's, with no
+ * panel), and a text among its balloon's texts, its panel's, or the page's; the label joins the
+ * numbers of the containers it sits in, as `2.1.1` for a panel's first balloon's first text. A
+ * group is no container here: what's in it counts where the group sits. Hidden layers count too,
+ * so every surface shows the same label for a layer. The scene derives the same numbers in Rust
+ * for the canvas and the PSD export. */
+export function numbering(layers: Layer[]): Map<LayerId, string> {
+  const labels = new Map<LayerId, string>()
+  let panels = 0
+  const balloons = new Map<LayerId | null, number>()
+  const texts = new Map<LayerId | null, number>()
+  const count = (counters: Map<LayerId | null, number>, scope: LayerId | null) => {
+    const next = (counters.get(scope) ?? 0) + 1
+    counters.set(scope, next)
+    return next
+  }
+  type Container = { id: LayerId; label: string } | null
+  const walk = (layers: Layer[], panel: Container, balloon: Container) => {
+    for (const layer of layers) {
+      let ownPanel = panel
+      let ownBalloon = balloon
+      if (layer.kind === 'panel') {
+        panels += 1
+        ownPanel = { id: layer.id, label: String(panels) }
+        ownBalloon = null
+        labels.set(layer.id, ownPanel.label)
+      } else if (layer.kind === 'balloon') {
+        const at = count(balloons, panel?.id ?? null)
+        ownBalloon = { id: layer.id, label: panel ? `${panel.label}.${at}` : String(at) }
+        labels.set(layer.id, ownBalloon.label)
+      } else if (layer.kind === 'block' || layer.kind === 'text') {
+        const container = balloon ?? panel
+        const at = count(texts, container?.id ?? null)
+        labels.set(layer.id, container ? `${container.label}.${at}` : String(at))
+      }
+      walk(layer.children ?? [], ownPanel, ownBalloon)
+    }
+  }
+  walk(layers, null, null)
+  return labels
+}
+
 export function findLayer(layers: Layer[], id: LayerId): Placed | undefined {
   return walkLayers(layers).find((placed) => placed.layer.id === id)
 }

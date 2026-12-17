@@ -23,9 +23,13 @@ pub struct Snapshot {
     controls: Vec<Control>,
     /// Every panel's and balloon's outline, parsed once.
     outlines: HashMap<LayerId, BezPath>,
-    /// The page's texts in the scene's reading order, each with whether
-    /// it's a sound effect, which Story numbers apart.
-    story: Vec<(LayerId, bool)>,
+    /// The page's texts in the scene's reading order, each with its
+    /// hierarchical number and whether it's a sound effect, which Story
+    /// numbers apart.
+    story: Vec<(LayerId, String, bool)>,
+    /// The shown panels and balloons, each with its hierarchical number,
+    /// which Story draws on its outline's corner.
+    containers: Vec<(LayerId, String)>,
 }
 
 impl Snapshot {
@@ -42,6 +46,7 @@ impl Snapshot {
         let controls = walk.controls;
         let mut outlines = HashMap::new();
         outlines_of(&page.layers, &mut outlines);
+        let numbering = project.numbering(page.id).unwrap_or_default();
         let story = project
             .story(page.id)
             .unwrap_or_default()
@@ -50,9 +55,12 @@ impl Snapshot {
                 let sfx = project.layer(id).is_ok_and(|layer| {
                     matches!(&layer.content, Content::Block(block) if block.role == Role::Sfx)
                 });
-                (id, sfx)
+                let label = numbering.get(&id).cloned().unwrap_or_default();
+                (id, label, sfx)
             })
             .collect();
+        let mut containers = Vec::new();
+        containers_of(&page.layers, &numbering, &mut containers);
         Some(Self {
             frame,
             page,
@@ -60,11 +68,16 @@ impl Snapshot {
             controls,
             outlines,
             story,
+            containers,
         })
     }
 
-    pub(crate) fn story(&self) -> &[(LayerId, bool)] {
+    pub(crate) fn story(&self) -> &[(LayerId, String, bool)] {
         &self.story
+    }
+
+    pub(crate) fn containers(&self) -> &[(LayerId, String)] {
+        &self.containers
     }
 
     pub(crate) fn frame(&self) -> &Frame {
@@ -268,6 +281,23 @@ impl Walk<'_> {
             _ => None,
         };
         self.controls.extend(control);
+    }
+}
+
+/// The panels and balloons in `layers` that show, with every layer they're
+/// in, each with its number from `numbering`.
+fn containers_of(
+    layers: &[Layer],
+    numbering: &HashMap<LayerId, String>,
+    containers: &mut Vec<(LayerId, String)>,
+) {
+    for layer in layers.iter().filter(|layer| layer.visible) {
+        if matches!(layer.content, Content::Panel(_) | Content::Balloon(_))
+            && let Some(label) = numbering.get(&layer.id)
+        {
+            containers.push((layer.id, label.clone()));
+        }
+        containers_of(&layer.children, numbering, containers);
     }
 }
 

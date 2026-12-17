@@ -85,9 +85,9 @@ pub struct Canvas {
     grid: Grid,
     story: Story,
     original: bool,
-    /// Story's numbers laid out, by number and whether it's a sound
-    /// effect's, until the colours change.
-    numbers: RefCell<HashMap<(usize, bool), Label>>,
+    /// Story's numbers laid out, by label and whether the pill is outlined
+    /// (a sound effect's, a panel's, a balloon's), until the colours change.
+    numbers: RefCell<HashMap<(String, bool), Label>>,
     /// The rulers' numbers laid out, by value, until the colours change.
     marks: RefCell<HashMap<i64, Label>>,
     selection: Selection,
@@ -1351,15 +1351,15 @@ impl Canvas {
         snapshot
             .story()
             .iter()
-            .filter_map(|&(layer, _)| {
-                let control = dragged.iter().find(|moved| moved.layer == layer);
-                Some((layer, control.or_else(|| snapshot.control(layer))?))
+            .filter_map(|(layer, _, _)| {
+                let control = dragged.iter().find(|moved| moved.layer == *layer);
+                Some((*layer, control.or_else(|| snapshot.control(*layer))?))
             })
             .collect()
     }
 
-    /// Each text's number in the scene's reading order, on its frame's
-    /// top-left corner.
+    /// Each panel's and balloon's number on its outline's top-left corner,
+    /// and each text's on its frame's, in the scene's reading order.
     fn story_numbers(
         &self,
         cx: &Context,
@@ -1367,27 +1367,24 @@ impl Canvas {
         overlay: &mut Overlay,
     ) -> anyhow::Result<()> {
         let mut numbers = self.numbers.borrow_mut();
-        for (index, &(layer, sfx)) in cx.snapshot.story().iter().enumerate() {
-            let control = dragged.iter().find(|moved| moved.layer == layer);
-            let Some(control) = control.or_else(|| cx.snapshot.control(layer)) else {
+        for (layer, label) in cx.snapshot.containers() {
+            let Some(outline) = cx.snapshot.outline(*layer) else {
                 continue;
             };
-            let label = match numbers.entry((index + 1, sfx)) {
-                Entry::Occupied(laid) => laid.into_mut(),
-                Entry::Vacant(place) => {
-                    // White on a filled pill, the theme's colour on an
-                    // outlined one.
-                    let fill = match sfx {
-                        true => self.colors.selection,
-                        false => Rgba([1.0, 1.0, 1.0, 1.0]),
-                    };
-                    match Label::new(&(index + 1).to_string(), 9.0, 600, fill)? {
-                        Some(label) => place.insert(label),
-                        None => continue,
-                    }
-                }
+            let Some(label) = laid(&mut numbers, label, true, self.colors.selection)? else {
+                continue;
             };
-            overlay.story_number(control, label, sfx)?;
+            overlay.outline_number(outline, label)?;
+        }
+        for (layer, label, sfx) in cx.snapshot.story() {
+            let control = dragged.iter().find(|moved| moved.layer == *layer);
+            let Some(control) = control.or_else(|| cx.snapshot.control(*layer)) else {
+                continue;
+            };
+            let Some(label) = laid(&mut numbers, label, *sfx, self.colors.selection)? else {
+                continue;
+            };
+            overlay.story_number(control, label, *sfx)?;
         }
         Ok(())
     }
@@ -1448,6 +1445,26 @@ impl Canvas {
         }
         Ok(())
     }
+}
+
+/// `text` laid out for its pill, kept in `numbers`: white on a filled
+/// pill, the theme's colour on an outlined one.
+fn laid<'a>(
+    numbers: &'a mut HashMap<(String, bool), Label>,
+    text: &str,
+    outlined: bool,
+    selection: Rgba,
+) -> anyhow::Result<Option<&'a Label>> {
+    Ok(match numbers.entry((text.to_owned(), outlined)) {
+        Entry::Occupied(laid) => Some(laid.into_mut()),
+        Entry::Vacant(place) => {
+            let fill = match outlined {
+                true => selection,
+                false => Rgba([1.0, 1.0, 1.0, 1.0]),
+            };
+            Label::new(text, 9.0, 600, fill)?.map(|label| place.insert(label))
+        }
+    })
 }
 
 /// A pointer's id, 0 for one that has none.
