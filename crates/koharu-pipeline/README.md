@@ -53,6 +53,7 @@ more. Only a stage knows its models.
 
 | Stage | Default model | Reads | Writes |
 |---|---|---|---|
+| restore | 1xDeJPG then 2x AnimeSharpV3 (a chain, presets or hand-built) | the original picture | the restored base layer over the untouched original, the page resized to it with layer coordinates scaled; later stages read it while it shows. AnimeSharp and UltraSharp weights are CC BY-NC-SA 4.0 (non-commercial); 1xDeJPG and Bendel Halftone are CC BY 4.0 |
 | detect | Koharu Layout HighRes, and YuzuMarker.FontDetection with `detector.style` | the scan | panels, balloons with outlines, and blocks in reading order, in place of the ones there; each block's source frame, tilt, direction, and mask, and with `detector.style`, the kind of face its text is lettered in. In a box, only blocks for the lettering more than half inside it, found down to a lower score, that no block holds, each in the balloon under it, else the panel, and the box itself as an empty block where it finds none |
 | recognize | Manga OCR AR | the scan inside each block's source frame, with other blocks' glyphs blanked | the source's wording and its language |
 | inpaint | LaMa | the scan, each block's mask, its balloon, and its panel; for an area, the page as drawn without its lettering | the block's clean-up under its mask; for an area, that part of the raster or the clean-up it names, whose mask opens there, or a new raster limited to it by a layer mask |
@@ -296,8 +297,8 @@ changing the model or the instructions, loses nothing.
   GPU with stable-diffusion.cpp's models on CUDA, and with every model on ROCm.
 - **Pages in flight.** Up to three: one reading its input, one on the model,
   and one writing its result.
-- **Order.** A run is a graph of its pages' stages: detection before a page's
-  other stages, recognition before its translation, and each page's translation
+- **Order.** A run is a graph of its pages' stages: restoration before a page's other stages, detection before a page's
+  remaining stages, recognition before its translation, and each page's translation
   before the next page's. Runs on blocks or an area go first, then runs on
   pages in the order they came, so an interactive run goes ahead at its next
   model call. Recognition takes up to eight pages waiting for the same model at
@@ -317,6 +318,8 @@ doesn't name in English.
 
 | Key | Default |
 |---|---|
+| `restorer.preset` | `clean-scale-comic`, or `clean`, `scale-photo`, `custom` (the `restorer.models` chain) |
+| `restorer.max_width` / `restorer.max_ppi` | 2400 / 300, the editorial cap the restored page is brought down to with Lanczos |
 | `detector.model` | `koharu-layout-highres` |
 | `detector.onomatopoeia` | `false`, which keeps none, as a threshold of 1 does, since the model keeps only scores above it |
 | `detector.style` | `false`, which loads no font model and letters every text in antique |

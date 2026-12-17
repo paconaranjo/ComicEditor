@@ -419,3 +419,65 @@ fn pixels_read_back_what_write_pixels_wrote() {
         }
     }
 }
+
+#[test]
+fn resizing_a_page_scales_layers_and_keeps_the_original() {
+    let (_dir, mut session, page) = session();
+    let scan = png(64, 64);
+    let hash = add_file(&mut session, scan);
+    session
+        .apply(edit(vec![Op::SetBackground {
+            page: page.into(),
+            background: Some(Background {
+                file: hash,
+                visible: true,
+                region: None,
+            }),
+        }]))
+        .expect("a background");
+    let block = add(
+        &mut session,
+        page,
+        None,
+        json!({"kind": "block", "source": {
+            "content": "Hi",
+            "frame": {"box": {"bounds": {"x": 8, "y": 8, "width": 16, "height": 8}, "fit": "none"}},
+        }}),
+    );
+    session
+        .apply(edit(vec![Op::ResizePage {
+            page: page.into(),
+            size: Size {
+                width: 128,
+                height: 128,
+            },
+        }]))
+        .expect("a resize");
+    let project = session.project();
+    let view = project.page(page).expect("the page");
+    assert_eq!(
+        view.size,
+        Size {
+            width: 128,
+            height: 128
+        }
+    );
+    assert!(view.background.is_none(), "the background became a layer");
+    assert_eq!(view.layers[0].name, "Original");
+    assert_eq!(
+        view.layers[0].attributes["restore"]["original"],
+        json!(true)
+    );
+    // The block's frame doubled with the page.
+    let koharu_scene::Content::Block(block) = &layer(&session, block).content else {
+        panic!("not a block")
+    };
+    let bounds = block.source.bounds().expect("bounds");
+    assert_eq!((bounds.x0, bounds.y0, bounds.x1, bounds.y1), (16.0, 16.0, 48.0, 32.0));
+    // Undo restores the page and its background whole.
+    session.undo().expect("undo").expect("a step");
+    let project = session.project();
+    let view = project.page(page).expect("the page");
+    assert_eq!(view.size.width, 64);
+    assert!(view.background.is_some());
+}

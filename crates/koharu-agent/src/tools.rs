@@ -124,8 +124,8 @@ struct EditArgs {
 struct RunArgs {
     /// What the run works on.
     target: Target,
-    /// The stages to run; each page's run in the order detect, recognize,
-    /// inpaint, translate.
+    /// The stages to run; each page's run in the order restore, detect,
+    /// recognize, inpaint, translate.
     stages: BTreeSet<Stage>,
 }
 

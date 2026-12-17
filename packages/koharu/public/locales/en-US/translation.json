@@ -168,6 +168,7 @@
       "perspective": "Perspective",
       "recognize": "OCR",
       "resize": "Resize",
+      "restore": "Restore",
       "rotate": "Rotate",
       "search_replace": "Find and replace",
       "set_corrections": "Edit corrections",
@@ -391,12 +392,14 @@
     "title": "Translation output"
   },
   "phase": {
+    "restore": "Restore",
     "detect": "Detection",
     "inpaint": "Inpainting",
     "recognize": "OCR",
     "translate": "Translation"
   },
   "phaseDescription": {
+    "restore": "Clean and upscale the page before detection.",
     "detect": "Locate text on the page.",
     "inpaint": "Rebuild the artwork behind removed text.",
     "recognize": "Read the text inside each region.",
@@ -535,6 +538,10 @@
         "textThreshold": "Text threshold"
       },
       "stages": {
+        "restore": {
+          "title": "Restore",
+          "description": "Clean and upscale the page before detection. The original stays intact under the restored base layer."
+        },
         "detect": {
           "description": "Find text, speech bubbles, and panels.",
           "title": "Detector"
@@ -795,5 +802,36 @@
     "maximize": "Maximize",
     "minimize": "Minimize",
     "restore": "Restore"
+  },
+  "restore": {
+    "preset": "Preset",
+    "presets": {
+      "clean": "Clean only",
+      "clean-scale-comic": "Clean + upscale comic",
+      "scale-photo": "Upscale photo",
+      "custom": "Custom"
+    },
+    "chain": "Model chain",
+    "addModel": "Add model",
+    "removeModel": "Remove {{model}}",
+    "emptyChain": "No models. Add one to restore.",
+    "nonCommercial": "non-commercial use",
+    "models": {
+      "1x-dejpg": "Removes JPEG artefacts",
+      "1x-dehalftone": "Removes halftone screening",
+      "2x-animesharp": "Upscales line art 2x",
+      "4x-ultrasharp": "Upscales photographs 4x"
+    },
+    "maxWidth": "Max width (px)",
+    "maxPpi": "Max ppi",
+    "capNote": "The restored page is brought down with Lanczos to the tighter cap (ppi for a 170 mm page), keeping its proportion. Empty means no cap. Models download on first use.",
+    "preview": "Preview before applying",
+    "previewNote": "With one page selected, a before/after slider appears before detection. A whole project applies directly. The original stays intact under the restored base layer.",
+    "previewTitle": "Restoration preview",
+    "previewSlider": "Before/after",
+    "before": "Before",
+    "after": "After",
+    "apply": "Apply",
+    "discard": "Discard"
   }
 }

@@ -7,6 +7,7 @@
 pub(crate) mod detect;
 pub(crate) mod inpaint;
 pub(crate) mod recognize;
+pub(crate) mod restore;
 pub(crate) mod translate;
 
 use std::{
@@ -56,10 +57,82 @@ pub(crate) struct Member {
 }
 
 impl Member {
-    /// The page's scan, decoded, or the region of it the page shows, and the
-    /// project it was read from; `None` when the page is gone or has no scan.
-    /// Each stage reads the page's scan, so it decodes once for all of them.
+    /// The page's picture as stages read it: the restored base layer when
+    /// one is showing, else the scan. Restoration reads `original` instead,
+    /// so running it again starts from the untouched picture.
     pub(crate) fn scan(&self) -> anyhow::Result<Option<(Project, Arc<DynamicImage>)>> {
+        if let Some(found) = self.restore_layer("base")? {
+            return Ok(Some(found));
+        }
+        self.background_scan()
+    }
+
+    /// The untouched picture restoration starts from: the Original layer a
+    /// resize left, else the scan.
+    pub(crate) fn original(&self) -> anyhow::Result<Option<(Project, Arc<DynamicImage>)>> {
+        if let Some(found) = self.restore_layer("original")? {
+            return Ok(Some(found));
+        }
+        self.background_scan()
+    }
+
+    /// The top-level image layer marked `restore.<mark>`, decoded (its
+    /// recorded region cropped, for an Original cut from a strip).
+    fn restore_layer(
+        &self,
+        mark: &str,
+    ) -> anyhow::Result<Option<(Project, Arc<DynamicImage>)>> {
+        let found = {
+            let session = self.session.lock();
+            let project = session.project();
+            let Some(page) = project.page(self.page).ok() else {
+                return Ok(None);
+            };
+            let layer = page.layers.iter().find(|layer| {
+                (mark != "base" || layer.visible)
+                    && layer
+                        .attributes
+                        .get("restore")
+                        .and_then(|restore| restore.get(mark))
+                        .and_then(Value::as_bool)
+                        == Some(true)
+            });
+            let Some(layer) = layer else {
+                return Ok(None);
+            };
+            let Content::Image(image) = &layer.content else {
+                return Ok(None);
+            };
+            let region = layer
+                .attributes
+                .get("restore")
+                .and_then(|restore| restore.get("region"))
+                .and_then(|region| serde_json::from_value::<Rect>(region.clone()).ok());
+            (project, image.file, region)
+        };
+        let (project, file, region) = found;
+        let read = || Ok(self.session.lock().file(&file)?);
+        let decoded = Renderer::get().decoded(file, read)?;
+        let image = match region {
+            Some(region)
+                if region.x > 0
+                    || region.y > 0
+                    || region.width != decoded.width()
+                    || region.height != decoded.height() =>
+            {
+                Arc::new(decoded.crop_imm(
+                    region.x.unsigned_abs(),
+                    region.y.unsigned_abs(),
+                    region.width,
+                    region.height,
+                ))
+            }
+            _ => decoded,
+        };
+        Ok(Some((project, image)))
+    }
+
+    fn background_scan(&self) -> anyhow::Result<Option<(Project, Arc<DynamicImage>)>> {
         let (project, background) = {
             let session = self.session.lock();
             let project = session.project();
@@ -230,6 +303,7 @@ pub(crate) struct Inputs {
 pub(crate) async fn run(task: Task, inputs: Inputs) -> anyhow::Result<()> {
     let config = &inputs.config;
     let result = match task.stage {
+        Stage::Restore => restore::restore(&task, config).await,
         Stage::Detect => detect::detect(&task, config, inputs.region).await,
         Stage::Recognize => recognize::recognize(&task, config).await,
         Stage::Inpaint => inpaint::inpaint(&task, config, inputs.area).await,
@@ -250,6 +324,13 @@ pub(crate) async fn run(task: Task, inputs: Inputs) -> anyhow::Result<()> {
 /// translation, which loads none and doesn't wait for the GPU.
 pub(crate) fn key(stage: Stage, config: &PipelineConfig) -> Option<Key> {
     let name = match stage {
+        Stage::Restore => config
+            .restorer
+            .chain()
+            .iter()
+            .map(|model| model.id())
+            .collect::<Vec<_>>()
+            .join("+"),
         Stage::Detect => {
             let detector = &config.detector;
             // With the font model, it's another load.

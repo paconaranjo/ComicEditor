@@ -8,6 +8,7 @@ import { useColorSampling } from '@/components/controls/ColorSampling'
 import { CanvasCommandBar } from '@/components/editor/CanvasCommandBar'
 import { FillBar } from '@/components/editor/FillBar'
 import { HistoryWindow } from '@/components/editor/HistoryWindow'
+import { RestorePreview } from '@/components/editor/RestorePreview'
 import { StatusBar } from '@/components/editor/StatusBar'
 import { ToolBar } from '@/components/editor/ToolBar'
 import { TypeBar } from '@/components/editor/TypeBar'
@@ -296,6 +297,7 @@ export function CanvasWorkspace() {
           {page && <TypeBar />}
           {page && <FillBar />}
           {page && <HistoryWindow />}
+          <RestorePreview />
           {empty && (
             <div className='pointer-events-none absolute inset-0 grid place-items-center'>
               <p className='text-[12px] text-muted-foreground'>{t('canvas.empty')}</p>

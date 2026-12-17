@@ -5,12 +5,13 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{DetectorConfig, InpainterConfig, RecognizerConfig, TranslatorConfig};
+use crate::{DetectorConfig, InpainterConfig, RecognizerConfig, RestorerConfig, TranslatorConfig};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 #[derive(specta::Type)]
 pub struct PipelineConfig {
+    pub restorer: RestorerConfig,
     pub detector: DetectorConfig,
     pub recognizer: RecognizerConfig,
     pub inpainter: InpainterConfig,

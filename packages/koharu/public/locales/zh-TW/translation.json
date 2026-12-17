@@ -168,6 +168,7 @@
       "perspective": "透視",
       "recognize": "OCR",
       "resize": "調整大小",
+      "restore": "Restore",
       "rotate": "旋轉",
       "search_replace": "尋找與取代",
       "set_corrections": "編輯修正",
@@ -391,12 +392,14 @@
     "title": "翻譯輸出"
   },
   "phase": {
+    "restore": "Restore",
     "detect": "偵測",
     "inpaint": "修補",
     "recognize": "OCR",
     "translate": "翻譯"
   },
   "phaseDescription": {
+    "restore": "Clean and upscale the page before detection.",
     "detect": "找出頁面上的文字。",
     "inpaint": "重建移除文字後的畫面。",
     "recognize": "讀取每個區域中的文字。",
@@ -535,6 +538,10 @@
         "textThreshold": "文字閾值"
       },
       "stages": {
+        "restore": {
+          "title": "Restore",
+          "description": "Clean and upscale the page before detection. The original stays intact under the restored base layer."
+        },
         "detect": {
           "description": "尋找文字、對話框和分鏡。",
           "title": "偵測器"
@@ -795,5 +802,36 @@
     "maximize": "最大化",
     "minimize": "最小化",
     "restore": "還原"
+  },
+  "restore": {
+    "preset": "Preset",
+    "presets": {
+      "clean": "Clean only",
+      "clean-scale-comic": "Clean + upscale comic",
+      "scale-photo": "Upscale photo",
+      "custom": "Custom"
+    },
+    "chain": "Model chain",
+    "addModel": "Add model",
+    "removeModel": "Remove {{model}}",
+    "emptyChain": "No models. Add one to restore.",
+    "nonCommercial": "non-commercial use",
+    "models": {
+      "1x-dejpg": "Removes JPEG artefacts",
+      "1x-dehalftone": "Removes halftone screening",
+      "2x-animesharp": "Upscales line art 2x",
+      "4x-ultrasharp": "Upscales photographs 4x"
+    },
+    "maxWidth": "Max width (px)",
+    "maxPpi": "Max ppi",
+    "capNote": "The restored page is brought down with Lanczos to the tighter cap (ppi for a 170 mm page), keeping its proportion. Empty means no cap. Models download on first use.",
+    "preview": "Preview before applying",
+    "previewNote": "With one page selected, a before/after slider appears before detection. A whole project applies directly. The original stays intact under the restored base layer.",
+    "previewTitle": "Restoration preview",
+    "previewSlider": "Before/after",
+    "before": "Before",
+    "after": "After",
+    "apply": "Apply",
+    "discard": "Discard"
   }
 }

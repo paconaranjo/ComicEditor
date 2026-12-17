@@ -168,6 +168,7 @@
       "perspective": "Phối cảnh",
       "recognize": "Nhận dạng chữ (OCR)",
       "resize": "Đổi kích thước",
+      "restore": "Restore",
       "rotate": "Xoay",
       "search_replace": "Tìm và thay",
       "set_corrections": "Sửa các sửa chữa",
@@ -391,12 +392,14 @@
     "title": "Ngôn ngữ bản dịch"
   },
   "phase": {
+    "restore": "Restore",
     "detect": "Phát hiện vùng chữ",
     "inpaint": "Phục hồi nền",
     "recognize": "Nhận dạng chữ (OCR)",
     "translate": "Dịch văn bản"
   },
   "phaseDescription": {
+    "restore": "Clean and upscale the page before detection.",
     "detect": "Tìm các vùng có chữ trên trang.",
     "inpaint": "Phục hồi phần tranh bên dưới chữ đã xóa.",
     "recognize": "Đọc chữ trong từng vùng đã phát hiện.",
@@ -535,6 +538,10 @@
         "textThreshold": "Ngưỡng nhận diện chữ"
       },
       "stages": {
+        "restore": {
+          "title": "Restore",
+          "description": "Clean and upscale the page before detection. The original stays intact under the restored base layer."
+        },
         "detect": {
           "description": "Tìm chữ, bóng thoại và khung truyện.",
           "title": "Nhận diện vùng trên trang"
@@ -795,5 +802,36 @@
     "maximize": "Phóng to",
     "minimize": "Thu nhỏ",
     "restore": "Khôi phục kích thước"
+  },
+  "restore": {
+    "preset": "Preset",
+    "presets": {
+      "clean": "Clean only",
+      "clean-scale-comic": "Clean + upscale comic",
+      "scale-photo": "Upscale photo",
+      "custom": "Custom"
+    },
+    "chain": "Model chain",
+    "addModel": "Add model",
+    "removeModel": "Remove {{model}}",
+    "emptyChain": "No models. Add one to restore.",
+    "nonCommercial": "non-commercial use",
+    "models": {
+      "1x-dejpg": "Removes JPEG artefacts",
+      "1x-dehalftone": "Removes halftone screening",
+      "2x-animesharp": "Upscales line art 2x",
+      "4x-ultrasharp": "Upscales photographs 4x"
+    },
+    "maxWidth": "Max width (px)",
+    "maxPpi": "Max ppi",
+    "capNote": "The restored page is brought down with Lanczos to the tighter cap (ppi for a 170 mm page), keeping its proportion. Empty means no cap. Models download on first use.",
+    "preview": "Preview before applying",
+    "previewNote": "With one page selected, a before/after slider appears before detection. A whole project applies directly. The original stays intact under the restored base layer.",
+    "previewTitle": "Restoration preview",
+    "previewSlider": "Before/after",
+    "before": "Before",
+    "after": "After",
+    "apply": "Apply",
+    "discard": "Discard"
   }
 }

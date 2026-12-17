@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next'
 import { MenuPanel } from '@/components/controls/MenuPanel'
 import { ModelPicker } from '@/components/controls/ModelPicker'
 import { OutputPicker } from '@/components/controls/OutputPicker'
+import { RestoreChain } from '@/components/controls/RestoreChain'
 import { modelName, vendorOf } from '@/lib/models'
 import { send, useModels, usePreferences, useSavePreferences } from '@/lib/queries'
 import { pipelineStages, useKoharuStore, type PipelineScope } from '@/lib/store'
@@ -31,7 +32,7 @@ import { Button } from '@koharu/ui/components/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@koharu/ui/components/popover'
 import { cn } from '@koharu/ui/lib/utils'
 
-type SelectorView = 'root' | 'model' | 'scope' | 'stages' | 'output'
+type SelectorView = 'root' | 'model' | 'scope' | 'stages' | 'restore' | 'output'
 
 export function InferenceControl({
   onRun,
@@ -101,6 +102,7 @@ function RuntimeSelector({
   const models = useModels()
   const saveModel = useSavePreferences()
   const saveOutput = useSavePreferences()
+  const saveRestore = useSavePreferences()
   const setSettingsOpen = useKoharuStore((state) => state.setSettingsOpen)
   const translator = preferences?.pipeline.translator ?? null
   const model = translator?.model || null
@@ -195,6 +197,13 @@ function RuntimeSelector({
               onClick={() => setView('stages')}
             />
             <SelectorRow
+              label={t('phase.restore')}
+              value={t(
+                `restore.presets.${preferences?.pipeline.restorer?.preset ?? 'clean-scale-comic'}`,
+              )}
+              onClick={() => setView('restore')}
+            />
+            <SelectorRow
               label={t('inference.output')}
               value={outputLabel}
               onClick={() => setView('output')}
@@ -266,6 +275,23 @@ function RuntimeSelector({
                   onSelect={toggleStage}
                 />
               ))}
+            </div>
+          </MenuPanel>
+        )}
+
+        {view === 'restore' && preferences && (
+          <MenuPanel title={t('phase.restore')} onBack={() => setView('root')}>
+            <div className='max-h-[70vh] overflow-y-auto pr-1'>
+              <RestoreChain
+                value={preferences.pipeline.restorer ?? {}}
+                disabled={running || saveRestore.isPending}
+                onChange={(restorer) =>
+                  saveRestore.mutate({
+                    ...preferences,
+                    pipeline: { ...preferences.pipeline, restorer },
+                  })
+                }
+              />
             </div>
           </MenuPanel>
         )}
