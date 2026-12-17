@@ -1,7 +1,8 @@
 'use client'
 
 import { ChevronDown, ChevronUp, GripVertical, Plus, X } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FavoriteStar, useModelFavorites } from '@/components/controls/ModelPicker'
@@ -32,7 +33,20 @@ export function RestoreChain({
   const { t } = useTranslation()
   const [favorites, toggleFavorite] = useModelFavorites('restore')
   const [adding, setAdding] = useState(false)
-  const [dragged, setDragged] = useState<number | null>(null)
+  // Pointer drag state: which row, how far it has travelled, and the
+  // index it would land on if dropped now. Native HTML5 drag-and-drop
+  // never starts in Pakito's WebView2 even carrying dataTransfer data,
+  // so the grip handle drives this with Pointer Events instead.
+  const [drag, setDrag] = useState<{ from: number; dy: number; target: number } | null>(null)
+  const dragRef = useRef<{
+    from: number
+    pointerId: number
+    startY: number
+    height: number
+    centers: number[]
+    target: number
+  } | null>(null)
+  const rowRefs = useRef<Array<HTMLLIElement | null>>([])
   const chain = restoreChain(value)
   const preset = value.preset ?? 'clean-scale-comic'
 
@@ -43,6 +57,52 @@ export function RestoreChain({
     const [moved] = next.splice(from, 1)
     next.splice(to, 0, moved)
     editChain(next)
+  }
+  const startDrag = (index: number) => (event: ReactPointerEvent<HTMLElement>) => {
+    if (disabled || event.button !== 0) return
+    const rows = rowRefs.current.slice(0, chain.length)
+    if (rows.some((row) => row === null)) return
+    const rects = rows.map((row) => row!.getBoundingClientRect())
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragRef.current = {
+      from: index,
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      height: rects[index].height,
+      centers: rects.map((rect) => rect.top + rect.height / 2),
+      target: index,
+    }
+    setDrag({ from: index, dy: 0, target: index })
+  }
+  const moveDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const active = dragRef.current
+    if (!active || event.pointerId !== active.pointerId) return
+    const dy = event.clientY - active.startY
+    const center = active.centers[active.from] + dy
+    // The landing index is how many other rows' centers sit above the
+    // dragged row's center now.
+    const target = active.centers.filter(
+      (other, at) => at !== active.from && other < center,
+    ).length
+    active.target = target
+    setDrag({ from: active.from, dy, target })
+  }
+  const endDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const active = dragRef.current
+    if (!active || event.pointerId !== active.pointerId) return
+    dragRef.current = null
+    setDrag(null)
+    if (event.type === 'pointerup') move(active.from, active.target)
+  }
+  // How far a resting row steps aside while another is dragged past it:
+  // the dragged row's height plus the list gap (gap-0.5 = 2px).
+  const shiftFor = (index: number) => {
+    if (!drag || !dragRef.current || index === drag.from) return 0
+    const step = dragRef.current.height + 2
+    if (drag.target > drag.from && index > drag.from && index <= drag.target) return -step
+    if (drag.target < drag.from && index >= drag.target && index < drag.from) return step
+    return 0
   }
   // Favorites first in the add list, as in every model picker.
   const addable = [...restoreModels].sort(
@@ -71,32 +131,39 @@ export function RestoreChain({
         ))}
       </div>
 
-      <ol className='grid gap-0.5' aria-label={t('restore.chain')}>
+      <ol className='grid select-none gap-0.5' aria-label={t('restore.chain')}>
         {chain.map((model, index) => {
           const info = restoreModelInfo(model)
+          const dragging = drag?.from === index
           return (
             <li
               key={`${model}-${index}`}
-              draggable={!disabled}
-              onDragStart={(event) => {
-                // WebView2 cancels a drag that carries no data.
-                event.dataTransfer.setData('text/plain', String(index))
-                event.dataTransfer.effectAllowed = 'move'
-                setDragged(index)
+              ref={(row) => {
+                rowRefs.current[index] = row
               }}
-              onDragEnd={() => setDragged(null)}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault()
-                if (dragged !== null) move(dragged, index)
-                setDragged(null)
+              style={{
+                transform: `translateY(${dragging ? drag.dy : shiftFor(index)}px)`,
               }}
               className={cn(
                 'flex items-center gap-1 rounded-lg px-1 py-1 hover:bg-foreground/[0.04]',
-                dragged === index && 'opacity-50',
+                dragging
+                  ? 'relative z-10 bg-background shadow-md'
+                  : 'transition-transform duration-150',
               )}
             >
-              <GripVertical className='size-3.5 shrink-0 cursor-grab text-muted-foreground/60' />
+              <span
+                aria-hidden
+                onPointerDown={startDrag(index)}
+                onPointerMove={moveDrag}
+                onPointerUp={endDrag}
+                onPointerCancel={endDrag}
+                className={cn(
+                  'shrink-0 touch-none text-muted-foreground/60',
+                  disabled ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
+                )}
+              >
+                <GripVertical className='size-3.5' />
+              </span>
               <span className='min-w-0 flex-1'>
                 <span className='block truncate text-[11px]'>{info.name}</span>
                 <span className='block text-[9px] text-muted-foreground'>
