@@ -4,7 +4,10 @@
       "resources/onnxruntime/onnxruntime.dll": "onnxruntime.dll",
       "resources/onnxruntime/onnxruntime_providers_shared.dll": "onnxruntime_providers_shared.dll",
       "resources/onnxruntime/LICENSE-ONNXRuntime.txt": "LICENSE-ONNXRuntime.txt",
-      "resources/onnxruntime/ThirdPartyNotices-ONNXRuntime.txt": "ThirdPartyNotices-ONNXRuntime.txt"
+      "resources/onnxruntime/ThirdPartyNotices-ONNXRuntime.txt": "ThirdPartyNotices-ONNXRuntime.txt",
+      "resources/onnxruntime/DirectML.dll": "DirectML.dll",
+      "resources/onnxruntime/LICENSE-DirectML.txt": "LICENSE-DirectML.txt",
+      "resources/onnxruntime/ThirdPartyNotices-DirectML.txt": "ThirdPartyNotices-DirectML.txt"
     }
   }
 }
