@@ -162,6 +162,7 @@ pub(crate) async fn restore(task: &Task, config: &PipelineConfig) -> anyhow::Res
                 .iter()
                 .zip(&places)
                 .map(|(original, (run, page))| {
+                    let provider = restore.provider();
                     let ran = restore.inference_reporting(original, &mut |model, done, total| {
                         events.send(Event::Progress {
                             run: *run,
@@ -169,7 +170,7 @@ pub(crate) async fn restore(task: &Task, config: &PipelineConfig) -> anyhow::Res
                             stage: Stage::Restore,
                             completed: done,
                             total,
-                            detail: model.id().to_owned(),
+                            detail: format!("{} \u{b7} {provider}", model.id()),
                         });
                     })?;
                     Ok(fit(&ran, restorer.target_size(original.width(), original.height())))
