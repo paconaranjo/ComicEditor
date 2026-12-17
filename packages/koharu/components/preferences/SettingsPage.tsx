@@ -114,7 +114,14 @@ export function SettingsPage() {
         <ScrollArea className='min-h-0 flex-1'>
           <div className='mx-auto w-full max-w-4xl px-10 py-10'>
             <TabsContent value='appearance'>
-              <AppearancePreferences />
+              {preferences ? (
+                <AppearancePreferences
+                  value={preferences.storage}
+                  onChange={(storage) => edit({ ...preferences, storage })}
+                />
+              ) : (
+                <LoadingPreferences />
+              )}
             </TabsContent>
             <TabsContent value='canvas'>
               <CanvasPreferences />
@@ -166,7 +173,13 @@ export function SettingsPage() {
   )
 }
 
-function AppearancePreferences() {
+function AppearancePreferences({
+  value,
+  onChange,
+}: {
+  value: { data_dir?: string | null }
+  onChange: (storage: { data_dir?: string | null }) => void
+}) {
   const { theme, setTheme } = useTheme()
   const { t, i18n } = useTranslation()
   const agentName = useKoharuStore((state) => state.agentName)
@@ -215,6 +228,20 @@ function AppearancePreferences() {
             aria-label={t('settings.appearance.agentName')}
             className='h-8 text-[12px]'
             onChange={(event) => setAgentName(event.currentTarget.value)}
+          />
+        </PreferenceRow>
+        <PreferenceRow
+          title={t('settings.appearance.dataFolder')}
+          description={t('settings.appearance.dataFolderDescription')}
+        >
+          <Input
+            value={value.data_dir ?? ''}
+            placeholder={t('settings.appearance.dataFolderPlaceholder')}
+            aria-label={t('settings.appearance.dataFolder')}
+            className='h-8 text-[12px]'
+            onChange={(event) =>
+              onChange({ data_dir: event.currentTarget.value.trim() || null })
+            }
           />
         </PreferenceRow>
         <PreferenceRow title={t('settings.appearance.language')}>

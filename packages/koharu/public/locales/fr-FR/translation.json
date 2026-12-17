@@ -445,7 +445,10 @@
         "light": "Clair",
         "system": "Système"
       },
-      "title": "Apparence"
+      "title": "Apparence",
+      "dataFolder": "Data folder",
+      "dataFolderDescription": "Models and projects. Absolute path; applies on restart and migrates what you had. Empty: default folder.",
+      "dataFolderPlaceholder": "Default"
     },
     "backToEditor": "Retour à l’éditeur",
     "canvas": {

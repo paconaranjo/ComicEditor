@@ -17,6 +17,66 @@ use toml_edit::{DocumentMut, Item, TableLike};
 
 pub use error::{Error, Result};
 
+/// Where models and projects live, when the user chose a folder of their
+/// own in Options. Empty means the default folders. It applies on the next
+/// start, when what the default folders hold migrates into it.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(default)]
+pub struct StorageConfig {
+    pub data_dir: Option<String>,
+}
+
+impl Section for StorageConfig {
+    const NAME: &'static str = "storage";
+}
+
+impl StorageConfig {
+    /// The chosen folder, when it is an absolute path.
+    pub fn folder(&self) -> Option<PathBuf> {
+        self.data_dir
+            .as_deref()
+            .map(str::trim)
+            .filter(|dir| !dir.is_empty())
+            .map(PathBuf::from)
+            .filter(|dir| dir.is_absolute())
+    }
+}
+
+/// Moves what `from` holds into `to`, merging folders and never overwriting
+/// a file `to` already has: on a conflict the old file stays where it was.
+/// `from` is removed only once it is empty. Missing `from` is nothing to do.
+/// A rename is tried first; across volumes files are copied, then removed.
+pub fn migrate_dir(from: &Path, to: &Path) -> io::Result<()> {
+    if from == to || !from.is_dir() {
+        return Ok(());
+    }
+    if to.starts_with(from) || from.starts_with(to) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "migration folders nest",
+        ));
+    }
+    fs_err::create_dir_all(to)?;
+    for entry in fs_err::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            migrate_dir(&entry.path(), &target)?;
+        } else if !target.exists() {
+            match fs_err::rename(entry.path(), &target) {
+                Ok(()) => {}
+                Err(_) => {
+                    fs_err::copy(entry.path(), &target)?;
+                    fs_err::remove_file(entry.path())?;
+                }
+            }
+        }
+    }
+    // Only succeeds when empty: a conflict above leaves the folder behind.
+    let _ = fs_err::remove_dir(from);
+    Ok(())
+}
+
 /// A component's settings: a table in `config.toml` that the component owns.
 /// Its defaults are what an empty table deserializes to, so a type needs
 /// `#[serde(default)]`; without it, `get` fails whatever the file holds.
@@ -39,9 +99,18 @@ pub fn update<T: Section>(edit: impl FnOnce(&mut T)) -> Result<()> {
 }
 
 fn home() -> Result<PathBuf> {
-    dirs::home_dir()
-        .map(|home| home.join(".koharu"))
-        .ok_or(Error::NoHome)
+    let home = dirs::home_dir().ok_or(Error::NoHome)?;
+    let folder = home.join(".comiceditor");
+    // ComicEditor's settings used to live in Koharu's folder. Move them
+    // once, keeping whatever the new folder already holds; a failure leaves
+    // the old folder untouched and is only logged.
+    static MIGRATED: std::sync::Once = std::sync::Once::new();
+    MIGRATED.call_once(|| {
+        if let Err(error) = migrate_dir(&home.join(".koharu"), &folder) {
+            tracing::error!("couldn't move ~/.koharu to ~/.comiceditor: {error}");
+        }
+    });
+    Ok(folder)
 }
 
 fn read<T: Section>(path: &Path) -> Result<T> {
@@ -290,6 +359,31 @@ mod tests {
 
     impl Section for Pipeline {
         const NAME: &'static str = "pipeline";
+    }
+
+    #[test]
+    fn migrate_moves_merges_and_keeps_conflicts() {
+        let root = tempfile::tempdir().unwrap();
+        let from = root.path().join("koharu");
+        let to = root.path().join("ComicEditor");
+        fs_err::create_dir_all(from.join("store")).unwrap();
+        fs_err::create_dir_all(&to).unwrap();
+        fs_err::write(from.join("config.toml"), "old").unwrap();
+        fs_err::write(from.join("store/model.onnx"), "model").unwrap();
+        fs_err::write(to.join("config.toml"), "new").unwrap();
+
+        migrate_dir(&from, &to).unwrap();
+        assert_eq!(fs_err::read_to_string(to.join("config.toml")).unwrap(), "new");
+        assert_eq!(
+            fs_err::read_to_string(to.join("store/model.onnx")).unwrap(),
+            "model"
+        );
+        // The conflicting old file stays; everything else moved.
+        assert_eq!(fs_err::read_to_string(from.join("config.toml")).unwrap(), "old");
+        assert!(!from.join("store").exists());
+        // Idempotent.
+        migrate_dir(&from, &to).unwrap();
+        assert_eq!(fs_err::read_to_string(to.join("config.toml")).unwrap(), "new");
     }
 
     #[test]

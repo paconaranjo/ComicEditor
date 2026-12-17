@@ -445,7 +445,10 @@
         "light": "Claro",
         "system": "Sistema"
       },
-      "title": "Apariencia"
+      "title": "Apariencia",
+      "dataFolder": "Carpeta de datos",
+      "dataFolderDescription": "Modelos y proyectos. Ruta absoluta; se aplica al reiniciar y migra lo anterior. Vacío: carpeta por defecto.",
+      "dataFolderPlaceholder": "Por defecto"
     },
     "backToEditor": "Volver al editor",
     "canvas": {

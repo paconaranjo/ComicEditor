@@ -1112,6 +1112,12 @@ export type Preferences = {
   renderer: RendererConfig
   agent: AgentConfig
   providers: Providers
+  storage: StorageConfig
+}
+
+/** Where models and projects live, when a folder was chosen in Options. */
+export type StorageConfig = {
+  data_dir?: string | null
 }
 
 export type ProjectAnswer = {

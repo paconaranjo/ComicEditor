@@ -16,7 +16,9 @@ use crate::{Error, Result, home, lock, read_file, save};
 pub use secrecy::{ExposeSecret, SecretString};
 
 /// The credential holding the file's key.
-const SERVICE: &str = "koharu";
+const SERVICE: &str = "comiceditor";
+/// The service the key lived under before the rename to ComicEditor.
+const OLD_SERVICE: &str = "koharu";
 const ACCOUNT: &str = "secrets";
 
 type Secrets = BTreeMap<String, String>;
@@ -78,22 +80,39 @@ struct CredentialStore;
 
 impl Keys for CredentialStore {
     fn get(&self) -> Result<Option<Identity>> {
-        match entry()?.get_password() {
+        match entry(SERVICE)?.get_password() {
             Ok(key) => Ok(Identity::from_str(&key).ok()),
-            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(keyring::Error::NoEntry) => {
+                // First run after the rename: copy Koharu's key over, and
+                // drop the old entry only once the copy is stored.
+                match entry(OLD_SERVICE)?.get_password() {
+                    Ok(key) => {
+                        let identity = Identity::from_str(&key).ok();
+                        if identity.is_some() {
+                            entry(SERVICE)?
+                                .set_password(&key)
+                                .map_err(|error| Error::CredentialStore(error.to_string()))?;
+                            let _ = entry(OLD_SERVICE)?.delete_credential();
+                        }
+                        Ok(identity)
+                    }
+                    Err(keyring::Error::NoEntry) => Ok(None),
+                    Err(error) => Err(Error::CredentialStore(error.to_string())),
+                }
+            }
             Err(error) => Err(Error::CredentialStore(error.to_string())),
         }
     }
 
     fn set(&self, key: &Identity) -> Result<()> {
-        entry()?
+        entry(SERVICE)?
             .set_password(key.to_string().expose_secret())
             .map_err(|error| Error::CredentialStore(error.to_string()))
     }
 }
 
-fn entry() -> Result<keyring::Entry> {
-    keyring::Entry::new(SERVICE, ACCOUNT).map_err(|error| {
+fn entry(service: &str) -> Result<keyring::Entry> {
+    keyring::Entry::new(service, ACCOUNT).map_err(|error| {
         match (error, keyring::Entry::store_status()) {
             // keyring sets its store up once, answering every later call
             // with `NoDefaultStore` and keeping why in `store_status`.

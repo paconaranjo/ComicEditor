@@ -445,7 +445,10 @@
         "light": "Sáng",
         "system": "Theo hệ thống"
       },
-      "title": "Giao diện"
+      "title": "Giao diện",
+      "dataFolder": "Data folder",
+      "dataFolderDescription": "Models and projects. Absolute path; applies on restart and migrates what you had. Empty: default folder.",
+      "dataFolderPlaceholder": "Default"
     },
     "backToEditor": "Về trình biên tập",
     "canvas": {

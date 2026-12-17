@@ -14,16 +14,38 @@ use anyhow::{Context, Result, ensure};
 use lock::lock;
 pub(crate) use remove::remove_others;
 
-/// The one store everything downloads into: Koharu's root's `store`, and the
-/// OS cache folder's `koharu/store` otherwise, which is a per-user install's
-/// store too.
+/// The one store everything downloads into: the folder chosen in Options,
+/// else the install root's `store`, else the OS cache folder's
+/// `ComicEditor/store`, which is a per-user install's store too. Koharu's
+/// old `koharu/store` migrates into it on first use.
 pub(crate) fn root() -> &'static Path {
-    static ROOT: LazyLock<PathBuf> = LazyLock::new(|| match crate::root() {
-        Some(folder) => folder.join("store"),
-        None => dirs::cache_dir()
-            .unwrap_or_else(std::env::temp_dir)
-            .join("koharu")
-            .join("store"),
+    static ROOT: LazyLock<PathBuf> = LazyLock::new(|| {
+        let cache = dirs::cache_dir().unwrap_or_else(std::env::temp_dir);
+        let default = match crate::root() {
+            Some(folder) => folder.join("store"),
+            None => cache.join("ComicEditor").join("store"),
+        };
+        // A folder chosen in Options wins, from the next start: what the
+        // default and Koharu's old store hold migrates into it, merging and
+        // never overwriting.
+        let chosen = koharu_config::get::<koharu_config::StorageConfig>()
+            .ok()
+            .and_then(|storage| storage.folder())
+            .map(|folder| folder.join("store"));
+        let root = chosen.clone().unwrap_or_else(|| default.clone());
+        let olds = if chosen.is_some() {
+            vec![default, cache.join("koharu").join("store")]
+        } else {
+            vec![cache.join("koharu").join("store")]
+        };
+        for old in olds {
+            if old != root {
+                if let Err(error) = koharu_config::migrate_dir(&old, &root) {
+                    tracing::error!("couldn't move {} to {}: {error}", old.display(), root.display());
+                }
+            }
+        }
+        root
     });
     &ROOT
 }

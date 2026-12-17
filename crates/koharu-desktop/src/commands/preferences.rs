@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use futures::future::{AbortHandle, Abortable};
 use koharu_agent::AgentConfig;
-use koharu_config::secrets::SecretString;
+use koharu_config::{StorageConfig, secrets::SecretString};
 use koharu_llm::{Model, Providers, SignInPrompt, VENDORS};
 use koharu_pipeline::PipelineConfig;
 use koharu_renderer::RendererConfig;
@@ -23,6 +23,7 @@ pub struct Preferences {
     pub renderer: RendererConfig,
     pub agent: AgentConfig,
     pub providers: Providers,
+    pub storage: StorageConfig,
 }
 
 fn preferences() -> anyhow::Result<Preferences> {
@@ -31,6 +32,7 @@ fn preferences() -> anyhow::Result<Preferences> {
         renderer: koharu_config::get()?,
         agent: koharu_config::get()?,
         providers: koharu_config::get()?,
+        storage: koharu_config::get()?,
     })
 }
 
@@ -55,11 +57,13 @@ pub async fn save_preferences(
             renderer,
             agent,
             providers,
+            storage,
         } = preferences;
         koharu_config::update(|section: &mut PipelineConfig| *section = pipeline)?;
         koharu_config::update(|section: &mut RendererConfig| *section = renderer)?;
         koharu_config::update(|section: &mut AgentConfig| *section = agent)?;
         koharu_config::update(|section: &mut Providers| *section = providers)?;
+        koharu_config::update(|section: &mut StorageConfig| *section = storage)?;
         let saved = self::preferences()?;
         app.pipeline.set_config(saved.pipeline.clone());
         // The preferences are saved by now, so a page that fails to redraw
