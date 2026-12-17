@@ -116,8 +116,11 @@ num_cpus = "1.17.0"
 # oauth2 sends its requests on an older reqwest; Koharu sends them on rig's.
 oauth2 = { version = "5.0.0", default-features = false }
 # ONNX Runtime for the western PP-OCR recognizer; pinned because the 2.0
-# release candidates change API between releases.
-ort = "=2.0.0-rc.10"
+# release candidates change API between releases. Loaded at runtime, never
+# linked: the prebuilt static library is MD_DynamicRelease, and every static
+# C++ library in the app links CEF's MT_StaticRelease (see jxl-codec above),
+# so linking it fails with LNK2038 on Windows.
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "load-dynamic"] }
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "std",
