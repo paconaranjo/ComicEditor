@@ -274,12 +274,12 @@ function StoryPage({
 }
 
 const statusOrder: BlockStatus[] = [
+  'pending',
   'untranslated',
-  'protected',
   'doubtful',
   'translated',
   'approved',
-  'pending',
+  'protected',
 ]
 
 const statusStyles: Record<BlockStatus, string> = {
