@@ -157,7 +157,7 @@ impl Recognize for Vision {
                     .prompt(message)
                     .await
                     .map_err(|error| anyhow::anyhow!("vision OCR failed: {error}"))?;
-                texts.push(plain(answer.output()));
+                texts.push(plain(&answer.output()));
             }
             Ok(texts)
         })
