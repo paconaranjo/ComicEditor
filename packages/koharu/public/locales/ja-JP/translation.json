@@ -517,6 +517,10 @@
         "onomatopoeiaThreshold": "擬音しきい値",
         "prompt": "プロンプト",
         "promptDescription": "生成モデルにのみ適用されます。",
+        "readingOrder": "読み順",
+        "readingOrderDescription": "ページの段の進む向き。検出時に適用され、脚本・ブロック番号・PSD書き出しもこれに従います。",
+        "readingOrderManga": "漫画（右から左）",
+        "readingOrderWestern": "西洋式（左から右）",
         "style": "書体判定",
         "styleDescription": "原文の書体に合わせます。",
         "textThreshold": "テキストしきい値"

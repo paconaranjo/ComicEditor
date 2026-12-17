@@ -5,7 +5,7 @@
 //! only what blocks hold gets nothing.
 
 use anyhow::Result;
-use koharu_ml::koharu_layout_highres::{Layout, Options};
+use koharu_ml::koharu_layout_highres::{Layout, Options, ReadingOrder};
 use koharu_scene::{
     Content, Layer, LayerId, LayerKind, Op, Page, PageId, Project, Rect, Ref, Uuid,
 };
@@ -23,6 +23,7 @@ use super::{
 /// whatever the setting says; and no panel or balloon, as the page's stay as
 /// they are. The model keeps scores above a threshold, and none is above 1.
 pub(super) const OPTIONS: Options = Options {
+    reading_order: ReadingOrder::Manga,
     text: Some(0.1),
     onomatopoeia: Some(0.1),
     bubble: Some(1.0),

@@ -25,6 +25,7 @@ use rayon::prelude::*;
 pub use self::{
     layout::{Bubble, Kind, Layout, Lettering, Panel},
     measure::{Outline, Typography},
+    order::ReadingOrder,
     processor::Mask,
     rooms::{Split, split, straddles},
 };
@@ -58,6 +59,8 @@ const BUBBLE_THRESHOLD: f32 = 0.4;
 /// bubbles.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Options {
+    /// Which way the page's rows run, for the layout's reading order.
+    pub reading_order: ReadingOrder,
     pub text: Option<f32>,
     pub onomatopoeia: Option<f32>,
     pub bubble: Option<f32>,
@@ -113,14 +116,14 @@ impl KoharuLayoutHighres {
                 .postprocess(&output, image.width(), image.height(), thresholds)
         })?;
         suppress::suppress(&mut detections);
-        Ok(Detected(detections))
+        Ok(Detected(detections, options.reading_order))
     }
 }
 
 /// The network's detections on a page, before the work on the page's pixels
 /// that turns them into its layout.
 #[derive(Debug)]
-pub struct Detected(Vec<Detection>);
+pub struct Detected(Vec<Detection>, ReadingOrder);
 
 impl Detected {
     /// The layout on `page`, the image `inference` ran on: its text and
@@ -128,7 +131,7 @@ impl Detected {
     /// their texts has, and its panels.
     #[must_use]
     pub fn layout(self, page: &RgbImage) -> Layout {
-        let Self(mut detections) = self;
+        let Self(mut detections, reading_order) = self;
         // RF-DETR's lettering masks hug each stroke but miss counters and
         // parts of strokes, and its boxes can cut a line's glyphs. Each
         // lettering's are its own, so they're fitted in parallel.
@@ -141,7 +144,7 @@ impl Detected {
             });
         suppress::merge(&mut detections);
         suppress::disjoint(&mut detections);
-        order::sort(&mut detections);
+        order::sort(&mut detections, reading_order);
         layout::build(detections, page.width(), page.height())
     }
 }

@@ -10,7 +10,9 @@ mod tree;
 
 use std::collections::BTreeMap;
 
-use koharu_ml::koharu_layout_highres::{Options, Typography};
+use koharu_ml::koharu_layout_highres::{
+    Options, ReadingOrder as LayoutReadingOrder, Typography,
+};
 use koharu_ml::yuzumarker_font_detection::Kernel;
 use koharu_scene::{Content, Layer, Op, PageId, Project, locked_inside};
 use kurbo::Rect;
@@ -27,6 +29,11 @@ use crate::{PipelineConfig, Stage};
 #[derive(specta::Type)]
 pub struct DetectorConfig {
     pub model: Detector,
+    /// Which way the page's rows run: manga right to left, western left to
+    /// right. Detection lays the blocks out in this order, and the story
+    /// panel, the canvas numbers, translation and the PSD export all follow
+    /// it; changing it takes a fresh detection to renumber a page.
+    pub reading_order: ReadingOrder,
     /// Whether onomatopoeia get blocks, as text does.
     pub onomatopoeia: bool,
     /// Whether YuzuMarker.FontDetection reads each lettering's style, which
@@ -35,6 +42,27 @@ pub struct DetectorConfig {
     /// How far a block's mask reaches past its glyphs, in pixels, or a few.
     pub dilation: Option<u8>,
     pub thresholds: Thresholds,
+}
+
+/// The order a page's panels and lettering are read in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+#[derive(specta::Type)]
+pub enum ReadingOrder {
+    /// Japanese comics: rows read right to left.
+    #[default]
+    Manga,
+    /// Western comics: rows read left to right.
+    Western,
+}
+
+impl From<ReadingOrder> for LayoutReadingOrder {
+    fn from(order: ReadingOrder) -> Self {
+        match order {
+            ReadingOrder::Manga => Self::Manga,
+            ReadingOrder::Western => Self::Western,
+        }
+    }
 }
 
 /// Each lettering class's lowest confidence a detection keeps, from 0 to 1,
@@ -94,8 +122,12 @@ pub(crate) async fn detect(
     let key = key(Stage::Detect, config).expect("a detector is Koharu's");
     let config = config.detector;
     let options = match region {
-        Some(_) => region::OPTIONS,
+        Some(_) => Options {
+            reading_order: config.reading_order.into(),
+            ..region::OPTIONS
+        },
         None => Options {
+            reading_order: config.reading_order.into(),
             text: config.thresholds.text,
             // The model keeps scores above a threshold, and none is above 1.
             onomatopoeia: match config.onomatopoeia {

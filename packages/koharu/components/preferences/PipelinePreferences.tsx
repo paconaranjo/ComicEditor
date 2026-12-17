@@ -91,6 +91,22 @@ export function PipelinePreferences({
             onCheckedChange={(style) => onChange({ ...value, detector: { ...detector, style } })}
           />
         </PreferenceRow>
+        <PreferenceRow
+          title={t('settings.pipeline.options.readingOrder')}
+          description={t('settings.pipeline.options.readingOrderDescription')}
+        >
+          <Choice
+            value={detector.reading_order ?? 'manga'}
+            choices={{
+              manga: t('settings.pipeline.options.readingOrderManga'),
+              western: t('settings.pipeline.options.readingOrderWestern'),
+            }}
+            label={t('settings.pipeline.options.readingOrder')}
+            onChange={(reading_order) =>
+              onChange({ ...value, detector: { ...detector, reading_order } })
+            }
+          />
+        </PreferenceRow>
         <Collapsible>
           <CollapsibleTrigger className='group flex w-full items-center gap-1.5 py-3.5 text-[12px] font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground'>
             <ChevronRight className='size-3.5 shrink-0 transition-transform group-data-[panel-open]:rotate-90' />

@@ -517,6 +517,10 @@
         "onomatopoeiaThreshold": "Порог звукоподражаний",
         "prompt": "Промпт",
         "promptDescription": "Применяется только к генеративным моделям.",
+        "readingOrder": "Порядок чтения",
+        "readingOrderDescription": "В какую сторону идут ряды страницы. Применяется при распознавании; сценарий, нумерация блоков и экспорт PSD следуют ему.",
+        "readingOrderManga": "Манга (справа налево)",
+        "readingOrderWestern": "Западный (слева направо)",
         "style": "Определение стиля",
         "styleDescription": "Повторяет стиль оригинала.",
         "textThreshold": "Порог текста"

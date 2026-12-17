@@ -97,6 +97,7 @@ async fn main() -> Result<()> {
         onomatopoeia: cli.onomatopoeia_threshold,
         bubble: cli.bubble_threshold,
         panel: cli.panel_threshold,
+        ..Options::default()
     };
     for path in &pages {
         // Some pages' extensions don't match their format.
