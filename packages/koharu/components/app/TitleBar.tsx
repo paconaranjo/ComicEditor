@@ -13,6 +13,7 @@ import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
 import { Choice } from '@/components/controls/Choice'
 import { zoomStep } from '@/components/editor/CanvasWorkspace'
 import { allLayers, removableLayers } from '@/lib/document'
+import { logoStatic } from '@/lib/logo'
 import {
   send,
   useCommand,
@@ -151,7 +152,7 @@ export function TitleBar() {
           <div className='relative z-10 flex h-full w-10 shrink-0 items-center justify-center rounded-br-lg'>
             <Image
               className='pointer-events-none'
-              src='/icon.png'
+              src={logoStatic}
               alt='ComicEditor'
               width={16}
               height={16}
@@ -361,13 +362,6 @@ export function TitleBar() {
                 {t('menu.discord')}
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem
-                onClick={() =>
-                  void openUrl('https://github.com/sponsors/mayocream').catch(() => undefined)
-                }
-              >
-                {t('menu.donate')}
-              </MenubarItem>
               <MenubarItem onClick={() => void sendFeedback().catch(() => undefined)}>
                 {t('menu.feedback')}
               </MenubarItem>
