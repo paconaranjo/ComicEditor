@@ -1,206 +1,137 @@
 <h1 align="center">ComicEditor</h1>
 
-<p align="center">Editor y traductor de cómics y manga con aprendizaje automático, escrito en <b>Rust</b>.</p>
+<p align="center">Editor y traductor de cómics occidentales con aprendizaje automático, escrito en <b>Rust</b>.</p>
 
 <p align="center">
-<a href="https://koharu.rs/installation" target="_blank">Primeros pasos</a> · <a href="https://koharu.rs/" target="_blank">Documentación de Koharu</a> · <a href="https://github.com/koharu-rs/koharu" target="_blank">Proyecto original</a> · <a href="https://discord.gg/mHvHkxGnUY" target="_blank">Discord de Koharu</a>
+<a href="https://github.com/paconaranjo/ComicEditor/releases">Descargas</a> · <a href="https://koharu.rs/">Documentación de Koharu</a> · <a href="https://github.com/koharu-rs/koharu">Proyecto original</a>
 </p>
 
-**ComicEditor** es un fork de [Koharu](https://github.com/koharu-rs/koharu), el traductor de manga local creado por Mayo Takanashi y sus colaboradores. Este fork adapta el proyecto a un flujo de edición de cómics en español, conservando la base, la atribución y la licencia del proyecto original. Los nombres internos del código, los modelos y los comandos siguen siendo los de Koharu por ahora.
+> [!WARNING]
+> **Estado beta / pre-release.** ComicEditor está en desarrollo activo: las versiones publicadas son preliminares, pueden contener errores y el formato de proyecto puede cambiar. Haz copia de seguridad de tus proyectos antes de actualizar.
 
-ComicEditor propone un flujo de traducción de manga y cómics centrado en el equipo local, usando aprendizaje automático para automatizar el proceso. Combina detección de objetos, OCR, relleno generativo (*inpainting*) y modelos de lenguaje (LLM) para ofrecer una experiencia de traducción fluida.
+**ComicEditor** es un fork de [Koharu](https://github.com/koharu-rs/koharu), el traductor de manga local creado por Mayo Takanashi y sus colaboradores. Koharu está pensado para manga japonés, chino y coreano; este fork lo adapta a un flujo de edición de **cómics occidentales en español**, sobre todo traducción del inglés y el francés al español (EN/FR → ES), conservando la base, la atribución y la licencia del proyecto original.
+
+El flujo completo corre en tu equipo: detección de viñetas y globos, OCR, traducción con modelos de lenguaje locales o proveedores en la nube con tu propia clave, limpieza del texto original (*inpainting*), colocación del texto traducido y exportación, incluida exportación PSD por capas para seguir editando en Photoshop.
 
 > [!NOTE]
-> Los modelos de visión y los LLM se ejecutan **localmente** en tu equipo para mantener tus datos privados y seguros.
-
----
+> Los modelos de visión y los LLM locales se ejecutan **en tu equipo** para mantener tus datos privados. Solo salen datos si configuras un proveedor en la nube (traducción u OCR) con tu propia clave.
 
 ![captura de pantalla](docs/comiceditor-blade-runner.jpg)
 
-> [!NOTE]
-> Únete al [servidor de Discord de Koharu](https://discord.gg/mHvHkxGnUY) para soporte y debate sobre el proyecto original.
+## Qué añade este fork
 
-## Funciones
+### OCR para texto occidental
 
-- [Proyectos](https://koharu.rs/guides/projects) desde imágenes PNG, JPEG, WebP, AVIF y JPEG XL, archivos comprimidos y PDF, con tiras largas de webtoon cortadas en páginas y perfiles ICC incrustados, como Adobe RGB, convertidos a sRGB
-- [Galería](https://koharu.rs/guides/gallery) para buscar series en sitios de manga integrados y abrir un capítulo como proyecto
-- [Proceso selectivo](https://koharu.rs/guides/processing) de detección, OCR, traducción y relleno, por página o por proyecto completo
-- [Detección, segmentación y OCR](https://koharu.rs/models/vision) de viñetas, globos de diálogo, texto y efectos de sonido, con lectura de texto de manga en japonés, chino, coreano e inglés
-- [Inferencia local GGUF y proveedores alojados](https://koharu.rs/models/providers) para traducción con LLM, incluido el inicio de sesión con ChatGPT, GitHub Copilot y Grok
-- [Relleno generativo](https://koharu.rs/guides/cleanup) para eliminar el texto original y reconstruir el dibujo
-- [Revisión](https://koharu.rs/guides/review) para corregir el OCR y el resultado de la traducción
-- [Lienzo acelerado por GPU](https://koharu.rs/guides/canvas) con herramientas estilo Photoshop, desde lazo y varita mágica hasta tampón de clonar, con presión de lápiz, para limpieza, colocación de texto y composición de página
-- [Formación y maquetación de texto multilingüe](https://koharu.rs/guides/typesetting) con ajuste automático, fuentes de reserva, CJK vertical, ruby y texto de derecha a izquierda
-- [Exportación a PNG, JPEG, WebP, AVIF, JPEG XL, CBZ, PDF y PSD por capas](https://koharu.rs/guides/export), para entrega aplanada y edición por capas
-- [Lector](https://koharu.rs/guides/reader) para leer un proyecto como un libro, de dos en dos páginas
-- [Flujo guiado por agentes](https://koharu.rs/agent/projects) con un [servidor MCP](https://koharu.rs/agent/setup) para agentes de IA
+El OCR de manga original pega palabras y entra en bucle con créditos occidentales pequeños. ComicEditor añade reconocedores para alfabeto latino (inglés, español y francés), seleccionables en el selector de modelos:
 
-## Aceleración por hardware
+- **RapidOCR PP-OCRv5 latin** — local, con ONNX Runtime; descarga bajo demanda.
+- **Surya OCR 2.5** — local, vía GGUF; descarga bajo demanda. Sus pesos usan una licencia modificada OpenRAIL-M (gratis para investigación, uso personal y empresas pequeñas; revisa la etiqueta del selector).
+- **Qwen3-VL 4B** — rescate local con la infraestructura GGUF + visión existente (Apache-2.0).
+- **Mistral OCR** — en la nube, con tu propia clave (BYOK). Solo se envía el recorte de cada bloque de texto; la clave se guarda en Opciones → Proveedores.
 
-Se admite CUDA en Windows y Linux, ROCm / HIP en Windows y Linux x86-64, Metal en Apple silicon y Vulkan en Windows y Linux de serie. Consulta [Requisitos de ejecución y hardware](https://koharu.rs/hardware) para la guía por modelo.
+Además, postproceso anti-bucle y de espacios pegados para todos los reconocedores.
 
-### CUDA
+### Traducción con memoria de la serie
 
-CUDA 13.3 requiere una GPU NVIDIA de clase Turing o posterior y un controlador R610 o posterior. Consulta la [matriz oficial de CUDA, controladores y arquitecturas de NVIDIA](https://docs.nvidia.com/datacenter/tesla/drivers/cuda-toolkit-driver-and-architecture-matrix.html) e instala el [controlador NVIDIA más reciente](https://www.nvidia.com/en-us/drivers/).
+- **Glosario por serie**: términos origen → destino, o protegidos (no traducir, conservando el lettering original), guardados en el proyecto, con editor en el panel Guion e importación/exportación JSON. Al traducir solo entran al prompt los términos presentes en la página.
+- **Memoria de traducción**: cada traducción asentada se registra; una línea repetida se reutiliza sin cargar el modelo y las entradas cercanas orientan el fraseo de la serie. Ver, filtrar, editar, importar y exportar desde el panel Guion.
+- **Corrector y revisión**: aprobación persistente por bloque, alternativas guardadas con intercambio, avisos de consistencia por página (mismo origen con otra traducción, glosario no aplicado, traducción igual al origen) y filtro por estado.
+- **Buscar y corregir**: buscar/reemplazar en OCR, traducción o ambas, en la página o en todo el proyecto, con vista previa y un solo paso deshacible; sugerencias ortográficas EN/ES/FR que nunca corrigen solas; correcciones persistentes «siempre» que se aplican tras el OCR y tras la traducción; y marcado manual de bloques dudosos.
 
-### ROCm / HIP
+### Organización pensada para cómics occidentales
 
-La compatibilidad de ROCm 10.1 depende de la combinación exacta de GPU AMD, sistema operativo y controlador. Consulta la [matriz oficial de compatibilidad de ROCm 10.1.0](https://rocm.docs.amd.com/en/docs-10.1.0/compatibility/compatibility-matrix.html) e instala un [controlador AMD compatible](https://www.amd.com/en/support).
+- **Orden de lectura occidental** seleccionable (izquierda a derecha), además del orden manga original.
+- **Numeración jerárquica viñeta.globo.texto** (por ejemplo `2.1.1`), visible en Capas, Guion, lienzo y PSD; al borrar o mover, renumera sola.
+- **Colores de estado** en el panel Guion: OCR rojo, Dudoso ámbar, Pendiente gris, Traducido azul cielo, Protegido morado y Aprobado verde (el único verde).
+- **Exportación PSD por capas** con carpetas numeradas `#2.1.1`, limpieza enmascarada, original oculto y traducción editable, con marcas de aprobado y bloqueado.
+- Favoritos y recomendados por idioma en el selector de modelos, etiquetas ordenadas por flujo de trabajo y nombre personalizado del agente.
 
-### Metal
+### Restaurar: limpieza y escalado de página
 
-Metal está disponible en Mac con Apple silicon.
+Nueva primera etapa de **Ejecutar** (Restaurar → Detectar → OCR → Traducir → Rellenar), opcional en cada ejecución, para que la detección no trabaje sobre escaneos con artefactos JPEG, trama de semitonos o baja resolución:
 
-### Vulkan
+- Preajustes *Solo limpiar*, *Limpiar + escalar cómic*, *Escalar foto* y *Personalizado*, con cadena de modelos editable: añadir, quitar, reordenar arrastrando o con flechas y marcar favoritos.
+- Modelos ONNX descargados en el primer uso: **1xDeJPG** y **Bendel Halftone** (CC BY 4.0), **2x AnimeSharpV3** y **4x UltraSharp** (CC BY-NC-SA 4.0, **solo uso no comercial**; el selector lo avisa antes de descargar).
+- Tope de tamaño editorial por ancho máximo y/o ppi máximo, conservando la proporción y sin recortar.
+- Vista previa antes/después sobre el lienzo, con divisor arrastrable y zoom con la rueda del ratón; aplicar o descartar antes de detectar. El resultado queda como capa **Restaurada**; restaurar de nuevo parte siempre del original intacto.
+- **GPU con DirectML** en Windows (cualquier GPU DirectX 12, sin instalar CUDA ni cuDNN), con respaldo automático en CPU. La actividad muestra el proveedor y el progreso real por teselas.
 
-Vulkan está disponible en Windows y Linux como alternativa a CUDA y ROCm / HIP. Con Vulkan, algunos modelos siguen recurriendo a la CPU, lo que es más lento.
+### Identidad y datos propios
 
-## Modelos de aprendizaje automático
+- Logotipo Calcifer animado y **sin botón de donar** (el patrocinio del proyecto original sigue enlazado más abajo).
+- Sin el actualizador de Koharu: ComicEditor no se actualiza solo desde el proyecto original.
+- **Carpeta de datos propia**, con migración automática desde la de Koharu sin perder modelos, configuración ni claves: `%LOCALAPPDATA%\ComicEditor\store` y `~/.comiceditor` en Windows, con carpeta personalizada opcional en Opciones → Apariencia → Carpeta de datos.
+- Acerca de con créditos del fork y envío de comentarios mediante GitHub Issues.
 
-Se usan modelos separados para detección, OCR, relleno y traducción. [Visión y relleno](https://koharu.rs/models/vision) y [traducción](https://koharu.rs/models/translation) tienen ajustes de modelo separados.
+## Funciones heredadas de Koharu
 
-### Modelos de visión por computadora
+- Proyectos desde imágenes PNG, JPEG, WebP, AVIF y JPEG XL, archivos comprimidos y PDF, con tiras largas de webtoon cortadas en páginas y perfiles ICC incrustados convertidos a sRGB
+- Proceso selectivo de detección, OCR, traducción y relleno, por página o por proyecto completo
+- Detección y segmentación de viñetas, globos de diálogo, texto y efectos de sonido
+- Inferencia local GGUF y proveedores alojados para traducción con LLM, incluidos inicios de sesión con ChatGPT, GitHub Copilot y Grok, proveedores con clave propia (OpenAI, Anthropic, Gemini, DeepSeek, Mistral, OpenRouter, Groq, entre otros) y autoalojados (Ollama, LM Studio)
+- Relleno generativo (*inpainting*) para eliminar el texto original y reconstruir el dibujo
+- Lienzo acelerado por GPU con herramientas estilo Photoshop y presión de lápiz
+- Formación y maquetación de texto multilingüe con ajuste automático
+- Exportación a PNG, JPEG, WebP, AVIF, JPEG XL, CBZ, PDF y PSD por capas
+- Lector para leer un proyecto como un libro, de dos en dos páginas
+- Flujo guiado por agentes con servidor MCP
 
-Los modelos de detección, OCR y relleno se seleccionan por separado.
+La [documentación de Koharu](https://koharu.rs/) describe estas funciones en detalle; ten en cuenta que describe el proyecto original, no los añadidos de este fork.
 
-#### Detección y maquetación
+## Requisitos
 
-El modelo de detección encuentra viñetas, globos de diálogo, texto y efectos de sonido, con una máscara sobre los glifos de cada texto.
-
-- [Koharu Layout HighRes](https://huggingface.co/mayocream/koharu-layout-highres)
-
-#### OCR
-
-El OCR lee el texto original de las regiones detectadas.
-
-- [manga-ocr-ar-experimental](https://huggingface.co/muscgab/manga-ocr-ar-experimental)
-- [Baberu OCR](https://huggingface.co/genshiai-daichi/baberu-ocr)
-- [Hayai OCR](https://huggingface.co/JustANormalTinkerer/hayai-ocr-v2.7-supernova)
-
-#### Relleno (*inpainting*)
-
-El relleno reconstruye la imagen detrás del texto original antes de renderizar la traducción.
-
-- [LaMa](https://huggingface.co/mayocream/lama-manga)
-- [FLUX.3 Image Klein](https://huggingface.co/unsloth/flux-3-image-klein-GGUF)
-- [Qwen-Image 2.1 Turbo](https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF)
-- [Qwen-Image 2.1 Uncensored](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)
-- [Ideogram 4.6 dev](https://huggingface.co/leejet/Ideogram-4.6-dev-GGUF)
-
-### Modelos de lenguaje grandes (LLM)
-
-La traducción puede usar un modelo de lenguaje local o una API remota.
-
-#### Modelos de traducción
-
-- [Index-Translate](https://huggingface.co/collections/IndexTeam/index-translate): 2B, 9B, 35B-A3B (vista previa)
-- [Hy-MT3](https://huggingface.co/collections/tencent/hy-mt3): 1.8B, 7B, 30B-A3B
-- [PLaMo 3 Translate](https://huggingface.co/collections/pfnet/plamo-3-translate): 0.8B, 2B, 8B, 31B
-
-#### Modelos locales de uso general
-
-- [LFM3](https://huggingface.co/collections/LiquidAI/lfm3): 1.7B
-- [Gemma 4 QAT](https://huggingface.co/collections/unsloth/gemma-4-qat): E2B, E4B, 12B, 26B-A4B, 31B
-- [Qwen 3.5](https://huggingface.co/collections/unsloth/qwen35): 0.8B, 2B, 4B, 9B, 27B, 35B-A3B
-- [Qwen 3.6](https://huggingface.co/collections/unsloth/qwen36): 27B, 35B-A3B
-- [Qwen 3.8](https://huggingface.co/collections/unsloth/qwen38): 27B
-- [Qwen 4](https://huggingface.co/collections/unsloth/qwen4): 35B-A3B
-
-#### Modelos locales sin censura
-
-Gemma 4 (E2B, E4B, 12B, 26B-A4B, 31B), Qwen 3.5 (2B, 4B, 9B), Qwen 3.6 (27B, 35B-A3B), Qwen 3.8 (27B) y Qwen 4 (35B-A3B) sin censura de [HauhauCS](https://huggingface.co/HauhauCS).
-
-#### Proveedores en la nube (con tu propia clave)
-
-Proveedores LLM alojados con clave API: [OpenAI](https://platform.openai.com/), [Anthropic](https://www.anthropic.com/api), [Google Gemini](https://ai.google.dev/), [xAI](https://docs.x.ai/developers), [DeepSeek](https://platform.deepseek.com/), [MiniMax](https://platform.minimax.io/), [Moonshot AI](https://platform.kimi.ai/), [Z.ai](https://docs.z.ai/), [Mistral AI](https://docs.mistral.ai/), [Xiaomi MiMo](https://platform.xiaomimimo.com/), [Cohere](https://docs.cohere.com/), [OpenRouter](https://openrouter.ai/), [OpenCode Zen](https://opencode.ai/zen), [OpenCode Go](https://opencode.ai/go), [Groq](https://console.groq.com/docs), [Together AI](https://docs.together.ai/), [Hugging Face](https://huggingface.co/docs/inference-providers), [Venice](https://docs.venice.ai/) y [Doubleword](https://docs.doubleword.ai/).
-
-Suscripciones con inicio de sesión: ChatGPT, [GitHub Copilot](https://github.com/features/copilot) y Grok con un plan SuperGrok o X Premium.
-
-#### Proveedores autoalojados
-
-Ollama y LM Studio, en sus direcciones locales o en una URL base que definas, y un punto de conexión compatible con OpenAI en su URL base.
+- **Windows 10/11 de 64 bits** es la plataforma de desarrollo y prueba de este fork. El código heredado de Koharu también compila para macOS (Apple silicon) y Linux, pero las funciones del fork no están probadas ahí.
+- Una GPU ayuda mucho: CUDA, ROCm/HIP o Vulkan para los modelos heredados, y cualquier GPU DirectX 12 para la etapa Restaurar (DirectML). Sin GPU, todo funciona en CPU, más lento.
+- Espacio en disco para los modelos que descargues bajo demanda (OCR, traducción, restauración).
 
 ## Instalación
 
-Descarga las compilaciones de lanzamiento desde la [página de lanzamientos de Koharu](https://github.com/koharu-rs/koharu/releases/latest). Los [requisitos de instalación y el primer arranque](https://koharu.rs/installation) varían según el sistema operativo.
+Descarga el instalador de Windows desde la [página de lanzamientos de ComicEditor](https://github.com/paconaranjo/ComicEditor/releases). Recuerda que son versiones **pre-release**: preliminares y no listas para producción.
 
-Hay compilaciones para Windows (x64), macOS (Apple silicon) y Linux (x86-64 y ARM64).
+Si ya usabas Koharu, al primer arranque ComicEditor migra tus modelos, configuración y claves a su propia carpeta de datos; cierra Koharu antes de ese primer arranque.
 
-### WinGet
+## Uso básico
 
-Instala en Windows con [winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/):
+1. Crea un proyecto desde las páginas del cómic (imágenes, comprimido o PDF).
+2. En **Ejecutar**, elige las etapas: Restaurar (opcional), Detectar, OCR, Traducir y Rellenar, para la página seleccionada o todo el proyecto.
+3. Revisa el resultado en el panel **Guion**: corrige el OCR y la traducción, usa el glosario y la memoria de la serie, marca dudosos y aprueba bloques.
+4. Ajusta el texto en el lienzo y exporta: imagen aplanada, CBZ/PDF o PSD por capas para Photoshop.
 
-```bash
-winget install --id mayocream.koharu
-```
+## Compilar desde el código
 
-### Homebrew
-
-Instala en macOS con [Homebrew](https://brew.sh/):
-
-```bash
-brew install --cask koharu
-```
-
-## Solución de problemas
-
-Los errores de arranque, ejecución, modelos y proveedores se tratan en [Solución de problemas](https://koharu.rs/reference/troubleshooting). La aplicación escribe un archivo de registro con sus mensajes INFO y superiores; su ubicación está en [Formatos y datos](https://koharu.rs/reference/data#logs). Define `RUST_LOG` como `debug` o `trace` para registros detallados en una terminal:
-
-```bash
-# macOS / Linux
-RUST_LOG=debug koharu
-# Windows (PowerShell)
-$env:RUST_LOG="debug"; koharu.exe
-```
-
-## Desarrollo
-
-Las dependencias de plataforma y los comandos de validación para compilaciones locales están en [Configuración de desarrollo](https://koharu.rs/development/setup).
-
-### Requisitos previos
+Requisitos previos:
 
 - [Rust](https://www.rust-lang.org/tools/install) 1.97.1 o posterior (edición Rust 2024)
 - [Bun](https://bun.sh/) 1.3.14 o posterior
-- [LLVM](https://llvm.org/) 22.1.8 o posterior
+- [LLVM](https://llvm.org/) 22.1.8 o posterior (con `clang-cl` en Windows)
 - [CMake](https://cmake.org/) y [Ninja](https://ninja-build.org/) en Windows
 - [NASM](https://www.nasm.us/) en x86-64
 
-### Instalar dependencias
-
 ```bash
-bun install
+bun install     # dependencias
+bun dev         # desarrollo
+bun run build   # build de release con instaladores
 ```
 
-### Desarrollo
+El ejecutable se escribe en `target/release`. Para compilar solo el `.exe`, sin instaladores: `bun run build -- --no-bundle`. La primera vez, `bun run fetch:ort` descarga ONNX Runtime con DirectML para la etapa Restaurar.
 
-```bash
-bun dev
-```
+## Licencias de los modelos
 
-### Compilar
+ComicEditor no incluye los modelos: se descargan bajo demanda y cada uno conserva su licencia. En particular:
 
-```bash
-bun run build
-```
+- **2x AnimeSharpV3** y **4x UltraSharp**: CC BY-NC-SA 4.0 — **uso no comercial**. El selector de Restaurar lo indica antes de descargarlos.
+- **1xDeJPG** y **Bendel Halftone**: CC BY 4.0.
+- **Surya OCR 2.5**: licencia modificada OpenRAIL-M, con límites para uso comercial.
+- Los demás modelos (detección, OCR manga, relleno y LLM) se rigen por las licencias de sus autores; revisa la ficha de cada modelo antes de un uso comercial.
 
-El ejecutable se escribe en `target/release`.
+## Créditos
 
-## Patrocinio
+ComicEditor es un fork de [Koharu](https://github.com/koharu-rs/koharu), creado por **Mayo Takanashi** y sus colaboradores. Todo el mérito de la base —detección, OCR manga, relleno, lienzo, maquetación y exportación— es suyo.
 
-Si Koharu te resulta útil en tu flujo de trabajo, considera patrocinar el proyecto original.
+Si Koharu te resulta útil, considera patrocinar el proyecto original:
 
 - [GitHub Sponsors](https://github.com/sponsors/mayocream)
 - [Patreon](https://www.patreon.com/mayocream)
-
-![patrocinadores](./.github/sponsorkit/sponsors.svg)
-
-## Colaboradores ❤️
-
-¡Gracias a todos los colaboradores que han ayudado a mejorar Koharu!
-
-<a href="https://github.com/koharu-rs/koharu/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=koharu-rs/koharu" />
-</a>
 
 ## Licencia
 
