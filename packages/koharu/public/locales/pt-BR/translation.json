@@ -607,7 +607,8 @@
       "keyboard": "Teclado",
       "pipeline": "Pipeline",
       "providers": "Provedores",
-      "typesetting": "Renderizador"
+      "typesetting": "Renderizador",
+      "fonts": "Fonts"
     },
     "title": "Configurações",
     "typesetting": {
@@ -620,6 +621,32 @@
       "styles": "Estilos",
       "stylesDescription": "Uma tradução segue o estilo da fonte do original. Um estilo deixado em Padrão usa a fonte de Antique no mesmo sistema de escrita.",
       "title": "Renderizador"
+    },
+    "fonts": {
+      "title": "Fonts",
+      "description": "System, catalog and imported fonts. Imported ones live in ComicEditor's folder, without installing in the system; only those can be deleted here.",
+      "search": "Search…",
+      "filter": "Filter",
+      "filters": {
+        "all": "All",
+        "system": "System",
+        "catalog": "Catalog",
+        "imported": "Imported",
+        "hidden": "Hidden"
+      },
+      "sources": {
+        "system": "System",
+        "catalog": "Catalog",
+        "imported": "Imported"
+      },
+      "import": "Import…",
+      "openFolder": "Open folder",
+      "refresh": "Refresh",
+      "favorite": "Favorite",
+      "hide": "Hide",
+      "delete": "Delete",
+      "deleteConfirm": "Delete the imported font {{name}}?",
+      "empty": "No font matches."
     }
   },
   "start": {
@@ -835,8 +862,8 @@
     "previewNote": "With one page selected, a before/after slider appears before detection. A whole project applies directly. The original stays intact under the restored base layer.",
     "previewTitle": "Restoration preview",
     "previewSlider": "Before/after",
-        "previewZoomReset": "Redefinir zoom",
-"before": "Before",
+    "previewZoomReset": "Redefinir zoom",
+    "before": "Before",
     "after": "After",
     "apply": "Apply",
     "discard": "Discard",

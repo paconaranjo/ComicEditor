@@ -83,6 +83,8 @@ pub(super) fn preview(family: &Family) -> Result<Vec<u8>> {
 pub(super) fn listed(family: &Family) -> FontFamily {
     FontFamily {
         name: family.name.clone(),
+        source: "catalog".to_owned(),
+        file: None,
         faces: family
             .faces
             .iter()

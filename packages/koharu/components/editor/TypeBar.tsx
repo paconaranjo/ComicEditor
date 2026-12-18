@@ -659,6 +659,8 @@ function placeholderFamily(name: string): FontFamily {
   return {
     name,
     faces: [{ post_script_name: name, weight: 400, weight_range: null, italic: false }],
+    source: 'system',
+    file: null,
   }
 }
 

@@ -607,7 +607,8 @@
       "keyboard": "키보드",
       "pipeline": "파이프라인",
       "providers": "제공자",
-      "typesetting": "렌더러"
+      "typesetting": "렌더러",
+      "fonts": "Fonts"
     },
     "title": "설정",
     "typesetting": {
@@ -620,6 +621,32 @@
       "styles": "서체",
       "stylesDescription": "번역문은 원문의 서체를 따릅니다. 기본값으로 둔 서체는 같은 문자 체계의 안티크체 글꼴을 씁니다.",
       "title": "렌더러"
+    },
+    "fonts": {
+      "title": "Fonts",
+      "description": "System, catalog and imported fonts. Imported ones live in ComicEditor's folder, without installing in the system; only those can be deleted here.",
+      "search": "Search…",
+      "filter": "Filter",
+      "filters": {
+        "all": "All",
+        "system": "System",
+        "catalog": "Catalog",
+        "imported": "Imported",
+        "hidden": "Hidden"
+      },
+      "sources": {
+        "system": "System",
+        "catalog": "Catalog",
+        "imported": "Imported"
+      },
+      "import": "Import…",
+      "openFolder": "Open folder",
+      "refresh": "Refresh",
+      "favorite": "Favorite",
+      "hide": "Hide",
+      "delete": "Delete",
+      "deleteConfirm": "Delete the imported font {{name}}?",
+      "empty": "No font matches."
     }
   },
   "start": {
@@ -835,8 +862,8 @@
     "previewNote": "With one page selected, a before/after slider appears before detection. A whole project applies directly. The original stays intact under the restored base layer.",
     "previewTitle": "Restoration preview",
     "previewSlider": "Before/after",
-        "previewZoomReset": "확대/축소 초기화",
-"before": "Before",
+    "previewZoomReset": "확대/축소 초기화",
+    "before": "Before",
     "after": "After",
     "apply": "Apply",
     "discard": "Discard",

@@ -607,7 +607,8 @@
       "keyboard": "Klavye",
       "pipeline": "İşlem hattı",
       "providers": "Sağlayıcılar",
-      "typesetting": "Oluşturucu"
+      "typesetting": "Oluşturucu",
+      "fonts": "Fonts"
     },
     "title": "Ayarlar",
     "typesetting": {
@@ -620,6 +621,32 @@
       "styles": "Stiller",
       "stylesDescription": "Bir çeviri, kaynağının yazı tipinin stilini alır. Varsayılan bırakılan bir stil, aynı yazı sistemindeki Antika'nın yazı tipini alır.",
       "title": "Oluşturucu"
+    },
+    "fonts": {
+      "title": "Fonts",
+      "description": "System, catalog and imported fonts. Imported ones live in ComicEditor's folder, without installing in the system; only those can be deleted here.",
+      "search": "Search…",
+      "filter": "Filter",
+      "filters": {
+        "all": "All",
+        "system": "System",
+        "catalog": "Catalog",
+        "imported": "Imported",
+        "hidden": "Hidden"
+      },
+      "sources": {
+        "system": "System",
+        "catalog": "Catalog",
+        "imported": "Imported"
+      },
+      "import": "Import…",
+      "openFolder": "Open folder",
+      "refresh": "Refresh",
+      "favorite": "Favorite",
+      "hide": "Hide",
+      "delete": "Delete",
+      "deleteConfirm": "Delete the imported font {{name}}?",
+      "empty": "No font matches."
     }
   },
   "start": {
@@ -835,8 +862,8 @@
     "previewNote": "With one page selected, a before/after slider appears before detection. A whole project applies directly. The original stays intact under the restored base layer.",
     "previewTitle": "Restoration preview",
     "previewSlider": "Before/after",
-        "previewZoomReset": "Yakınlaştırmayı sıfırla",
-"before": "Before",
+    "previewZoomReset": "Yakınlaştırmayı sıfırla",
+    "before": "Before",
     "after": "After",
     "apply": "Apply",
     "discard": "Discard",

@@ -4,10 +4,14 @@ import { observeElementRect, useVirtualizer } from '@tanstack/react-virtual'
 import { Star } from 'lucide-react'
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
-import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
 
 import { PickerSearch } from '@/components/controls/PickerSearch'
+import {
+  normalizeFontName,
+  useFavoriteFonts,
+  useHiddenFonts,
+  visibleFontFamilies,
+} from '@/lib/fonts'
 import { useFontPreview } from '@/lib/queries'
 import type { FontFamily } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
@@ -28,34 +32,6 @@ import { cn } from '@koharu/ui/lib/utils'
 
 const rowHeight = 38
 const listHeight = 248
-
-/** The families starred as favorites, by normalized name, and whether the picker lists only them,
- * as Photoshop's font menu keeps favorites and its Show Favorite Fonts filter. Every picker shares
- * them, and the interface keeps them in its browser profile, as it does the editor's panel widths. */
-const useFavoriteFonts = create<{
-  favorites: string[]
-  only: boolean
-  toggle: (family: string) => void
-  showOnly: (only: boolean) => void
-}>()(
-  persist(
-    (set) => ({
-      favorites: [],
-      only: false,
-      toggle: (family) =>
-        set(({ favorites }) => {
-          const name = normalizeFontName(family)
-          return {
-            favorites: favorites.includes(name)
-              ? favorites.filter((favorite) => favorite !== name)
-              : [...favorites, name],
-          }
-        }),
-      showOnly: (only) => set({ only }),
-    }),
-    { name: 'favorite-fonts' },
-  ),
-)
 
 /** Picks a font family, each shown in its own face: a search line that matches a family's name or
  * any of its faces' PostScript names, and a star beside it that lists only the favorites, then the
@@ -101,13 +77,15 @@ export function FontPicker({
     [orderedFamilies, value],
   )
   const { favorites, only, showOnly } = useFavoriteFonts()
-  const listed = useMemo(
-    () =>
-      only
-        ? orderedFamilies.filter((family) => favorites.includes(normalizeFontName(family.name)))
-        : orderedFamilies,
-    [only, favorites, orderedFamilies],
-  )
+  const { hidden } = useHiddenFonts()
+  // The families hidden in the fonts preferences stay out, except the chosen one, whose
+  // name the picker still shows and can keep.
+  const listed = useMemo(() => {
+    const visible = visibleFontFamilies(orderedFamilies, hidden, value)
+    return only
+      ? visible.filter((family) => favorites.includes(normalizeFontName(family.name)))
+      : visible
+  }, [only, favorites, hidden, orderedFamilies, value])
 
   return (
     <Combobox<FontFamily>
@@ -360,6 +338,3 @@ function FontPreviewLabel({ family, className }: { family: FontFamily; className
   )
 }
 
-function normalizeFontName(value: string): string {
-  return value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
-}
