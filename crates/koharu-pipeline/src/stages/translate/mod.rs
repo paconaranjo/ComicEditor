@@ -270,10 +270,7 @@ fn remembered(project: &Project, target: &LanguageIdentifier) -> Vec<MemoryEntry
             {
                 continue;
             }
-            let (source, target) = (
-                block.source.content.text(),
-                translation.content.text(),
-            );
+            let (source, target) = (block.source.content.text(), translation.content.text());
             if !source.trim().is_empty()
                 && !target.trim().is_empty()
                 && normalized(&source) != normalized(&target)
@@ -354,43 +351,43 @@ pub(crate) async fn translate(
     let translations: Vec<String> = if asked.is_empty() {
         known.into_iter().map(Option::unwrap_or_default).collect()
     } else {
-    let model = match key(Stage::Translate, config) {
-        // A local model loads on the GPU thread, which only hands it over:
-        // its engine runs on a thread of its own, so the turn waits off the
-        // GPU thread, and the other stages go on.
-        Some(key) => {
-            let (reference, images) = (translator.model.clone(), translator.vision);
-            task.inference(&[member], move |models| {
-                let model = models.get(&key, |_| model::load(&reference, images))?;
-                Ok(DynModel::clone(model))
-            })
-            .await?
-        }
-        None => {
-            task.started(&[member]);
-            conversation.hosted(&translator).await?
-        }
-    };
-    let system = system(&translator, &page.glossary, &page.memory, &asked)?;
-    let turn = Turn::new(
-        system,
-        target_lang(&translator.target),
-        &asked,
-        page.image.as_deref(),
-        translator.reasoning,
-    );
-    let answer = turn
-        .take(conversation, &page.history, &model)
-        .instrument(info_span!("llm", texts = asked.len()));
-    let answer = tokio::select! {
-        answer = answer => answer?,
-        () = member.cancel.cancelled() => return Err(Stopped.into()),
-    };
-    let mut answer = answer.into_iter();
-    known
-        .into_iter()
-        .map(|known| known.unwrap_or_else(|| answer.next().unwrap_or_default()))
-        .collect()
+        let model = match key(Stage::Translate, config) {
+            // A local model loads on the GPU thread, which only hands it over:
+            // its engine runs on a thread of its own, so the turn waits off the
+            // GPU thread, and the other stages go on.
+            Some(key) => {
+                let (reference, images) = (translator.model.clone(), translator.vision);
+                task.inference(&[member], move |models| {
+                    let model = models.get(&key, |_| model::load(&reference, images))?;
+                    Ok(DynModel::clone(model))
+                })
+                .await?
+            }
+            None => {
+                task.started(&[member]);
+                conversation.hosted(&translator).await?
+            }
+        };
+        let system = system(&translator, &page.glossary, &page.memory, &asked)?;
+        let turn = Turn::new(
+            system,
+            target_lang(&translator.target),
+            &asked,
+            page.image.as_deref(),
+            translator.reasoning,
+        );
+        let answer = turn
+            .take(conversation, &page.history, &model)
+            .instrument(info_span!("llm", texts = asked.len()));
+        let answer = tokio::select! {
+            answer = answer => answer?,
+            () = member.cancel.cancelled() => return Err(Stopped.into()),
+        };
+        let mut answer = answer.into_iter();
+        known
+            .into_iter()
+            .map(|known| known.unwrap_or_else(|| answer.next().unwrap_or_default()))
+            .collect()
     };
     // The project's persistent corrections settle each translation as it
     // lands, the memory's and the glossary's included, before it is placed
@@ -684,7 +681,8 @@ mod tests {
 
     #[test]
     fn instructions_follow_the_whole_template() {
-        let template = system(&TranslatorConfig::default(), &[], &[], &[]).expect("English names it");
+        let template =
+            system(&TranslatorConfig::default(), &[], &[], &[]).expect("English names it");
         let config = TranslatorConfig {
             instructions: indoc! {"
 
@@ -729,9 +727,12 @@ mod tests {
             },
         ];
         let texts = vec!["Abe, look at TITAN!".to_owned()];
-        let prompt = system(&TranslatorConfig::default(), &glossary, &[], &texts)
-            .expect("English names it");
-        assert!(prompt.contains(r#"- Translate "Abe" as "Abejorro"."#), "{prompt}");
+        let prompt =
+            system(&TranslatorConfig::default(), &glossary, &[], &texts).expect("English names it");
+        assert!(
+            prompt.contains(r#"- Translate "Abe" as "Abejorro"."#),
+            "{prompt}"
+        );
         assert!(
             prompt.contains(r#"- Keep "TITAN" exactly as written"#),
             "{prompt}"
@@ -763,8 +764,8 @@ mod tests {
         assert_eq!(memory_exact(&memory, "Wait for us!"), None);
         // A near line reaches the prompt; an unrelated page's doesn't.
         let texts = vec!["The train leaves at noon".to_owned()];
-        let prompt = system(&TranslatorConfig::default(), &[], &memory, &texts)
-            .expect("English names it");
+        let prompt =
+            system(&TranslatorConfig::default(), &[], &memory, &texts).expect("English names it");
         assert!(prompt.contains("El tren sale al amanecer"), "{prompt}");
         assert!(!prompt.contains("Espérame"), "{prompt}");
         // Recording replaces a source's entry and keeps the newest last.

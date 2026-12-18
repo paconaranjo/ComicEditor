@@ -7,17 +7,93 @@
 /// word) is applied, so real words stay intact.
 const WORDS: &[&str] = &[
     // English
-    "a", "an", "and", "as", "at", "be", "been", "book", "but", "by", "comic", "creator",
-    "credits", "direction", "editor", "for", "from", "has", "he", "her", "his", "in", "is",
-    "issue", "it", "its", "motion", "of", "on", "ongoing", "or", "picture", "publisher",
-    "series", "she", "story", "such", "that", "the", "their", "they", "this", "to", "trek",
-    "was", "were", "when", "who", "with", "writer", "writing",
+    "a",
+    "an",
+    "and",
+    "as",
+    "at",
+    "be",
+    "been",
+    "book",
+    "but",
+    "by",
+    "comic",
+    "creator",
+    "credits",
+    "direction",
+    "editor",
+    "for",
+    "from",
+    "has",
+    "he",
+    "her",
+    "his",
+    "in",
+    "is",
+    "issue",
+    "it",
+    "its",
+    "motion",
+    "of",
+    "on",
+    "ongoing",
+    "or",
+    "picture",
+    "publisher",
+    "series",
+    "she",
+    "story",
+    "such",
+    "that",
+    "the",
+    "their",
+    "they",
+    "this",
+    "to",
+    "trek",
+    "was",
+    "were",
+    "when",
+    "who",
+    "with",
+    "writer",
+    "writing",
     // Spanish
-    "con", "de", "del", "el", "en", "es", "historia", "la", "las", "los", "por", "que", "su",
-    "un", "una", "y",
+    "con",
+    "de",
+    "del",
+    "el",
+    "en",
+    "es",
+    "historia",
+    "la",
+    "las",
+    "los",
+    "por",
+    "que",
+    "su",
+    "un",
+    "una",
+    "y",
     // French
-    "au", "aux", "avec", "dans", "des", "du", "est", "et", "histoire", "la", "le", "les",
-    "par", "pour", "qui", "sur", "un", "une",
+    "au",
+    "aux",
+    "avec",
+    "dans",
+    "des",
+    "du",
+    "est",
+    "et",
+    "histoire",
+    "la",
+    "le",
+    "les",
+    "par",
+    "pour",
+    "qui",
+    "sur",
+    "un",
+    "une",
 ];
 
 fn is_word(word: &str) -> bool {
@@ -69,7 +145,9 @@ fn split_glued(token: &str) -> String {
     let mut best: Option<usize> = None;
     for (index, _) in core.char_indices().skip(2) {
         let (left, right) = (&lower[..index], &lower[index..]);
-        if is_word(right) && (is_word(left) || core[..index].chars().next().is_some_and(char::is_uppercase)) {
+        if is_word(right)
+            && (is_word(left) || core[..index].chars().next().is_some_and(char::is_uppercase))
+        {
             best = Some(index);
         }
     }
@@ -87,7 +165,10 @@ pub(super) fn clean(text: &str) -> String {
         .map(|token| {
             // `Lanterns#8` → `Lanterns #8`; `)at` → `) at`.
             let token = match token.find('#') {
-                Some(index) if index > 0 && token[index + 1..].starts_with(|c: char| c.is_ascii_digit()) => {
+                Some(index)
+                    if index > 0
+                        && token[index + 1..].starts_with(|c: char| c.is_ascii_digit()) =>
+                {
                     format!("{} {}", &token[..index], &token[index..])
                 }
                 _ => token.to_owned(),

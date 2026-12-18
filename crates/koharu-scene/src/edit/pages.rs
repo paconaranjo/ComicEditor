@@ -257,9 +257,17 @@ impl Run<'_, '_> {
             .collect::<Result<_>>()?;
         let decoded = tiles::decode(&stored, format)?;
         let side = i64::from(tiles::Tile::SIZE);
-        let left = decoded.iter().map(|t| i64::from(t.x) * side).min().unwrap_or(0)
+        let left = decoded
+            .iter()
+            .map(|t| i64::from(t.x) * side)
+            .min()
+            .unwrap_or(0)
             + i64::from(offset.x);
-        let top = decoded.iter().map(|t| i64::from(t.y) * side).min().unwrap_or(0)
+        let top = decoded
+            .iter()
+            .map(|t| i64::from(t.y) * side)
+            .min()
+            .unwrap_or(0)
             + i64::from(offset.y);
         let right = decoded
             .iter()

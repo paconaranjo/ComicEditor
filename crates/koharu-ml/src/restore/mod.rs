@@ -146,8 +146,8 @@ impl Restore {
         let mut steps = Vec::with_capacity(chain.len());
         let mut provider = "CPU";
         for (model, path) in chain.iter().zip(paths) {
-            let (session, used) = session(&path)
-                .with_context(|| format!("couldn't load {}", model.id()))?;
+            let (session, used) =
+                session(&path).with_context(|| format!("couldn't load {}", model.id()))?;
             provider = used;
             steps.push((*model, Mutex::new(session)));
         }
@@ -301,7 +301,9 @@ fn run_tiled(
     let mut out = RgbaImage::new(out_width, out_height);
     // Alpha rides along untouched but for the resize.
     let alpha = image::imageops::resize(
-        &image::GrayImage::from_fn(width, height, |x, y| image::Luma([image.get_pixel(x, y)[3]])),
+        &image::GrayImage::from_fn(width, height, |x, y| {
+            image::Luma([image.get_pixel(x, y)[3]])
+        }),
         out_width,
         out_height,
         FilterType::Lanczos3,
@@ -328,7 +330,10 @@ fn tile_starts(length: u32) -> Vec<u32> {
         return vec![0];
     }
     let step = TILE - OVERLAP;
-    let mut starts: Vec<u32> = (0..).map(|i| i * step).take_while(|&s| s + TILE < length).collect();
+    let mut starts: Vec<u32> = (0..)
+        .map(|i| i * step)
+        .take_while(|&s| s + TILE < length)
+        .collect();
     starts.push(length - TILE);
     starts
 }
@@ -369,7 +374,11 @@ fn blend(
         if oy >= out_height {
             break;
         }
-        let wy = ramp(y, tile.height(), top > 0 || top + tile.height() < out_height);
+        let wy = ramp(
+            y,
+            tile.height(),
+            top > 0 || top + tile.height() < out_height,
+        );
         for x in 0..tile.width() {
             let ox = left + x;
             if ox >= out_width {
@@ -397,15 +406,12 @@ fn run_tile(
     let mut input = vec![0f32; 3 * side * side];
     for (x, y, pixel) in tile.enumerate_pixels() {
         for c in 0..3 {
-            input[c * side * side + (y as usize) * side + x as usize] =
-                f32::from(pixel[c]) / 255.0;
+            input[c * side * side + (y as usize) * side + x as usize] = f32::from(pixel[c]) / 255.0;
         }
     }
-    let tensor = ort::value::Tensor::from_array((
-        [1usize, 3, side, side],
-        input.into_boxed_slice(),
-    ))
-    .map_err(|error| anyhow::anyhow!("{error}"))?;
+    let tensor =
+        ort::value::Tensor::from_array(([1usize, 3, side, side], input.into_boxed_slice()))
+            .map_err(|error| anyhow::anyhow!("{error}"))?;
     let mut session = session
         .lock()
         .map_err(|_| anyhow::anyhow!("restore session lock poisoned"))?;
@@ -433,7 +439,11 @@ fn run_tile(
             let channel = |c: usize| {
                 (data[c * out_w * out_h + y * out_w + x].clamp(0.0, 1.0) * 255.0).round() as u8
             };
-            out.put_pixel(x as u32, y as u32, Rgba([channel(0), channel(1), channel(2), 255]));
+            out.put_pixel(
+                x as u32,
+                y as u32,
+                Rgba([channel(0), channel(1), channel(2), 255]),
+            );
         }
     }
     Ok(out)

@@ -243,17 +243,19 @@ fn text_lines(image: &DynamicImage) -> Vec<GrayImage> {
 /// dark text on light ground.
 fn crop_line(gray: &GrayImage, top: u32, bottom: u32, median: u8) -> GrayImage {
     let width = gray.width();
-    let ink_column = |x: u32| {
-        (top..bottom).any(|y| gray.get_pixel(x, y)[0].abs_diff(median) > 48)
-    };
-    let left = (0..width).find(|x| ink_column(*x)).unwrap_or(0).saturating_sub(4);
+    let ink_column = |x: u32| (top..bottom).any(|y| gray.get_pixel(x, y)[0].abs_diff(median) > 48);
+    let left = (0..width)
+        .find(|x| ink_column(*x))
+        .unwrap_or(0)
+        .saturating_sub(4);
     let right = (0..width)
         .rev()
         .find(|x| ink_column(*x))
         .map_or(width, |x| (x + 5).min(width));
     let top = top.saturating_sub(2);
     let bottom = (bottom + 2).min(gray.height());
-    let mut line = image::imageops::crop_imm(gray, left, top, right - left, bottom - top).to_image();
+    let mut line =
+        image::imageops::crop_imm(gray, left, top, right - left, bottom - top).to_image();
     if median < 128 {
         image::imageops::invert(&mut line);
     }
@@ -280,7 +282,13 @@ mod tests {
     fn space_is_the_last_class() {
         // The latin dictionary has no space entry; the model's last class
         // is space and must decode, not glue words together.
-        let dictionary = with_space(vec!["B".into(), "o".into(), "r".into(), "n".into(), "i".into()]);
+        let dictionary = with_space(vec![
+            "B".into(),
+            "o".into(),
+            "r".into(),
+            "n".into(),
+            "i".into(),
+        ]);
         assert_eq!(dictionary.last().map(String::as_str), Some(" "));
         // B o r n space i n, blank-separated where a class repeats.
         let classes = dictionary.len() + 1;
@@ -289,7 +297,10 @@ mod tests {
         for (step, class) in sequence.into_iter().enumerate() {
             data[step * classes + class] = 1.0;
         }
-        assert_eq!(ctc_decode(&data, sequence.len(), classes, &dictionary), "Born in");
+        assert_eq!(
+            ctc_decode(&data, sequence.len(), classes, &dictionary),
+            "Born in"
+        );
         // A dictionary that already carries space is left alone.
         assert_eq!(with_space(dictionary.clone()), dictionary);
     }

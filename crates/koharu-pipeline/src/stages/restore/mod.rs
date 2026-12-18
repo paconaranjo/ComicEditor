@@ -40,9 +40,7 @@ impl RestorePreset {
     fn chain(self) -> Option<Vec<RestoreModel>> {
         match self {
             Self::Clean => Some(vec![RestoreModel::Dejpg]),
-            Self::CleanScaleComic => {
-                Some(vec![RestoreModel::Dejpg, RestoreModel::AnimeSharp])
-            }
+            Self::CleanScaleComic => Some(vec![RestoreModel::Dejpg, RestoreModel::AnimeSharp]),
             Self::ScalePhoto => Some(vec![RestoreModel::UltraSharp]),
             Self::Custom => None,
         }
@@ -110,9 +108,8 @@ impl RestorerConfig {
         match cap {
             Some(cap) if native.width > cap => Size {
                 width: cap,
-                height: ((f64::from(native.height) * f64::from(cap)
-                    / f64::from(native.width))
-                .round() as u32)
+                height: ((f64::from(native.height) * f64::from(cap) / f64::from(native.width))
+                    .round() as u32)
                     .max(1),
             },
             _ => native,
@@ -123,10 +120,7 @@ impl RestorerConfig {
 pub(crate) async fn restore(task: &Task, config: &PipelineConfig) -> anyhow::Result<()> {
     let restorer = config.restorer.clone();
     let chain = restorer.chain();
-    anyhow::ensure!(
-        !chain.is_empty(),
-        "the restore chain is empty; add a model"
-    );
+    anyhow::ensure!(!chain.is_empty(), "the restore chain is empty; add a model");
     let members = task.members.clone();
     let read = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
         let mut read = Vec::new();
@@ -144,7 +138,10 @@ pub(crate) async fn restore(task: &Task, config: &PipelineConfig) -> anyhow::Res
     let (members, originals): (Vec<Member>, Vec<Arc<DynamicImage>>) = read.into_iter().unzip();
     let key = key(Stage::Restore, config).expect("a restorer is Koharu's");
     let events = task.events.clone();
-    let places: Vec<_> = members.iter().map(|member| (member.run, member.page)).collect();
+    let places: Vec<_> = members
+        .iter()
+        .map(|member| (member.run, member.page))
+        .collect();
     let restored = task
         .inference(&members.iter().collect::<Vec<_>>(), move |models| {
             // Say so while the chain downloads or loads: that can take as
@@ -165,17 +162,21 @@ pub(crate) async fn restore(task: &Task, config: &PipelineConfig) -> anyhow::Res
                 .zip(&places)
                 .map(|(original, (run, page))| {
                     let provider = restore.provider();
-                    let ran = restore.inference_reporting(original, &mut |model, done, total| {
-                        events.send(Event::Progress {
-                            run: *run,
-                            page: *page,
-                            stage: Stage::Restore,
-                            completed: done,
-                            total,
-                            detail: format!("{} \u{b7} {provider}", model.id()),
-                        });
-                    })?;
-                    Ok(fit(&ran, restorer.target_size(original.width(), original.height())))
+                    let ran =
+                        restore.inference_reporting(original, &mut |model, done, total| {
+                            events.send(Event::Progress {
+                                run: *run,
+                                page: *page,
+                                stage: Stage::Restore,
+                                completed: done,
+                                total,
+                                detail: format!("{} \u{b7} {provider}", model.id()),
+                            });
+                        })?;
+                    Ok(fit(
+                        &ran,
+                        restorer.target_size(original.width(), original.height()),
+                    ))
                 })
                 .collect::<anyhow::Result<Vec<RgbaImage>>>()
         })
@@ -223,7 +224,8 @@ fn write(
         height: image.height(),
     };
     let mut bytes = Vec::new();
-    DynamicImage::ImageRgba8(image.clone()).write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)?;
+    DynamicImage::ImageRgba8(image.clone())
+        .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)?;
     let file = Hash::of(&bytes);
     let mut ops = vec![Op::AddFile { bytes }];
     let marked = |layer: &koharu_scene::Layer, mark: &str| {
@@ -266,11 +268,9 @@ fn write(
                 .and_then(|layer| {
                     let record = layer.attributes.get("restore")?.get("original")?;
                     let file = record.get("file")?.as_str()?.parse().ok()?;
-                    let region = record
-                        .get("region")
-                        .and_then(|region| {
-                            serde_json::from_value::<koharu_scene::Rect>(region.clone()).ok()
-                        });
+                    let region = record.get("region").and_then(|region| {
+                        serde_json::from_value::<koharu_scene::Rect>(region.clone()).ok()
+                    });
                     Some((file, region))
                 })
         });
@@ -303,10 +303,12 @@ fn write(
         ),
         (
             "licenses".to_owned(),
-            json!(chain
-                .iter()
-                .map(|model| model.license())
-                .collect::<Vec<_>>()),
+            json!(
+                chain
+                    .iter()
+                    .map(|model| model.license())
+                    .collect::<Vec<_>>()
+            ),
         ),
     ]);
     if let Some((file, region)) = original {

@@ -473,7 +473,10 @@ fn resizing_a_page_scales_layers_and_keeps_the_original() {
         panic!("not a block")
     };
     let bounds = block.source.bounds().expect("bounds");
-    assert_eq!((bounds.x0, bounds.y0, bounds.x1, bounds.y1), (16.0, 16.0, 48.0, 32.0));
+    assert_eq!(
+        (bounds.x0, bounds.y0, bounds.x1, bounds.y1),
+        (16.0, 16.0, 48.0, 32.0)
+    );
     // Undo restores the page and its background whole.
     session.undo().expect("undo").expect("a step");
     let project = session.project();

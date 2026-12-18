@@ -60,7 +60,10 @@ fn a_block_starts_as_text_with_no_translation() {
     assert!(matches!(frame, Frame::Box { .. }));
     assert_eq!(content.text(), "");
     assert_eq!(translation, None);
-    assert!(!approved && !doubtful && alternatives.is_empty(), "nothing reviewed yet");
+    assert!(
+        !approved && !doubtful && alternatives.is_empty(),
+        "nothing reviewed yet"
+    );
     assert!(mask.visible && cleanup.visible, "both parts start shown");
     // A misspelt field inside a part is refused, as beside a layer's kind.
     assert!(

@@ -246,12 +246,12 @@ const fold = (word: string) =>
     .replace(/œ/g, 'oe')
     .replace(/æ/g, 'ae')
 
-const vocabularies = new Map<SpellLanguage, { words: Set<string>; folded: Set<string> }>()
+const vocabularies = new Map<SpellLanguage, { words: Set<string> }>()
 function vocabulary(language: SpellLanguage) {
   let held = vocabularies.get(language)
   if (!held) {
     const words = new Set(CORE[language].split(/\s+/))
-    held = { words, folded: new Set([...words].map(fold)) }
+    held = { words }
     vocabularies.set(language, held)
   }
   return held
@@ -261,8 +261,10 @@ function vocabulary(language: SpellLanguage) {
  * allowing a plain plural or verb ending on a known stem. */
 function known(word: string, language: SpellLanguage, extra: Set<string>): boolean {
   const lower = word.toLocaleLowerCase()
-  const { words, folded } = vocabulary(language)
-  if (words.has(lower) || extra.has(lower) || folded.has(fold(lower))) return true
+  const { words } = vocabulary(language)
+  // An unaccented spelling of an accented word (`recu` for `reçu`) is not
+  // known: it is questioned below, with the accented form suggested.
+  if (words.has(lower) || extra.has(lower)) return true
   const endings =
     language === 'en'
       ? ['s', 'es', 'ed', 'ing', 'ly', "'s"]
