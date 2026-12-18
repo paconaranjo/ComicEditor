@@ -501,6 +501,7 @@
     "keyboard": {
       "biggerType": "放大字体",
       "description": "每只命令搭工具个键，一开始搭 Photoshop 一样。点一只键，再揿侬要换上去个键。",
+      "doubtfulNext": "标成功存疑并到下一只",
       "layers": "图层搭故事",
       "looserLeading": "放大行距",
       "looserTracking": "放大字距",
@@ -725,6 +726,7 @@
       "approved": "已批准",
       "markDoubtful": "标成功存疑",
       "unmarkDoubtful": "取消存疑标记",
+      "doubtfulLast": "搿是最后一只要检查个块。",
       "filter": "按状态筛选",
       "keepAlternative": "存为备选",
       "useAlternative": "用这个备选",

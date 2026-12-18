@@ -501,6 +501,7 @@
     "keyboard": {
       "biggerType": "フォントサイズを大きく",
       "description": "各コマンドとツールのキーです。初めは Photoshop と同じです。キーをクリックし、代わりに使うキーを押してください。",
+      "doubtfulNext": "疑問としてマークして次へ",
       "layers": "レイヤーとストーリー",
       "looserLeading": "行送りを広く",
       "looserTracking": "トラッキングを広く",
@@ -725,6 +726,7 @@
       "approved": "承認済み",
       "markDoubtful": "疑問としてマーク",
       "unmarkDoubtful": "疑問マークを外す",
+      "doubtfulLast": "レビューする最後のブロックでした。",
       "filter": "状態で絞り込む",
       "keepAlternative": "候補として保存",
       "useAlternative": "この候補を使う",

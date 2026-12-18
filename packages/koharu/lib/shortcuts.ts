@@ -55,6 +55,8 @@ export const commandKeys = {
   /** Photoshop's [ and ], the brush a step smaller and larger. */
   smallerBrush: 'BracketLeft',
   biggerBrush: 'BracketRight',
+  /** Story review: mark the current block doubtful and go to the next one to review. */
+  doubtfulNext: 'mod+shift+d',
 } as const
 
 /** Each tool's key, Photoshop's for its counterpart: the Move tool's V, the Direct Selection

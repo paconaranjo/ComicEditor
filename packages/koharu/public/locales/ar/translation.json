@@ -501,6 +501,7 @@
     "keyboard": {
       "biggerType": "تكبير حجم الخط",
       "description": "مفتاح كل أمر وأداة، وهي مفاتيح Photoshop في البداية. انقر على مفتاح، ثم اضغط المفتاح الذي تريد استخدامه بدلًا منه.",
+      "doubtfulNext": "وضع علامة شك والانتقال إلى التالي",
       "layers": "الطبقات والقصة",
       "looserLeading": "زيادة تباعد الأسطر",
       "looserTracking": "زيادة تتبع الأحرف",
@@ -725,6 +726,7 @@
       "approved": "معتمد",
       "markDoubtful": "وضع علامة شك",
       "unmarkDoubtful": "إزالة علامة الشك",
+      "doubtfulLast": "كان ذلك آخر كتلة للمراجعة.",
       "filter": "تصفية حسب الحالة",
       "keepAlternative": "حفظ كبديل",
       "useAlternative": "استخدام هذا البديل",

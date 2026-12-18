@@ -501,6 +501,7 @@
     "keyboard": {
       "biggerType": "放大字型",
       "description": "每個命令與工具的快速鍵，起初與 Photoshop 相同。按一下某個鍵，再按下要改用的鍵。",
+      "doubtfulNext": "標記為存疑並前往下一個",
       "layers": "圖層與故事",
       "looserLeading": "放大行距",
       "looserTracking": "放大字距",
@@ -725,6 +726,7 @@
       "approved": "已核准",
       "markDoubtful": "標記為存疑",
       "unmarkDoubtful": "取消存疑標記",
+      "doubtfulLast": "這是最後一個待檢查的區塊。",
       "filter": "依狀態篩選",
       "keepAlternative": "存為備選",
       "useAlternative": "使用此備選",

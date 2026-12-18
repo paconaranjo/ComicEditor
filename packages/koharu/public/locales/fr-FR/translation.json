@@ -501,6 +501,7 @@
     "keyboard": {
       "biggerType": "Augmenter la taille de police",
       "description": "La touche de chaque commande et de chaque outil, celles de Photoshop au départ. Cliquez sur une touche, puis appuyez sur celle à utiliser à la place.",
+      "doubtfulNext": "Marquer douteux et passer au suivant",
       "layers": "Calques et Histoire",
       "looserLeading": "Augmenter l’interlignage",
       "looserTracking": "Augmenter l’approche",
@@ -725,6 +726,7 @@
       "approved": "Approuvé",
       "markDoubtful": "Marquer douteux",
       "unmarkDoubtful": "Retirer le doute",
+      "doubtfulLast": "C’était le dernier bloc à relire.",
       "filter": "Filtrer par état",
       "keepAlternative": "Garder comme variante",
       "useAlternative": "Utiliser cette variante",

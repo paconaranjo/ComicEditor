@@ -501,6 +501,7 @@
     "keyboard": {
       "biggerType": "Yazı tipi boyutunu büyüt",
       "description": "Her komutun ve aracın tuşu; başlangıçta Photoshop'unkiler. Bir tuşa tıklayın, sonra yerine kullanılacak tuşa basın.",
+      "doubtfulNext": "Şüpheli işaretle ve sonrakine git",
       "layers": "Katmanlar ve Hikâye",
       "looserLeading": "Satır aralığını artır",
       "looserTracking": "Harf aralığını artır",
@@ -725,6 +726,7 @@
       "approved": "Onaylandı",
       "markDoubtful": "Şüpheli işaretle",
       "unmarkDoubtful": "Şüpheli işaretini kaldır",
+      "doubtfulLast": "İncelenecek son bloktu.",
       "filter": "Duruma göre filtrele",
       "keepAlternative": "Alternatif olarak sakla",
       "useAlternative": "Bu alternatifi kullan",

@@ -501,6 +501,7 @@
     "keyboard": {
       "biggerType": "Aumentar tamaño de fuente",
       "description": "La tecla de cada comando y herramienta, las de Photoshop para empezar. Haz clic en una tecla y pulsa la que quieras usar en su lugar.",
+      "doubtfulNext": "Marcar dudoso e ir al siguiente",
       "layers": "Capas y Guion",
       "looserLeading": "Aumentar interlineado",
       "looserTracking": "Aumentar tracking",
@@ -725,6 +726,7 @@
       "approved": "Aprobado",
       "markDoubtful": "Marcar dudoso",
       "unmarkDoubtful": "Desmarcar dudoso",
+      "doubtfulLast": "Era el último bloque por revisar.",
       "filter": "Filtrar por estado",
       "keepAlternative": "Guardar alternativa",
       "useAlternative": "Usar esta alternativa",

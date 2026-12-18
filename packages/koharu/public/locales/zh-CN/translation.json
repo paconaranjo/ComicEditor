@@ -501,6 +501,7 @@
     "keyboard": {
       "biggerType": "增大字体",
       "description": "每个命令和工具的快捷键，初始与 Photoshop 相同。点击一个键，再按下要改用的键。",
+      "doubtfulNext": "标记为存疑并转到下一个",
       "layers": "图层和故事",
       "looserLeading": "增大行距",
       "looserTracking": "增大字距",
@@ -725,6 +726,7 @@
       "approved": "已批准",
       "markDoubtful": "标记为存疑",
       "unmarkDoubtful": "取消存疑标记",
+      "doubtfulLast": "这是最后一个待检查的块。",
       "filter": "按状态筛选",
       "keepAlternative": "存为备选",
       "useAlternative": "使用此备选",
