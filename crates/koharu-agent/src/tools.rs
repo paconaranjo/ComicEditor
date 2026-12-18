@@ -532,7 +532,9 @@ pub(crate) fn refusal(schema: &Value, arguments: &Value) -> Option<String> {
 
 /// `T`'s schema with every subschema inlined: some providers refuse a tool
 /// schema that refers to definitions. It names no meta-schema, which a model
-/// has no use for and every tool would repeat.
+/// has no use for and every tool would repeat, and carries no titles: with
+/// the subschemas inlined, each one repeats its type's name, and the tools
+/// go with every request.
 pub fn schema<T: JsonSchema>() -> Value {
     let schema = SchemaSettings::draft2020_12()
         .with(|settings| {
@@ -541,7 +543,19 @@ pub fn schema<T: JsonSchema>() -> Value {
         })
         .into_generator()
         .into_root_schema_for::<T>();
-    serde_json::to_value(schema).unwrap_or_default()
+    let mut schema = serde_json::to_value(schema).unwrap_or_default();
+    fn untitle(value: &mut Value) {
+        match value {
+            Value::Object(map) => {
+                map.remove("title");
+                map.values_mut().for_each(untitle);
+            }
+            Value::Array(items) => items.iter_mut().for_each(untitle),
+            _ => {}
+        }
+    }
+    untitle(&mut schema);
+    schema
 }
 
 /// `drawn` as the model sees it: over white, scaled to `SIGHT`, as a JPEG in
