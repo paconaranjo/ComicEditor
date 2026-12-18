@@ -5,17 +5,8 @@ import { Eye, EyeOff, FolderOpen, RefreshCw, Star, Trash2, Upload } from 'lucide
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import {
-  PreferencePage,
-  PreferenceSection,
-} from '@/components/preferences/PreferenceFields'
-import {
-  fontSource,
-  normalizeFontName,
-  useFavoriteFonts,
-  useHiddenFonts,
-  type FontSource,
-} from '@/lib/fonts'
+import { PreferencePage, PreferenceSection } from '@/components/preferences/PreferenceFields'
+import { fontSource, normalizeFontName, useFavoriteFonts, useHiddenFonts } from '@/lib/fonts'
 import { fontsKey, queryClient } from '@/lib/queries'
 import { commands } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
@@ -34,9 +25,12 @@ export function FontsPreferences() {
   const [filter, setFilter] = useState<Filter>('all')
   const families = useQuery({ queryKey: fontsKey, queryFn: () => commands.listFonts() }).data ?? []
   const { favorites, toggle } = useFavoriteFonts()
-  const { hidden, toggle: toggleHidden } = useHiddenFonts()
+  const { hidden, toggleHidden } = useHiddenFonts()
   const refreshFonts = () => queryClient.invalidateQueries({ queryKey: fontsKey })
-  const importFonts = useMutation({ mutationFn: () => commands.importFonts(), onSettled: refreshFonts })
+  const importFonts = useMutation({
+    mutationFn: () => commands.importFonts(),
+    onSettled: refreshFonts,
+  })
   const deleteFont = useMutation({
     mutationFn: (file: string) => commands.deleteFont(file),
     onSettled: refreshFonts,
@@ -46,7 +40,7 @@ export function FontsPreferences() {
     const needle = normalizeFontName(query)
     return families
       .filter((family) => {
-        const source = fontSource(family) as FontSource
+        const source = fontSource(family)
         const isHidden = hidden.includes(normalizeFontName(family.name))
         if (filter === 'hidden' ? !isHidden : filter !== 'all' && source !== filter) return false
         return !needle || normalizeFontName(family.name).includes(needle)
@@ -76,10 +70,20 @@ export function FontsPreferences() {
               </option>
             ))}
           </select>
-          <Button type='button' size='sm' onClick={() => importFonts.mutate()} disabled={importFonts.isPending}>
+          <Button
+            type='button'
+            size='sm'
+            onClick={() => importFonts.mutate()}
+            disabled={importFonts.isPending}
+          >
             <Upload /> {t('settings.fonts.import')}
           </Button>
-          <Button type='button' size='sm' variant='outline' onClick={() => void commands.openFontsFolder()}>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            onClick={() => void commands.openFontsFolder()}
+          >
             <FolderOpen /> {t('settings.fonts.openFolder')}
           </Button>
           <Button type='button' size='sm' variant='outline' onClick={() => void refreshFonts()}>
@@ -89,20 +93,36 @@ export function FontsPreferences() {
         <div className='max-h-[480px] overflow-y-auto'>
           {listed.map((family) => {
             const name = normalizeFontName(family.name)
-            const source = fontSource(family) as FontSource
+            const source = fontSource(family)
             const isHidden = hidden.includes(name)
             const isFavorite = favorites.includes(name)
             return (
-              <div key={name} className='flex items-center gap-2 border-b border-border/60 py-1.5 text-[12px]'>
-                <button type='button' aria-label={t('settings.fonts.favorite')} onClick={() => toggle(family.name)}>
+              <div
+                key={name}
+                className='flex items-center gap-2 border-b border-border/60 py-1.5 text-[12px]'
+              >
+                <button
+                  type='button'
+                  aria-label={t('settings.fonts.favorite')}
+                  onClick={() => toggle(family.name)}
+                >
                   <Star className={isFavorite ? 'size-4 fill-current' : 'size-4'} />
                 </button>
                 <span className='min-w-0 flex-1 truncate'>{family.name}</span>
-                <span className='text-muted-foreground'>{t(`settings.fonts.sources.${source}`)}</span>
                 <span className='text-muted-foreground'>
-                  {family.faces.map((face) => face.weight).filter((w, i, a) => a.indexOf(w) === i).join(', ')}
+                  {t(`settings.fonts.sources.${source}`)}
                 </span>
-                <button type='button' aria-label={t('settings.fonts.hide')} onClick={() => toggleHidden(family.name)}>
+                <span className='text-muted-foreground'>
+                  {family.faces
+                    .map((face) => face.weight)
+                    .filter((w, i, a) => a.indexOf(w) === i)
+                    .join(', ')}
+                </span>
+                <button
+                  type='button'
+                  aria-label={t('settings.fonts.hide')}
+                  onClick={() => toggleHidden(family.name)}
+                >
                   {isHidden ? <EyeOff className='size-4' /> : <Eye className='size-4' />}
                 </button>
                 {source === 'imported' && family.file ? (
@@ -110,7 +130,9 @@ export function FontsPreferences() {
                     type='button'
                     aria-label={t('settings.fonts.delete')}
                     onClick={() => {
-                      if (window.confirm(t('settings.fonts.deleteConfirm', { name: family.name }))) {
+                      if (
+                        window.confirm(t('settings.fonts.deleteConfirm', { name: family.name }))
+                      ) {
                         deleteFont.mutate(family.file as string)
                       }
                     }}

@@ -14,14 +14,14 @@ export type FontSource = 'system' | 'catalog' | 'imported'
 /** A family as `listFonts` answers it. `source` and `file` are optional here so the
  * interface also reads a list from a desktop that predates them, which then counts every
  * family as a system one with no file to delete. */
-export type ManagedFontFamily = FontFamily & {
-  source?: FontSource
+export type ManagedFontFamily = Omit<FontFamily, 'source' | 'file'> & {
+  source?: string
   /** The imported file's name inside the fonts folder, what `deleteFont` takes. */
   file?: string | null
 }
 
 export function fontSource(family: ManagedFontFamily): FontSource {
-  return family.source ?? 'system'
+  return family.source === 'catalog' || family.source === 'imported' ? family.source : 'system'
 }
 
 /** A family's name as favorites and hidden fonts keep it, so case, spacing and Unicode
@@ -74,7 +74,9 @@ function readHiddenFonts(): string[] {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(hiddenFontsKey) ?? '[]')
     if (Array.isArray(stored)) {
-      hidden = [...new Set(stored.filter((name) => typeof name === 'string').map(normalizeFontName))]
+      hidden = [
+        ...new Set(stored.filter((name) => typeof name === 'string').map(normalizeFontName)),
+      ]
     }
   } catch {
     // A list that can't be read hides nothing, rather than breaking every picker.
