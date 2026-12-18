@@ -145,10 +145,12 @@ fn split_glued(token: &str) -> String {
     let mut best: Option<usize> = None;
     for (index, _) in core.char_indices().skip(2) {
         let (left, right) = (&lower[..index], &lower[index..]);
-        // A name-like left half starts capitalised but is not all capitals:
-        // `StarTrek` in `StarTrekseries` splits, `JOHNSON` stays whole.
+        // A name-like left half starts capitalised but is not all capitals,
+        // and only a longer known suffix splits it off: `StarTrek` in
+        // `StarTrekseries` splits, `JOHNSON` and `Andres` stay whole.
         let name_like = core[..index].chars().next().is_some_and(char::is_uppercase)
-            && core[..index].chars().any(char::is_lowercase);
+            && core[..index].chars().any(char::is_lowercase)
+            && right.chars().count() >= 4;
         if is_word(right) && (is_word(left) || name_like) {
             // The first boundary leaves the longest known suffix.
             best = Some(index);
