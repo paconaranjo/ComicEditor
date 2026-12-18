@@ -39,14 +39,14 @@ pub(crate) fn root() -> &'static Path {
             vec![cache.join("koharu").join("store")]
         };
         for old in olds {
-            if old != root {
-                if let Err(error) = koharu_config::migrate_dir(&old, &root) {
-                    tracing::error!(
-                        "couldn't move {} to {}: {error}",
-                        old.display(),
-                        root.display()
-                    );
-                }
+            if old != root
+                && let Err(error) = koharu_config::migrate_dir(&old, &root)
+            {
+                tracing::error!(
+                    "couldn't move {} to {}: {error}",
+                    old.display(),
+                    root.display()
+                );
             }
         }
         root
