@@ -298,6 +298,186 @@ fn recorded(memory: &[MemoryEntry], learned: Vec<MemoryEntry>) -> Vec<MemoryEntr
     kept.split_off(kept.len().saturating_sub(CAP))
 }
 
+/// Spanish opens its exclamations and questions, so a model answer that
+/// only closes them gets the matching `¡` or `¿` where the sentence
+/// starts, inside any quote, parenthesis, or dialogue dash opening it.
+/// A sentence already opened, or closing mixed `!?`, stays as written,
+/// and a leading ASCII mark is turned into the opening one.
+fn spanish_marks(target: &LanguageIdentifier, text: &str) -> String {
+    if target.language != language!("es") {
+        return text.to_owned();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut marked = String::with_capacity(text.len());
+    let mut start = 0;
+    while start < chars.len() {
+        let end = sentence_end(&chars, start);
+        mark_sentence(&chars[start..end], &mut marked);
+        start = end;
+    }
+    marked
+}
+
+/// Where the sentence starting at `start` ends: after its closing marks
+/// and any quote or parenthesis closing around them, or at a line break.
+fn sentence_end(chars: &[char], start: usize) -> usize {
+    let mut index = start;
+    while index < chars.len() {
+        match chars[index] {
+            '\n' => return index + 1,
+            '.' if abbreviation(chars, index) => {}
+            // A mark opening the sentence, as in `!Hola!`, ends nothing;
+            // the closing mark after its words does.
+            '!' | '?' if leading_mark(chars, start, index) => {
+                while index < chars.len() && matches!(chars[index], '!' | '?') {
+                    index += 1;
+                }
+                continue;
+            }
+            '.' | '!' | '?' | '…' => {
+                let mut end = index;
+                while end < chars.len() && matches!(chars[end], '.' | '!' | '?' | '…') {
+                    end += 1;
+                }
+                while end < chars.len()
+                    && matches!(chars[end], '»' | '"' | '”' | '’' | '\'' | ')' | ']' | '}')
+                {
+                    end += 1;
+                }
+                return end;
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+    chars.len()
+}
+
+/// A `!` or `?` cluster opening a sentence rather than closing one:
+/// nothing of the sentence's own words precedes it, or a quote,
+/// parenthesis, or dash opening quoted speech does, and its words follow.
+fn leading_mark(chars: &[char], start: usize, index: usize) -> bool {
+    let mut end = index;
+    while end < chars.len() && matches!(chars[end], '!' | '?') {
+        end += 1;
+    }
+    if !chars[end..]
+        .iter()
+        .take_while(|&&ch| ch != '\n')
+        .any(|ch| ch.is_alphanumeric())
+    {
+        return false;
+    }
+    if !chars[start..index].iter().any(|ch| ch.is_alphanumeric()) {
+        return true;
+    }
+    chars[start..index]
+        .iter()
+        .rev()
+        .find(|ch| !ch.is_whitespace())
+        .is_some_and(|&ch| matches!(ch, '«' | '“' | '"' | '(' | '[' | '{' | '—' | '–'))
+}
+
+/// A period that ends no sentence: one joining a word or a decimal, an
+/// initial's, or an honorific's, as in `Sr. López`.
+fn abbreviation(chars: &[char], period: usize) -> bool {
+    if chars
+        .get(period + 1)
+        .is_some_and(|next| next.is_alphanumeric())
+    {
+        return true;
+    }
+    let mut begin = period;
+    while begin > 0 && chars[begin - 1].is_alphabetic() {
+        begin -= 1;
+    }
+    let word: String = chars[begin..period]
+        .iter()
+        .collect::<String>()
+        .to_lowercase();
+    word.chars().count() == 1
+        || matches!(
+            word.as_str(),
+            "sr" | "sra" | "srta" | "dr" | "dra" | "ud" | "uds"
+        )
+}
+
+/// One sentence of a Spanish answer, with its opening mark in `marked`.
+fn mark_sentence(sentence: &[char], marked: &mut String) {
+    // The closing cluster: terminal marks before any closing quote or
+    // parenthesis and trailing space.
+    let mut cluster_end = sentence.len();
+    while cluster_end > 0
+        && (sentence[cluster_end - 1].is_whitespace()
+            || matches!(
+                sentence[cluster_end - 1],
+                '»' | '"' | '”' | '’' | '\'' | ')' | ']' | '}'
+            ))
+    {
+        cluster_end -= 1;
+    }
+    let mut cluster_start = cluster_end;
+    while cluster_start > 0 && matches!(sentence[cluster_start - 1], '.' | '!' | '?' | '…') {
+        cluster_start -= 1;
+    }
+    let cluster = &sentence[cluster_start..cluster_end];
+    let opening = match (cluster.contains(&'!'), cluster.contains(&'?')) {
+        (true, false) => '¡',
+        (false, true) => '¿',
+        _ => {
+            marked.extend(sentence.iter());
+            return;
+        }
+    };
+    if !sentence.iter().any(|ch| ch.is_alphanumeric())
+        || sentence.iter().any(|&ch| matches!(ch, '¡' | '¿'))
+    {
+        marked.extend(sentence.iter());
+        return;
+    }
+    let closing = if opening == '¡' { '!' } else { '?' };
+    // Where the sentence's own words start, past a quote, parenthesis,
+    // or dialogue dash opening it.
+    let first = sentence
+        .iter()
+        .position(|&ch| {
+            !ch.is_whitespace()
+                && !matches!(
+                    ch,
+                    '«' | '“' | '‘' | '"' | '\'' | '(' | '[' | '{' | '—' | '–' | '-'
+                )
+        })
+        .unwrap_or(sentence.len());
+    // Quoted speech opens inside its quote, narration before it aside:
+    // a quote still open at the closing mark holds the exclamation.
+    let quoted = (0..cluster_start).find(|&index| {
+        let closer = match sentence[index] {
+            '«' => '»',
+            '“' => '”',
+            '"' => '"',
+            _ => return false,
+        };
+        !sentence[index + 1..cluster_start].contains(&closer)
+            && sentence[index + 1..cluster_start]
+                .iter()
+                .any(|ch| ch.is_alphanumeric())
+    });
+    let mut at = quoted.map_or(first, |index| index + 1);
+    while at < cluster_start && sentence[at].is_whitespace() {
+        at += 1;
+    }
+    // An ASCII mark already opening the sentence becomes the opening
+    // one; a mismatched one is left as written.
+    let leading = sentence.get(at).copied();
+    if matches!(leading, Some('!' | '?')) && leading != Some(closing) {
+        marked.extend(sentence.iter());
+        return;
+    }
+    marked.extend(sentence[..at].iter());
+    marked.push(opening);
+    marked.extend(sentence[at + usize::from(leading == Some(closing))..].iter());
+}
+
 fn target<'de, D: Deserializer<'de>>(deserializer: D) -> Result<LanguageIdentifier, D::Error> {
     let target = LanguageIdentifier::deserialize(deserializer)?;
     name(&target).map_err(D::Error::custom)?;
@@ -384,9 +564,15 @@ pub(crate) async fn translate(
             () = member.cancel.cancelled() => return Err(Stopped.into()),
         };
         let mut answer = answer.into_iter();
+        // Spanish opening marks settle a model answer as it lands; a text
+        // the glossary or the memory settled keeps its own writing.
         known
             .into_iter()
-            .map(|known| known.unwrap_or_else(|| answer.next().unwrap_or_default()))
+            .map(|known| {
+                known.unwrap_or_else(|| {
+                    spanish_marks(&translator.target, &answer.next().unwrap_or_default())
+                })
+            })
             .collect()
     };
     // The project's persistent corrections settle each translation as it
@@ -671,6 +857,33 @@ mod tests {
             .collect();
         assert_eq!(translations, [None, Some("Cat".to_owned())]);
         Ok(())
+    }
+
+    #[test]
+    fn spanish_answers_open_their_exclamations_and_questions() {
+        let es = langid!("es");
+        for (answer, marked) in [
+            ("!Hola!", "¡Hola!"),
+            ("?Qué?", "¿Qué?"),
+            ("Hola!", "¡Hola!"),
+            ("Qué?", "¿Qué?"),
+            ("Ven aquí! Corre!", "¡Ven aquí! ¡Corre!"),
+            ("«¡Corre!» (¿seguro?)", "«¡Corre!» (¿seguro?)"),
+            ("«Corre!»", "«¡Corre!»"),
+            ("\"Corre!\"", "\"¡Corre!\""),
+            ("(Corre!)", "(¡Corre!)"),
+            ("—Corre!", "—¡Corre!"),
+            ("Dijo «corre!» y salió.", "Dijo «¡corre!» y salió."),
+            ("«!Hola!»", "«¡Hola!»"),
+            ("!?", "!?"),
+            ("Qué!?", "Qué!?"),
+            ("El Sr. López corre!", "¡El Sr. López corre!"),
+        ] {
+            assert_eq!(spanish_marks(&es, answer), marked, "{answer}");
+        }
+        // Only Spanish opens its marks, in any of its variants.
+        assert_eq!(spanish_marks(&langid!("es-MX"), "Corre!"), "¡Corre!");
+        assert_eq!(spanish_marks(&langid!("en"), "Run!"), "Run!");
     }
 
     #[test]
