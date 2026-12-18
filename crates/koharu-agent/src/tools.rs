@@ -532,7 +532,11 @@ pub(crate) fn refusal(schema: &Value, arguments: &Value) -> Option<String> {
 
 /// `T`'s schema with every subschema inlined: some providers refuse a tool
 /// schema that refers to definitions. It names no meta-schema, which a model
-/// has no use for and every tool would repeat.
+/// has no use for and every tool would repeat, and carries no titles, formats,
+/// or closed-object marks: with the subschemas inlined, each one repeats
+/// them, the tools go with every request, and the types, bounds, and
+/// descriptions still say what fits. Unknown fields stay refused when the
+/// arguments are read.
 pub fn schema<T: JsonSchema>() -> Value {
     let schema = SchemaSettings::draft2020_12()
         .with(|settings| {
@@ -541,7 +545,21 @@ pub fn schema<T: JsonSchema>() -> Value {
         })
         .into_generator()
         .into_root_schema_for::<T>();
-    serde_json::to_value(schema).unwrap_or_default()
+    let mut schema = serde_json::to_value(schema).unwrap_or_default();
+    fn prune(value: &mut Value) {
+        match value {
+            Value::Object(map) => {
+                map.retain(|key, _| {
+                    !matches!(key.as_str(), "title" | "format" | "additionalProperties")
+                });
+                map.values_mut().for_each(prune);
+            }
+            Value::Array(items) => items.iter_mut().for_each(prune),
+            _ => {}
+        }
+    }
+    prune(&mut schema);
+    schema
 }
 
 /// `drawn` as the model sees it: over white, scaled to `SIGHT`, as a JPEG in

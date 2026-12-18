@@ -167,10 +167,11 @@ fn ctc_decode(data: &[f32], steps: usize, classes: usize, dictionary: &[String])
             .enumerate()
             .max_by(|a, b| a.1.total_cmp(b.1))
             .map_or(0, |(index, _)| index);
-        if best != 0 && best != last {
-            if let Some(entry) = dictionary.get(best - 1) {
-                text.push_str(entry);
-            }
+        if best != 0
+            && best != last
+            && let Some(entry) = dictionary.get(best - 1)
+        {
+            text.push_str(entry);
         }
         last = best;
     }
