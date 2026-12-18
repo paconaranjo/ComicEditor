@@ -501,6 +501,7 @@
     "keyboard": {
       "biggerType": "Tăng cỡ chữ",
       "description": "Phím của từng lệnh và công cụ, ban đầu giống Photoshop. Bấm vào một phím, rồi nhấn phím muốn dùng thay thế.",
+      "doubtfulNext": "Đánh dấu nghi ngờ và chuyển đến khối tiếp theo",
       "layers": "Lớp và Lời thoại",
       "looserLeading": "Tăng khoảng cách dòng",
       "looserTracking": "Tăng giãn chữ",
@@ -725,6 +726,7 @@
       "approved": "Đã duyệt",
       "markDoubtful": "Đánh dấu nghi ngờ",
       "unmarkDoubtful": "Bỏ đánh dấu nghi ngờ",
+      "doubtfulLast": "Đó là khối cuối cùng cần xem lại.",
       "filter": "Lọc theo trạng thái",
       "keepAlternative": "Giữ làm phương án",
       "useAlternative": "Dùng phương án này",

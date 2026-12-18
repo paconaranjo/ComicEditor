@@ -501,6 +501,7 @@
     "keyboard": {
       "biggerType": "글꼴 크기 키우기",
       "description": "각 명령과 도구의 키입니다. 처음에는 Photoshop과 같습니다. 키를 클릭한 다음 대신 쓸 키를 누르세요.",
+      "doubtfulNext": "의심으로 표시하고 다음으로 이동",
       "layers": "레이어 및 스토리",
       "looserLeading": "행간 늘리기",
       "looserTracking": "자간 늘리기",
@@ -725,6 +726,7 @@
       "approved": "승인됨",
       "markDoubtful": "의심으로 표시",
       "unmarkDoubtful": "의심 표시 해제",
+      "doubtfulLast": "검토할 마지막 블록이었습니다.",
       "filter": "상태로 필터",
       "keepAlternative": "대안으로 저장",
       "useAlternative": "이 대안 사용",

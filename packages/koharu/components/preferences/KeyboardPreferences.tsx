@@ -58,6 +58,7 @@ const names: Record<Shortcut, ParseKeys> = {
   looserTracking: 'settings.keyboard.looserTracking',
   smallerBrush: 'tools.decreaseBrushSize',
   biggerBrush: 'tools.increaseBrushSize',
+  doubtfulNext: 'settings.keyboard.doubtfulNext',
   ...(Object.fromEntries(tools.map((tool) => [tool, `tools.${tool}`])) as Record<Tool, ParseKeys>),
 }
 
@@ -82,6 +83,7 @@ const groups: [ParseKeys, Shortcut[]][] = [
       'alignStart',
       'alignCenter',
       'alignEnd',
+      'doubtfulNext',
     ],
   ],
   ['settings.keyboard.tools', [...tools, 'smallerBrush', 'biggerBrush']],

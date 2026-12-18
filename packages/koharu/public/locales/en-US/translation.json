@@ -501,6 +501,7 @@
     "keyboard": {
       "biggerType": "Increase font size",
       "description": "Each command's and tool's key, Photoshop's to begin with. Click a key, then press the one to use instead.",
+      "doubtfulNext": "Mark doubtful and go to next",
       "layers": "Layers and Story",
       "looserLeading": "Increase leading",
       "looserTracking": "Increase tracking",
@@ -725,6 +726,7 @@
       "approved": "Approved",
       "markDoubtful": "Mark doubtful",
       "unmarkDoubtful": "Unmark doubtful",
+      "doubtfulLast": "That was the last block to review.",
       "filter": "Filter by status",
       "keepAlternative": "Keep as alternative",
       "useAlternative": "Use this alternative",

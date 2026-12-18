@@ -24,7 +24,7 @@ import {
   type BlockStatus,
   type TextLayer,
 } from '@/lib/document'
-import { send, usePageStory, useProject } from '@/lib/queries'
+import { pageStoryQuery, queryClient, send, usePageStory, useProject } from '@/lib/queries'
 import {
   deleteLayers,
   setAlternatives,
@@ -33,6 +33,7 @@ import {
   setSourceText,
   setText,
 } from '@/lib/scene'
+import { useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore } from '@/lib/store'
 import { commands, type LayerId, type PageId } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
@@ -43,6 +44,7 @@ import {
   DropdownMenuTrigger,
 } from '@koharu/ui/components/dropdown-menu'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
+import { toast } from '@koharu/ui/components/toast'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 import { cn } from '@koharu/ui/lib/utils'
 
@@ -101,6 +103,92 @@ export function StoryPanel() {
     if (!following.current) return
     const text = list.current?.querySelector('[data-selected=true]')
     if (text && !text.contains(document.activeElement)) text.scrollIntoView({ block: 'nearest' })
+  })
+
+  // Mark doubtful and move on: the current block is marked doubtful (never
+  // toggled back, and a locked one is left alone), then the next block in
+  // reading order that is neither approved with a translation nor protected
+  // (locked) is selected, across pages, with the cursor at the end of its
+  // translation. Pages are read as SearchPanel reads them, one by one until
+  // the target is found.
+  const doubtfulBusy = useRef(false)
+  const doubtfulNext = async () => {
+    if (doubtfulBusy.current || pages.length === 0) return
+    doubtfulBusy.current = true
+    try {
+      const active = document.activeElement
+      const focusedId =
+        active instanceof Element
+          ? active.closest('[data-story-translation]')?.getAttribute('data-story-translation')
+          : null
+      const currentId =
+        (focusedId as LayerId | null) ?? useKoharuStore.getState().selectedLayers[0] ?? null
+      let pastCurrent = currentId === null
+      let firstEligible: { page: PageId; index: number; id: LayerId } | null = null
+      let target: { page: PageId; index: number; id: LayerId } | null = null
+      for (const [index, page] of pages.entries()) {
+        const data = await queryClient.fetchQuery(pageStoryQuery(page.id))
+        for (const id of data.story) {
+          const placed = findLayer(data.page.layers, id)
+          if (!placed) continue
+          if (!pastCurrent && id === currentId) {
+            pastCurrent = true
+            if (isBlockLayer(placed.layer) && !isLockedLayer(placed)) {
+              send(setDoubtful, id, true)
+            }
+            continue
+          }
+          if (!isBlockLayer(placed.layer) || isLockedLayer(placed)) continue
+          if (placed.layer.approved && plainText(placed.layer.translation).trim()) continue
+          if (!pastCurrent) {
+            firstEligible ??= { page: page.id, index, id }
+            continue
+          }
+          target = { page: page.id, index, id }
+          break
+        }
+        if (target) break
+      }
+      // A selection Story doesn't list (a cleanup or mask layer, say) marks
+      // nothing and starts from the first block there is to review.
+      target ??= pastCurrent ? null : firstEligible
+      if (!target) {
+        toast.add({ type: 'info', title: t('story.review.doubtfulLast') })
+        return
+      }
+      setFilter(null)
+      const { selectPages, selectLayers } = useKoharuStore.getState()
+      selectPages([target.page])
+      if (target.page !== shown) {
+        selectLayers([])
+        await commands.show(target.page, null)
+      }
+      selectLayers([target.id])
+      following.current = true
+      virtualizer.scrollToIndex(target.index, { align: 'center' })
+      // The target's page may still be mounting in the virtual list, or
+      // measuring as it loads, so keep asking for its field for a while.
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const field = list.current?.querySelector<HTMLTextAreaElement>(
+          `[data-story-translation="${CSS.escape(target.id)}"]`,
+        )
+        if (field && !field.disabled) {
+          field.focus({ preventScroll: true })
+          const end = field.value.length
+          field.setSelectionRange(end, end)
+          field.scrollIntoView({ block: 'nearest' })
+          break
+        }
+        virtualizer.scrollToIndex(target.index, { align: 'center' })
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+    } finally {
+      doubtfulBusy.current = false
+    }
+  }
+  useShortcut('doubtfulNext', () => void doubtfulNext(), {
+    preventDefault: true,
+    enableOnFormTags: true,
   })
 
   if (pages.length === 0) {
@@ -486,6 +574,7 @@ function StoryText({
               onCommit={(text) => send(setSourceText, layer.id, text)}
             />
             <CommitTextarea
+              data-story-translation={layer.id}
               aria-label={t('layers.translationLabel', { name })}
               placeholder={t('inspector.translation')}
               wrap='soft'
