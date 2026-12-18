@@ -86,11 +86,11 @@ describe('window chrome', () => {
 
     await user.click(screen.getByRole('menuitem', { name: 'Help' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Discord' }))
-    expect(nativeOpenUrl).toHaveBeenLastCalledWith('https://discord.gg/mHvHkxGnUY')
+    expect(nativeOpenUrl).toHaveBeenLastCalledWith('https://discord.gg/db5KnqSPk')
 
     await user.click(screen.getByRole('menuitem', { name: 'Help' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'GitHub' }))
-    expect(nativeOpenUrl).toHaveBeenLastCalledWith('https://github.com/koharu-rs/koharu')
+    expect(nativeOpenUrl).toHaveBeenLastCalledWith('https://github.com/paconaranjo/ComicEditor')
   })
 
   it('shows the current version and author in About', async () => {
@@ -100,7 +100,7 @@ describe('window chrome', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Help' }))
     await user.click(await screen.findByRole('menuitem', { name: 'About' }))
 
-    expect(await screen.findByRole('heading', { name: 'Koharu' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'ComicEditor' })).toBeInTheDocument()
     expect(await screen.findByText('0.62.0')).toBeInTheDocument()
     expect(screen.getByText('Mayo Takanashi')).toBeInTheDocument()
     expect(nativeGetVersion).toHaveBeenCalledTimes(1)

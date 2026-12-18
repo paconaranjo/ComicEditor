@@ -2,8 +2,8 @@
 //! of a manga page as typed kinds. The README is the design.
 
 mod change;
-mod corrections;
 mod color;
+mod corrections;
 mod edit;
 mod error;
 mod ids;
@@ -19,8 +19,8 @@ mod tiles;
 mod values;
 
 pub use change::{Change, Created, History, PageChanges};
-pub use corrections::{CorrectionField, CorrectionRule, apply_corrections};
 pub use color::{Color, Rgba};
+pub use corrections::{CorrectionField, CorrectionRule, apply_corrections};
 pub use edit::{Edit, Op};
 pub use error::{Error, Result};
 pub use icu_locale_core::{LanguageIdentifier, subtags::Script};

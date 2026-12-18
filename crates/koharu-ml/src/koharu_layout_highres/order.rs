@@ -220,12 +220,7 @@ fn pairwise(detections: &[Detection], mut items: Vec<usize>, reading: ReadingOrd
 /// Whether `first` is read before `second`: the one above, or else the one
 /// the row starts from, at the smallest erosion that separates them; or
 /// else the one whose centre is higher, then nearer the row's start.
-fn before(
-    detections: &[Detection],
-    first: usize,
-    second: usize,
-    reading: ReadingOrder,
-) -> bool {
+fn before(detections: &[Detection], first: usize, second: usize, reading: ReadingOrder) -> bool {
     let (a, b) = (detections[first].bbox, detections[second].bbox);
     for erosion in EROSIONS {
         let erode = |[x1, y1, x2, y2]: [f32; 4]| {

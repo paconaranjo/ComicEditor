@@ -373,17 +373,26 @@ mod tests {
         fs_err::write(to.join("config.toml"), "new").unwrap();
 
         migrate_dir(&from, &to).unwrap();
-        assert_eq!(fs_err::read_to_string(to.join("config.toml")).unwrap(), "new");
+        assert_eq!(
+            fs_err::read_to_string(to.join("config.toml")).unwrap(),
+            "new"
+        );
         assert_eq!(
             fs_err::read_to_string(to.join("store/model.onnx")).unwrap(),
             "model"
         );
         // The conflicting old file stays; everything else moved.
-        assert_eq!(fs_err::read_to_string(from.join("config.toml")).unwrap(), "old");
+        assert_eq!(
+            fs_err::read_to_string(from.join("config.toml")).unwrap(),
+            "old"
+        );
         assert!(!from.join("store").exists());
         // Idempotent.
         migrate_dir(&from, &to).unwrap();
-        assert_eq!(fs_err::read_to_string(to.join("config.toml")).unwrap(), "new");
+        assert_eq!(
+            fs_err::read_to_string(to.join("config.toml")).unwrap(),
+            "new"
+        );
     }
 
     #[test]

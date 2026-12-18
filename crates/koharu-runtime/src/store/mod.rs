@@ -41,7 +41,11 @@ pub(crate) fn root() -> &'static Path {
         for old in olds {
             if old != root {
                 if let Err(error) = koharu_config::migrate_dir(&old, &root) {
-                    tracing::error!("couldn't move {} to {}: {error}", old.display(), root.display());
+                    tracing::error!(
+                        "couldn't move {} to {}: {error}",
+                        old.display(),
+                        root.display()
+                    );
                 }
             }
         }

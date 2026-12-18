@@ -414,7 +414,7 @@ pub async fn mistral_access() -> Result<Option<(String, String)>> {
     let Some(key) = key(mistral::PROVIDER_NAME).await? else {
         return Ok(None);
     };
-    let base = base_url(mistral::PROVIDER_NAME)?
-        .unwrap_or_else(|| "https://api.mistral.ai".to_owned());
+    let base =
+        base_url(mistral::PROVIDER_NAME)?.unwrap_or_else(|| "https://api.mistral.ai".to_owned());
     Ok(Some((key, base)))
 }

@@ -135,10 +135,7 @@ impl Member {
 
     /// The top-level image layer marked `restore.<mark>`, decoded (its
     /// recorded region cropped, for an Original cut from a strip).
-    fn restore_layer(
-        &self,
-        mark: &str,
-    ) -> anyhow::Result<Option<(Project, Arc<DynamicImage>)>> {
+    fn restore_layer(&self, mark: &str) -> anyhow::Result<Option<(Project, Arc<DynamicImage>)>> {
         let found = {
             let session = self.session.lock();
             let project = session.project();

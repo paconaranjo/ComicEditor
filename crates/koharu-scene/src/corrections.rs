@@ -54,9 +54,7 @@ pub fn apply_corrections(text: &str, rules: &[CorrectionRule], field: Correction
         if !rule.enabled || (rule.field != CorrectionField::Both && rule.field != field) {
             continue;
         }
-        if rule.find.is_empty()
-            || rule.find.to_lowercase() == rule.replace.trim().to_lowercase()
-        {
+        if rule.find.is_empty() || rule.find.to_lowercase() == rule.replace.trim().to_lowercase() {
             continue;
         }
         corrected = replace_once(&corrected, rule);
@@ -75,9 +73,7 @@ fn replace_once(text: &str, rule: &CorrectionRule) -> String {
         return text.to_owned();
     }
     let same = |a: char, b: char| {
-        a == b
-            || (!rule.case_sensitive
-                && a.to_lowercase().eq(b.to_lowercase()))
+        a == b || (!rule.case_sensitive && a.to_lowercase().eq(b.to_lowercase()))
     };
     let word = |at: Option<char>| at.is_some_and(|c| c.is_alphanumeric() || c == '_');
     let mut out = String::with_capacity(text.len());
@@ -140,7 +136,11 @@ mod tests {
     fn a_rule_corrects_its_box_whole_words_and_casing() {
         let rules = [rule("walace", "Wallace", CorrectionField::Translation)];
         assert_eq!(
-            apply_corrections("the WALACE model, walaces apart", &rules, CorrectionField::Translation),
+            apply_corrections(
+                "the WALACE model, walaces apart",
+                &rules,
+                CorrectionField::Translation
+            ),
             "the WALLACE model, walaces apart"
         );
         assert_eq!(
@@ -163,7 +163,10 @@ mod tests {
             rule("b", "c", CorrectionField::Both),
             rule("c", "b", CorrectionField::Both),
         ];
-        assert_eq!(apply_corrections("a b", &rules, CorrectionField::Source), "aa b");
+        assert_eq!(
+            apply_corrections("a b", &rules, CorrectionField::Source),
+            "aa b"
+        );
         let mut off = rule("a", "z", CorrectionField::Both);
         off.enabled = false;
         assert_eq!(apply_corrections("a", &[off], CorrectionField::Source), "a");

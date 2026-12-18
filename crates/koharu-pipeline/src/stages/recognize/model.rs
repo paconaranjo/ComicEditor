@@ -12,8 +12,7 @@ use koharu_llm::{
     },
 };
 use koharu_ml::{
-    baberu_ocr::BaberuOcr, hayai_ocr::HayaiOcr, manga_ocr_ar::MangaOcrAr,
-    western_ocr::WesternOcr,
+    baberu_ocr::BaberuOcr, hayai_ocr::HayaiOcr, manga_ocr_ar::MangaOcrAr, western_ocr::WesternOcr,
 };
 use koharu_runtime::Device;
 use serde::{Deserialize, Serialize};
@@ -187,7 +186,10 @@ impl Mistral {
         })?;
         Ok(Self {
             key,
-            base: base.trim_end_matches('/').trim_end_matches("/v1").to_owned(),
+            base: base
+                .trim_end_matches('/')
+                .trim_end_matches("/v1")
+                .to_owned(),
             client: reqwest::blocking::Client::builder()
                 .timeout(std::time::Duration::from_secs(120))
                 .build()?,
@@ -242,23 +244,17 @@ impl Recognize for Mistral {
 fn jpeg(image: &DynamicImage) -> anyhow::Result<String> {
     let (width, height) = (image.width(), image.height());
     let scaled = if width.max(height) < 640 {
-        image.resize(
-            width * 2,
-            height * 2,
-            image::imageops::FilterType::Lanczos3,
-        )
+        image.resize(width * 2, height * 2, image::imageops::FilterType::Lanczos3)
     } else if width.max(height) > 1600 {
         image.thumbnail(1600, 1600)
     } else {
         image.clone()
     };
     let mut bytes = Vec::new();
-    scaled
-        .to_rgb8()
-        .write_to(
-            &mut std::io::Cursor::new(&mut bytes),
-            image::ImageFormat::Jpeg,
-        )?;
+    scaled.to_rgb8().write_to(
+        &mut std::io::Cursor::new(&mut bytes),
+        image::ImageFormat::Jpeg,
+    )?;
     Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
@@ -337,7 +333,10 @@ mod tests {
     fn surya_html_becomes_plain_text() {
         let answer = "<div data-label=\"Text\"><p>Born in Segovia, Spain in 1975.</p>\
                       <p>Andrés &amp; Mike</p></div>";
-        assert_eq!(plain(answer), "Born in Segovia, Spain in 1975.\nAndrés & Mike");
+        assert_eq!(
+            plain(answer),
+            "Born in Segovia, Spain in 1975.\nAndrés & Mike"
+        );
     }
 
     #[test]
