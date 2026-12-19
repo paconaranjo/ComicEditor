@@ -27,6 +27,7 @@ This file holds durable decision rules only. Architecture, file layouts, crate a
 - When two changes implement the same workflow, keep one and extend the existing command or configuration.
 - If the code you are changing has moved, rebase onto its new owner. Do not port a patch onto a deleted tree.
 - Invalid configuration and model output fail closed. A project file fails to open only when it doesn't parse, isn't this app's format or version, or would crash a reader; its structure is kept by the operations that write it, not checked again. Do not add a repair or defaulting layer that can change meaning.
+- Dependency patches are inventoried in [docs/parches-dependencias.md](docs/parches-dependencias.md): every Git fork and prerelease or exact pin in `Cargo.toml`/`package.json` files belongs there, with its reason or "por confirmar". Update that matrix in the same change that adds, moves, or removes one.
 - Upstream Koharu patches are cherry-picked, never merged wholesale: check each one against the fork's changes, keep ComicEditor behavior where they conflict, and never apply one without the maintainer's go-ahead.
 
 ## Code
