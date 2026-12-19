@@ -7,8 +7,8 @@ use std::sync::Arc;
 use rig_core::{
     catalog::{ModelFacts, ModelSpec},
     completion::{
-        Accepts, CompletionRequest, Effort, FinishReason, OutputSchema, ReplayTarget,
-        ToolDefinition, Usage,
+        Accepts, CompletionRequest, FinishReason, OutputSchema, ReplayTarget, ToolDefinition,
+        Usage,
         message::{Api, ToolChoice},
         options::{FinalBody, Mapping, OptionFields, OptionMap, RawAt, Reasoning, request_params},
     },
@@ -24,7 +24,7 @@ use serde_json::{Map, Value, json};
 
 use super::{
     Sampling, conversation,
-    markup::{Call, Item, Markup, Parser},
+    markup::{Call, Item, Markers, Markup, Parser},
     template::{Rendering, Template},
 };
 use crate::KOHARU;
@@ -39,7 +39,7 @@ pub(crate) struct Gguf {
     pub(super) vision: bool,
     /// The sampling settings a request starts from.
     pub(super) defaults: Map<String, Value>,
-    pub(super) markup: Option<&'static Markup>,
+    pub(super) markup: &'static Markup,
     pub(super) facts: ModelFacts,
 }
 
@@ -49,9 +49,8 @@ pub(crate) struct Prompt {
     pub(super) images: Vec<Vec<u8>>,
     pub(super) sampling: Sampling,
     pub(super) schema: Option<String>,
-    /// The markers of the reasoning the reply may write before the schema
-    /// holds it.
-    pub(super) answer_after: Option<(&'static str, &'static str)>,
+    /// The reasoning the reply may write before the schema holds it.
+    pub(super) answer_after: Option<Markers>,
     pub(super) parser: Parser,
 }
 
@@ -85,14 +84,14 @@ impl Wire for Gguf {
         let answer_after = match (&request.output_schema, thinking) {
             (Some(_), true) => Some(
                 self.markup
-                    .and_then(|markup| markup.reasoning)
+                    .reasoning
                     .ok_or_else(|| EncodeError::request("this local model doesn't reason"))?,
             ),
             _ => None,
         };
         let conversation = conversation::conversation(&request.chat_history, &self.marker)
             .map_err(EncodeError::request)?;
-        let text = self
+        let mut text = self
             .template
             .render(&Rendering {
                 messages: &conversation.messages,
@@ -101,14 +100,25 @@ impl Wire for Gguf {
                     .map(|tool| declaration(tool))
                     .collect::<Vec<_>>(),
                 thinking,
-                effort: sampling.reasoning_effort.map(effort_name),
+                effort: (self.markup.effort)(sampling.reasoning_effort.filter(|_| thinking)),
                 target: target.as_deref(),
+                image: self.markup.image.map(|image| (self.marker.as_str(), image)),
             })
             .map_err(|error| EncodeError::request(format!("{error:#}")))?;
-        let parser = match (self.markup, request.output_schema.is_some()) {
-            (Some(markup), false) => Parser::new(markup, tools, &text),
-            (Some(markup), true) if answer_after.is_some() => Parser::answer(markup, &text),
-            _ => Parser::plain(),
+        // A schema holds no heading, so the prompt says whom the reply is to.
+        // Without reasoning that's the user, unless it could be a tool, as
+        // proposed for llama.cpp (ggml-org/llama.cpp#35191).
+        if let Some(messages) = self.markup.messages {
+            text.push_str(match (thinking, &request.output_schema, tools.as_slice()) {
+                (true, Some(_), _) => messages.to_self,
+                (false, _, []) => messages.to_user,
+                _ => "",
+            });
+        }
+        let parser = match (answer_after, &request.output_schema) {
+            (Some(reasoning), _) => Parser::answer(reasoning, &text),
+            (None, Some(_)) => Parser::default(),
+            (None, None) => Parser::new(self.markup, tools, &text),
         };
         let schema = request.output_schema.map(grammar).transpose()?;
         Ok(Prompt {
@@ -276,17 +286,6 @@ impl ReplayTarget for Gguf {
             }),
             cache_key: Mapping::unrouted(cache_key),
         }
-    }
-}
-
-/// The names Qwen 3.8's and Qwen 4's templates read: Qwen 3.8's reads high as
-/// xhigh, and Qwen 4's refuses medium. The others ignore `reasoning_effort`.
-fn effort_name(effort: Effort) -> &'static str {
-    match effort {
-        Effort::Minimal | Effort::Low => "low",
-        Effort::Medium => "medium",
-        Effort::High => "high",
-        _ => "xhigh",
     }
 }
 
@@ -468,7 +467,10 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::local::{markup::FUNCTION_TAGS, scripted::scripted};
+    use crate::local::{
+        markup::{FUNCTION_TAGS, MUSE},
+        scripted::scripted,
+    };
 
     fn tool() -> Arc<ToolDefinition> {
         Arc::new(ToolDefinition::new(
@@ -564,6 +566,24 @@ mod tests {
         let schema = schemars::Schema::try_from(json!({"type": "object"})).unwrap();
         let request = with_tools().output_schema(schema);
         assert!(script.model.call(request).await.is_err());
+    }
+
+    /// Muse Glimmer's model heads its own messages, which a grammar would keep
+    /// it from, so the prompt heads a reply held to a schema.
+    #[tokio::test]
+    async fn the_prompt_heads_a_reply_to_a_schema() {
+        let script = scripted(
+            Some(&MUSE),
+            4096,
+            vec![Ok("{}"), Ok(" to=user<|message|>Hi")],
+        );
+        let schema = schemars::Schema::try_from(json!({"type": "object"})).unwrap();
+        let request = CompletionRequest::new("Hi").output_schema(schema);
+        assert_eq!(script.model.call(request).await.unwrap().text(), "{}");
+        let _ = script.model.call(with_tools()).await.unwrap();
+        let prompts = script.prompts.lock().unwrap();
+        assert!(prompts[0].ends_with(" to=user<|message|>"));
+        assert!(!prompts[1].ends_with(" to=user<|message|>"));
     }
 
     /// The grammar holds such a reply to JSON, where `<think>` is only text.

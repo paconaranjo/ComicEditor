@@ -51,6 +51,7 @@ Además, postproceso anti-bucle y de espacios pegados para todos los reconocedor
 - **Colores de estado** en el panel Guion: OCR rojo, Dudoso ámbar, Pendiente gris, Traducido azul cielo, Protegido morado y Aprobado verde (el único verde).
 - **Exportación PSD por capas** con carpetas numeradas `#2.1.1`, limpieza enmascarada, original oculto y traducción editable, con marcas de aprobado y bloqueado.
 - Favoritos y recomendados por idioma en el selector de modelos, etiquetas ordenadas por flujo de trabajo y nombre personalizado del agente.
+- Modelos locales nuevos de Koharu 0.124–0.126: Index-Nailong 9B, Qingqiu-MT 9B y Sakura 14B v2.0 Beta 1 (**solo uso no comercial**; japonés → chino simplificado) para traducir, y Muse Glimmer 1.5 30B (también su variante sin censura), Ternary Bonsai 2.5 27B e Inkling 2 Mini como modelos generales.
 
 ### Restaurar: limpieza y escalado de página
 
