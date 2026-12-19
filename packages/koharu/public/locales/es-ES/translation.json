@@ -570,7 +570,7 @@
         }
       },
       "thresholds": "Umbrales",
-      "title": "Canalización",
+      "title": "Etapas",
       "translator": {
         "instructions": "Instrucciones adicionales",
         "instructionsDescription": "Opcionales, en cualquier idioma y forma, como la grafía de un nombre o el tono. Koharu las añade tal cual después de su propia instrucción de sistema.",
@@ -609,7 +609,7 @@
       "gallery": "Galería",
       "hardware": "Hardware",
       "keyboard": "Teclado",
-      "pipeline": "Canalización",
+      "pipeline": "Etapas",
       "providers": "Proveedores",
       "typesetting": "Renderizador",
       "fonts": "Fuentes"
