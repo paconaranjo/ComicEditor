@@ -87,7 +87,7 @@ export function FavoriteStar({
       })}
       aria-pressed={favorite}
       className={cn(
-        'flex size-5 shrink-0 items-center justify-center rounded outline-none transition-colors hover:text-amber-400 focus-visible:ring-2 focus-visible:ring-ring/50',
+        'flex size-5 shrink-0 items-center justify-center rounded transition-colors outline-none hover:text-amber-400 focus-visible:ring-2 focus-visible:ring-ring/50',
         favorite ? 'text-amber-400' : 'text-muted-foreground/60',
         className,
       )}

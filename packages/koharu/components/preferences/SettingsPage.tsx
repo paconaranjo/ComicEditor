@@ -244,9 +244,7 @@ function AppearancePreferences({
             placeholder={t('settings.appearance.dataFolderPlaceholder')}
             aria-label={t('settings.appearance.dataFolder')}
             className='h-8 text-[12px]'
-            onChange={(event) =>
-              onChange({ data_dir: event.currentTarget.value.trim() || null })
-            }
+            onChange={(event) => onChange({ data_dir: event.currentTarget.value.trim() || null })}
           />
         </PreferenceRow>
         <PreferenceRow title={t('settings.appearance.language')}>

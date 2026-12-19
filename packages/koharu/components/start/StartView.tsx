@@ -84,12 +84,12 @@ export function StartView() {
             <div className='flex items-center gap-4'>
               <Logo size={56} className='shrink-0' />
               <div>
-              <h1 id='start-title' className='text-[24px] font-semibold tracking-[-0.03em]'>
-                {t('start.title')}
-              </h1>
-              <p className='mt-1 text-[12px] leading-5 text-muted-foreground'>
-                {t('start.description')}
-              </p>
+                <h1 id='start-title' className='text-[24px] font-semibold tracking-[-0.03em]'>
+                  {t('start.title')}
+                </h1>
+                <p className='mt-1 text-[12px] leading-5 text-muted-foreground'>
+                  {t('start.description')}
+                </p>
               </div>
             </div>
             <div className='flex shrink-0 items-center gap-2'>

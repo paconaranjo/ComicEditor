@@ -13,8 +13,8 @@ import {
 } from '@/lib/glossary'
 import { send, useProject } from '@/lib/queries'
 import { setGlossary } from '@/lib/scene'
-import { Button } from '@koharu/ui/components/button'
 import { commands } from '@koharu/ipc/protocol'
+import { Button } from '@koharu/ui/components/button'
 
 /** The series glossary, held by the project: a term is always translated as
  * its target, a protected one kept exactly as written, on every page.

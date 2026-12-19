@@ -59,10 +59,38 @@ describe('findMatches', () => {
 describe('persistent corrections', () => {
   it('applies each rule once, in its box, and finishes instead of looping', () => {
     const rules = cleanCorrections([
-      { find: 'a', replace: 'aa', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
-      { find: 'b', replace: 'c', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
-      { find: 'c', replace: 'b', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
-      { find: 'resivido', replace: 'recibido', field: 'translation', enabled: false, wholeWord: true, caseSensitive: false },
+      {
+        find: 'a',
+        replace: 'aa',
+        field: 'both',
+        enabled: true,
+        wholeWord: true,
+        caseSensitive: false,
+      },
+      {
+        find: 'b',
+        replace: 'c',
+        field: 'both',
+        enabled: true,
+        wholeWord: true,
+        caseSensitive: false,
+      },
+      {
+        find: 'c',
+        replace: 'b',
+        field: 'both',
+        enabled: true,
+        wholeWord: true,
+        caseSensitive: false,
+      },
+      {
+        find: 'resivido',
+        replace: 'recibido',
+        field: 'translation',
+        enabled: false,
+        wholeWord: true,
+        caseSensitive: false,
+      },
     ])
     expect(applyCorrections('a b resivido', rules, 'translation')).toBe('aa b resivido')
     expect(applyCorrections('a b', rules, 'source')).toBe('aa b')
@@ -70,15 +98,50 @@ describe('persistent corrections', () => {
 
   it('drops self-rules and repeats, and reads its export back', () => {
     const rules = cleanCorrections([
-      { find: 'Wallace', replace: 'wallace', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
-      { find: 'walace', replace: 'Wallace', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
-      { find: 'walace', replace: 'Wallace', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
+      {
+        find: 'Wallace',
+        replace: 'wallace',
+        field: 'both',
+        enabled: true,
+        wholeWord: true,
+        caseSensitive: false,
+      },
+      {
+        find: 'walace',
+        replace: 'Wallace',
+        field: 'both',
+        enabled: true,
+        wholeWord: true,
+        caseSensitive: false,
+      },
+      {
+        find: 'walace',
+        replace: 'Wallace',
+        field: 'both',
+        enabled: true,
+        wholeWord: true,
+        caseSensitive: false,
+      },
     ])
     expect(rules).toHaveLength(1)
     expect(parseCorrections(JSON.stringify(rules))).toEqual(rules)
     expect(parseCorrections('source: teh => the\nresivido\trecibido')).toEqual([
-      { find: 'teh', replace: 'the', field: 'source', enabled: true, wholeWord: true, caseSensitive: false },
-      { find: 'resivido', replace: 'recibido', field: 'both', enabled: true, wholeWord: true, caseSensitive: false },
+      {
+        find: 'teh',
+        replace: 'the',
+        field: 'source',
+        enabled: true,
+        wholeWord: true,
+        caseSensitive: false,
+      },
+      {
+        find: 'resivido',
+        replace: 'recibido',
+        field: 'both',
+        enabled: true,
+        wholeWord: true,
+        caseSensitive: false,
+      },
     ])
   })
 })
@@ -90,7 +153,12 @@ describe('spellIssues', () => {
       entry({ field: 'source', text: 'teh model' }),
       entry({ text: 'je lai recu hier' }),
     ]
-    const spanish = spellIssues(entries.slice(0, 1), { source: 'en', translation: 'es' }, ['Wallace'], true)
+    const spanish = spellIssues(
+      entries.slice(0, 1),
+      { source: 'en', translation: 'es' },
+      ['Wallace'],
+      true,
+    )
     expect(spanish.map((issue) => [issue.word, issue.suggestions[0]])).toEqual([
       ['resivido', 'recibido'],
     ])

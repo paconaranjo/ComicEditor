@@ -59,11 +59,7 @@ function StartupBoundary({ children }: { children: ReactNode }) {
   const project = useProject(initialized).data
   if (!initialized || project === undefined) return <StartupView />
 
-  return (
-    <>
-      {children}
-    </>
-  )
+  return <>{children}</>
 }
 
 export default Providers

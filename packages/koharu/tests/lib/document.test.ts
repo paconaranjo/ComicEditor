@@ -215,10 +215,7 @@ describe('numbering', () => {
     })
 
     const [panel, ...rest] = page()
-    const withoutBalloon = [
-      { ...panel!, children: (panel!.children ?? []).slice(1) },
-      ...rest,
-    ]
+    const withoutBalloon = [{ ...panel!, children: (panel!.children ?? []).slice(1) }, ...rest]
     expect(Object.fromEntries(numbering(withoutBalloon))).toMatchObject({
       'balloon-2': '1.1',
       c: '1.1.1',

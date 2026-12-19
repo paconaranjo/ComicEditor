@@ -88,8 +88,6 @@ export const tauriOptions = {
  * it. */
 export function traceHeaders(): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(getTraceData()).filter((entry): entry is [string, string] =>
-      Boolean(entry[1]),
-    ),
+    Object.entries(getTraceData()).filter((entry): entry is [string, string] => Boolean(entry[1])),
   )
 }

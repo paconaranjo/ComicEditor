@@ -44,7 +44,6 @@ describe('editor localization', () => {
     }
   })
 
-
   it('names the target languages in the interface language, in its order', () => {
     const names = Object.values(languageNames('en-US'))
     expect(names).toContain('English')

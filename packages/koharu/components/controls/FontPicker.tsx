@@ -337,4 +337,3 @@ function FontPreviewLabel({ family, className }: { family: FontFamily; className
     <span className={cn('truncate font-sans', className)}>{family.name}</span>
   )
 }
-

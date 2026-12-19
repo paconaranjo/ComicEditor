@@ -23,7 +23,8 @@ export function FontsPreferences() {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
-  const families = useQuery({ queryKey: fontsKey, queryFn: () => commands.listFonts() }).data ?? []
+  const { data } = useQuery({ queryKey: fontsKey, queryFn: () => commands.listFonts() })
+  const families = useMemo(() => data ?? [], [data])
   const { favorites, toggle } = useFavoriteFonts()
   const { hidden, toggleHidden } = useHiddenFonts()
   const refreshFonts = () => queryClient.invalidateQueries({ queryKey: fontsKey })
