@@ -47,10 +47,12 @@
   },
   "canvas": {
     "empty": "請選擇頁面以開始。",
+    "moveBar": "移動工具列",
     "notice": {
       "clone_needs_source": "請按住 {{alt}} 點按一處乾淨的地方，作為仿製來源。",
       "eraser_needs_raster": "請先選擇點陣圖層再擦除。"
-    }
+    },
+    "unpinBar": "取消固定工具列"
   },
   "colorPicker": {
     "brushColor": "筆刷顏色",
@@ -778,6 +780,7 @@
       "mincho": "明體類"
     },
     "italic": "{{name}}斜體",
+    "keepsSize": "保留字級",
     "kernel": "書體",
     "kernels": {
       "antique": "日漫黑體",
@@ -800,6 +803,13 @@
       "textbook": "教科書體",
       "weibei": "魏碑"
     },
+    "nameStyle": "為此文字的樣式命名",
+    "noneSaved": "尚無已儲存的樣式。",
+    "rename": "重新命名",
+    "save": "儲存",
+    "saveText": "儲存此文字的樣式",
+    "saved": "已儲存的樣式",
+    "updateFromText": "依此文字更新",
     "updateToMatch": "依此文字更新{{name}}",
     "weight": "{{name}}字重"
   },
