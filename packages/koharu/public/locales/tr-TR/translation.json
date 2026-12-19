@@ -47,10 +47,12 @@
   },
   "canvas": {
     "empty": "Başlamak için bir sayfa seçin.",
+    "moveBar": "Çubuğu taşı",
     "notice": {
       "clone_needs_source": "Kopyalanacak temiz bir yere {{alt}} ile tıklayın.",
       "eraser_needs_raster": "Silmek için bir raster katman seçin."
-    }
+    },
+    "unpinBar": "Çubuğun sabitlemesini kaldır"
   },
   "colorPicker": {
     "brushColor": "Fırça rengi",
@@ -778,6 +780,7 @@
       "mincho": "Mincho stilleri"
     },
     "italic": "{{name}} italik",
+    "keepsSize": "boyutu korur",
     "kernel": "Stil",
     "kernels": {
       "antique": "Antika",
@@ -800,6 +803,13 @@
       "textbook": "Ders kitabı",
       "weibei": "Wei steli"
     },
+    "nameStyle": "Bu metnin stiline ad ver",
+    "noneSaved": "Henüz kayıtlı stil yok.",
+    "rename": "Yeniden adlandır",
+    "save": "Kaydet",
+    "saveText": "Bu metnin stilini kaydet",
+    "saved": "Kayıtlı stiller",
+    "updateFromText": "Bu metinden güncelle",
     "updateToMatch": "{{name}} stilini bu metne göre güncelle",
     "weight": "{{name}} kalınlığı"
   },
