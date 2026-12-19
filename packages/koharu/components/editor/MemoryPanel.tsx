@@ -7,8 +7,8 @@ import { useTranslation } from 'react-i18next'
 import { cleanMemory, memoryJson, memoryRows, parseMemory, type MemoryRow } from '@/lib/memory'
 import { send, useProject } from '@/lib/queries'
 import { setMemory } from '@/lib/scene'
-import { Button } from '@koharu/ui/components/button'
 import { commands } from '@koharu/ipc/protocol'
+import { Button } from '@koharu/ui/components/button'
 
 /** How many entries the panel draws at once; the filter narrows a long
  * memory to the ones being looked for. */
@@ -128,7 +128,9 @@ export function MemoryPanel() {
               size='xs'
               className='h-5 px-1.5 text-[10px]'
               disabled={shown.length === 0}
-              onClick={() => void commands.saveTextFile('memory.json', memoryJson(cleanMemory(shown)))}
+              onClick={() =>
+                void commands.saveTextFile('memory.json', memoryJson(cleanMemory(shown)))
+              }
             >
               <Download className='size-3' />
               {t('story.memory.export')}

@@ -603,7 +603,9 @@ function StoryText({
                 className='h-5 px-1.5 text-[9px]'
                 aria-pressed={Boolean(layer.doubtful)}
                 disabled={locked}
-                title={t(layer.doubtful ? 'story.review.unmarkDoubtful' : 'story.review.markDoubtful')}
+                title={t(
+                  layer.doubtful ? 'story.review.unmarkDoubtful' : 'story.review.markDoubtful',
+                )}
                 onClick={() => send(setDoubtful, layer.id, !layer.doubtful)}
               >
                 {t('story.status.doubtful')}

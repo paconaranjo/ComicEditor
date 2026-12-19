@@ -70,9 +70,9 @@ describe('picker order', () => {
     expect(ordered.at(-1)).toEqual({ model: catalog[7], section: 'all' })
     expect(new Set(ordered.map(({ model }) => model.reference)).size).toBe(catalog.length)
     // A favorite is not repeated among the recommended.
-    expect(
-      ordered.filter(({ model }) => model.reference === 'openrouter/llama-70b'),
-    ).toHaveLength(1)
+    expect(ordered.filter(({ model }) => model.reference === 'openrouter/llama-70b')).toHaveLength(
+      1,
+    )
   })
 
   it('has no recommended section without a target language', () => {

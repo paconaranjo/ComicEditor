@@ -233,11 +233,10 @@ export function replaceTexts(
 ): Promise<Change> {
   return edit(
     'search_replace',
-    edits.map(
-      ({ layer, field, text }): Op =>
-        field === 'source'
-          ? { op: 'update_layer', layer, patch: { source: { content: text } } }
-          : { op: 'set_text', layer, text },
+    edits.map(({ layer, field, text }): Op =>
+      field === 'source'
+        ? { op: 'update_layer', layer, patch: { source: { content: text } } }
+        : { op: 'set_text', layer, text },
     ),
   )
 }

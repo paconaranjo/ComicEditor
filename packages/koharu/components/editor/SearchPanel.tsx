@@ -13,6 +13,7 @@ import {
   plainText,
 } from '@/lib/document'
 import { pageStoryQuery, queryClient, send, usePreferences, useProject } from '@/lib/queries'
+import { replaceTexts, setCorrections } from '@/lib/scene'
 import {
   applyCorrections,
   cleanCorrections,
@@ -29,10 +30,9 @@ import {
   type SpellIssue,
   type SpellLanguage,
 } from '@/lib/search'
-import { replaceTexts, setCorrections } from '@/lib/scene'
 import type { PageId, PageSummary } from '@koharu/ipc/protocol'
-import { Button } from '@koharu/ui/components/button'
 import { commands } from '@koharu/ipc/protocol'
+import { Button } from '@koharu/ui/components/button'
 
 /** What a consistency warning in the list asks the search to look for. */
 export interface SearchSeed {
@@ -90,8 +90,7 @@ export function SearchPanel({
    * order with its hierarchical number. A whole project loads its pages
    * here, on the click, not before. */
   const entries = async (): Promise<SearchEntry[]> => {
-    const wanted =
-      scope === 'page' ? pages.filter((page) => page.id === shown) : pages
+    const wanted = scope === 'page' ? pages.filter((page) => page.id === shown) : pages
     const found: SearchEntry[] = []
     for (const page of wanted) {
       const data = await queryClient.fetchQuery(pageStoryQuery(page.id))
@@ -464,7 +463,10 @@ export function SearchPanel({
                   )
                 }
               />
-              <span className='min-w-0 flex-1 truncate text-[11px]' title={`${rule.find} → ${rule.replace}`}>
+              <span
+                className='min-w-0 flex-1 truncate text-[11px]'
+                title={`${rule.find} → ${rule.replace}`}
+              >
                 {rule.find} → {rule.replace}
               </span>
               <select
@@ -543,10 +545,7 @@ export function SearchPanel({
                 const chosen = event.target.files?.[0]
                 event.target.value = ''
                 if (chosen) {
-                  saveRules([
-                    ...rules,
-                    ...correctionRows(parseCorrections(await chosen.text())),
-                  ])
+                  saveRules([...rules, ...correctionRows(parseCorrections(await chosen.text()))])
                 }
               }}
             />

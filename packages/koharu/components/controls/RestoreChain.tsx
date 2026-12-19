@@ -82,9 +82,7 @@ export function RestoreChain({
     const center = active.centers[active.from] + dy
     // The landing index is how many other rows' centers sit above the
     // dragged row's center now.
-    const target = active.centers.filter(
-      (other, at) => at !== active.from && other < center,
-    ).length
+    const target = active.centers.filter((other, at) => at !== active.from && other < center).length
     active.target = target
     setDrag({ from: active.from, dy, target })
   }
@@ -131,7 +129,7 @@ export function RestoreChain({
         ))}
       </div>
 
-      <ol className='grid select-none gap-0.5' aria-label={t('restore.chain')}>
+      <ol className='grid gap-0.5 select-none' aria-label={t('restore.chain')}>
         {chain.map((model, index) => {
           const info = restoreModelInfo(model)
           const dragging = drag?.from === index
@@ -176,7 +174,7 @@ export function RestoreChain({
                   type='button'
                   disabled={disabled || index === 0}
                   aria-label={t('restore.moveUp', { model: info.name })}
-                  className='flex size-4 items-center justify-center rounded text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-30'
+                  className='flex size-4 items-center justify-center rounded text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-30'
                   onClick={() => move(index, index - 1)}
                 >
                   <ChevronUp className='size-3' />
@@ -185,7 +183,7 @@ export function RestoreChain({
                   type='button'
                   disabled={disabled || index === chain.length - 1}
                   aria-label={t('restore.moveDown', { model: info.name })}
-                  className='flex size-4 items-center justify-center rounded text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-30'
+                  className='flex size-4 items-center justify-center rounded text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-30'
                   onClick={() => move(index, index + 1)}
                 >
                   <ChevronDown className='size-3' />
@@ -200,7 +198,7 @@ export function RestoreChain({
                 type='button'
                 disabled={disabled}
                 aria-label={t('restore.removeModel', { model: info.name })}
-                className='flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
+                className='flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
                 onClick={() => editChain(chain.filter((_, at) => at !== index))}
               >
                 <X className='size-3.5' />

@@ -16,7 +16,7 @@ This file holds durable decision rules only. Architecture, file layouts, crate a
 - `bun install` once; `bun dev` for development (terminal stays open), `bun run build` for the release executable and installers, `bun run build -- --no-bundle` for the executable alone.
 - Windows builds need NASM and LLVM (`clang-cl`) on `PATH`; verify with `nasm -v` and `clang-cl --version` before blaming the code. The app is 64-bit only.
 - `bun run fetch:ort` fetches the ONNX Runtime DLLs the build and the portable package need; it runs automatically before dev/build on Windows.
-- Checks: `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test --workspace --tests`, `bun run lint`, `bun run test`, `bun run check`. Run the smallest relevant one first (see Verification).
+- Checks: `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test --workspace --tests`, `bun run lint`, `bun run typecheck`, `bun run test`, `bun run check`. Run the smallest relevant one first (see Verification).
 
 ## Changes
 
@@ -77,7 +77,7 @@ This file holds durable decision rules only. Architecture, file layouts, crate a
 
 ## CI and releases
 
-- CI (Lint, Test, Build) must be green before merge; a red main spams the maintainer with failure notices. Lint is `cargo fmt` + `cargo clippy -- -D warnings` + the UI linters; Test runs Vitest and `cargo test --workspace --tests`.
+- CI (Lint, Test, Build) must be green before merge; a red main spams the maintainer with failure notices. Lint is `cargo fmt` + `cargo clippy -- -D warnings` + the UI format check (oxfmt), linters and typecheck (app and ui); Test runs Vitest and `cargo test --workspace --tests`.
 - A macOS job that never gets a runner is GitHub capacity, not a code failure: re-run it, do not "fix" code for it.
 - Releases are cut from `v*` tags and build Windows, macOS, and Linux in Actions. Windows ships both a portable ZIP and an NSIS installer; the portable must run without installing Visual C++ (app-local CRT DLLs, `libcef.dll` and friends beside the exe, CEF 156 file list — no `libEGL.dll`/`libGLESv2.dll`/`snapshot_blob.bin`).
 - Nightly builds run only when `main` changed since the last nightly and publish a pre-release, never `latest` and never a `v*` tag.
