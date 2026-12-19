@@ -50,5 +50,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile --ignore-scripts
-      - name: Lint UI
-        run: bun run --filter @koharu/app lint
+      - name: Format check (oxfmt)
+        run: bun run check
+      # Root lint/typecheck filter '@koharu/*', so they cover the app
+      # (@koharu/app) and the component library (@koharu/ui) — and, for
+      # typecheck, @koharu/ipc too. Packages without the script are skipped.
+      - name: Lint UI (app + ui)
+        run: bun run lint
+      - name: Typecheck UI (app + ui)
+        run: bun run typecheck
