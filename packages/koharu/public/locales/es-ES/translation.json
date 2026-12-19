@@ -853,7 +853,11 @@
       "1x-dejpg": "Quita artefactos JPEG",
       "1x-dehalftone": "Quita la trama de semitonos",
       "2x-animesharp": "Escala dibujo y anime 2x",
-      "4x-ultrasharp": "Escala fotografías 4x"
+      "4x-ultrasharp": "Escala fotografías 4x",
+      "2x-mangajanai-auto": "Manga en blanco y negro 2x, modelo según la altura de la página",
+      "2x-illustrationjanai-v3detail": "Color 2x, conserva detalle y textura",
+      "2x-illustrationjanai-v3denoise": "Color 2x, limpia semitonos y JPEG",
+      "4x-illustrationjanai-v1": "Escalado ligero en color 4x"
     },
     "maxWidth": "Ancho máx. (px)",
     "maxPpi": "Ppi máx.",

@@ -57,7 +57,7 @@ Además, postproceso anti-bucle y de espacios pegados para todos los reconocedor
 Nueva primera etapa de **Ejecutar** (Restaurar → Detectar → OCR → Traducir → Rellenar), opcional en cada ejecución, para que la detección no trabaje sobre escaneos con artefactos JPEG, trama de semitonos o baja resolución:
 
 - Preajustes *Solo limpiar*, *Limpiar + escalar cómic*, *Escalar foto* y *Personalizado*, con cadena de modelos editable: añadir, quitar, reordenar arrastrando o con flechas y marcar favoritos.
-- Modelos ONNX descargados en el primer uso: **1xDeJPG** y **Bendel Halftone** (CC BY 4.0), **2x AnimeSharpV3** y **4x UltraSharp** (CC BY-NC-SA 4.0, **solo uso no comercial**; el selector lo avisa antes de descargar).
+- Modelos ONNX descargados en el primer uso: **1xDeJPG** y **Bendel Halftone** (CC BY 4.0), **2x AnimeSharpV3** y **4x UltraSharp** (CC BY-NC-SA 4.0, **solo uso no comercial**; el selector lo avisa antes de descargar), y la selección curada **MangaJaNai/IllustrationJaNai** de the-database (CC BY-NC 4.0, **solo uso no comercial**): MangaJaNai automático en blanco y negro 2x (elige el modelo según la altura de la página, 1200p–2048p), IllustrationJaNai V3detail/V3denoise 2x en color e IllustrationJaNai V1 4x. Se descargan de la release ONNX fijada verificando su SHA-256.
 - Tope de tamaño editorial por ancho máximo y/o ppi máximo, conservando la proporción y sin recortar.
 - Vista previa antes/después sobre el lienzo, con divisor arrastrable y zoom con la rueda del ratón; aplicar o descartar antes de detectar. El resultado queda como capa **Restaurada**; restaurar de nuevo parte siempre del original intacto.
 - **GPU con DirectML** en Windows (cualquier GPU DirectX 12, sin instalar CUDA ni cuDNN), con respaldo automático en CPU. La actividad muestra el proveedor y el progreso real por teselas.
@@ -127,6 +127,7 @@ ComicEditor no incluye los modelos: se descargan bajo demanda y cada uno conserv
 
 - **2x AnimeSharpV3** y **4x UltraSharp**: CC BY-NC-SA 4.0 — **uso no comercial**. El selector de Restaurar lo indica antes de descargarlos.
 - **1xDeJPG** y **Bendel Halftone**: CC BY 4.0.
+- **MangaJaNai / IllustrationJaNai** (the-database; conversión ONNX de Lolle2000la): CC BY-NC 4.0 — **uso no comercial**, con atribución. El selector de Restaurar lo indica antes de descargarlos.
 - **Surya OCR 2.5**: licencia modificada OpenRAIL-M, con límites para uso comercial.
 - Los demás modelos (detección, OCR manga, relleno y LLM) se rigen por las licencias de sus autores; revisa la ficha de cada modelo antes de un uso comercial.
 

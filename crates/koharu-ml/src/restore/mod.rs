@@ -10,12 +10,19 @@
 //! - 2x AnimeSharpV3 and 4x UltraSharp (Kim2091): CC BY-NC-SA 4.0,
 //!   non-commercial, author-hosted ONNX. Downloading on demand does not
 //!   lift the non-commercial term; the interface labels them so.
+//! - MangaJaNai / IllustrationJaNai (the-database): CC BY-NC 4.0,
+//!   non-commercial. The curated ONNX conversions (Lolle2000la,
+//!   v3.0.0-onnx) ship as release archives, so they are pinned by the
+//!   archive's and the model's SHA-256 and extracted on first use.
+//!   MangaJaNai is black-and-white and specialised by page height; the
+//!   automatic entry picks the 2x model for the page's height.
+//!   IllustrationJaNai is the colour line.
 
 use std::sync::Mutex;
 
 use anyhow::{Context, Result, ensure};
 use image::{DynamicImage, Rgba, RgbaImage, imageops::FilterType};
-use koharu_runtime::Repository;
+use koharu_runtime::{ReleaseArchive, Repository};
 use serde::{Deserialize, Serialize};
 
 /// One restoration model a chain can hold.
@@ -35,14 +42,31 @@ pub enum RestoreModel {
     /// 4x UltraSharp: upscales photographs four times.
     #[serde(rename = "4x-ultrasharp")]
     UltraSharp,
+    /// MangaJaNai automatic: black-and-white manga 2x, the model chosen
+    /// by the page's height (1200p-2048p).
+    #[serde(rename = "2x-mangajanai-auto")]
+    MangaJaNaiAuto,
+    /// IllustrationJaNai V3detail 2x: colour, keeps detail and texture.
+    #[serde(rename = "2x-illustrationjanai-v3detail")]
+    IllustrationDetail,
+    /// IllustrationJaNai V3denoise 2x: colour, cleans halftone/JPEG.
+    #[serde(rename = "2x-illustrationjanai-v3denoise")]
+    IllustrationDenoise,
+    /// IllustrationJaNai V1 4x ESRGAN: light colour upscale.
+    #[serde(rename = "4x-illustrationjanai-v1")]
+    IllustrationV1,
 }
 
 impl RestoreModel {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 8] = [
         Self::Dejpg,
         Self::Dehalftone,
         Self::AnimeSharp,
         Self::UltraSharp,
+        Self::MangaJaNaiAuto,
+        Self::IllustrationDetail,
+        Self::IllustrationDenoise,
+        Self::IllustrationV1,
     ];
 
     /// The model's stable id, as configuration and the interface name it.
@@ -53,6 +77,10 @@ impl RestoreModel {
             Self::Dehalftone => "1x-dehalftone",
             Self::AnimeSharp => "2x-animesharp",
             Self::UltraSharp => "4x-ultrasharp",
+            Self::MangaJaNaiAuto => "2x-mangajanai-auto",
+            Self::IllustrationDetail => "2x-illustrationjanai-v3detail",
+            Self::IllustrationDenoise => "2x-illustrationjanai-v3denoise",
+            Self::IllustrationV1 => "4x-illustrationjanai-v1",
         }
     }
 
@@ -61,8 +89,11 @@ impl RestoreModel {
     pub fn scale(self) -> u32 {
         match self {
             Self::Dejpg | Self::Dehalftone => 1,
-            Self::AnimeSharp => 2,
-            Self::UltraSharp => 4,
+            Self::AnimeSharp
+            | Self::MangaJaNaiAuto
+            | Self::IllustrationDetail
+            | Self::IllustrationDenoise => 2,
+            Self::UltraSharp | Self::IllustrationV1 => 4,
         }
     }
 
@@ -72,40 +103,193 @@ impl RestoreModel {
         match self {
             Self::Dejpg | Self::Dehalftone => "CC BY 4.0",
             Self::AnimeSharp | Self::UltraSharp => "CC BY-NC-SA 4.0",
+            Self::MangaJaNaiAuto
+            | Self::IllustrationDetail
+            | Self::IllustrationDenoise
+            | Self::IllustrationV1 => "CC BY-NC 4.0",
         }
     }
 
-    fn source(self) -> (Repository, &'static str) {
+    /// The MangaJaNai height class for a page `height` tall, as the
+    /// suite names it; `None` for every other model.
+    #[must_use]
+    pub fn manga_height(self, height: u32) -> Option<&'static str> {
         match self {
-            Self::Dejpg => (
-                Repository::model(
+            Self::MangaJaNaiAuto => Some(manga_model(height).0),
+            _ => None,
+        }
+    }
+
+    /// The id a run records: the automatic entry names its height class.
+    #[must_use]
+    pub fn resolved_id(self, height: u32) -> String {
+        match self.manga_height(height) {
+            Some(class) => format!("{}-{class}", self.id()),
+            None => self.id().to_owned(),
+        }
+    }
+
+    async fn resolve(self, height: u32) -> Result<std::path::PathBuf> {
+        match self {
+            Self::Dejpg => {
+                huggingface(
                     "nesaorg/1xDeJPG_realplksr_otf_fp32_fullyoptimized",
                     "29a817ea2316bcf1f36c60dfc72dd510e9a24444",
-                ),
-                "1xDeJPG_realplksr_otf_fp32_fullyoptimized.onnx",
-            ),
-            Self::Dehalftone => (
-                Repository::model(
+                    "1xDeJPG_realplksr_otf_fp32_fullyoptimized.onnx",
+                )
+                .await
+            }
+            Self::Dehalftone => {
+                huggingface(
                     "colpona/dejpeg-models",
                     "8b3a030943c31183e0fc2d3f7ce6ec4001064b85",
-                ),
-                "onnx/slow/1x_Bendel_Halftone-fp32.onnx",
-            ),
-            Self::AnimeSharp => (
-                Repository::model(
+                    "onnx/slow/1x_Bendel_Halftone-fp32.onnx",
+                )
+                .await
+            }
+            Self::AnimeSharp => {
+                huggingface(
                     "Kim2091/AnimeSharpV3",
                     "f22f9185d715491586ace0eb2a3acd7b4f49a6d6",
-                ),
-                "2x-AnimeSharpV3-fp32.onnx",
-            ),
-            Self::UltraSharp => (
-                Repository::model(
+                    "2x-AnimeSharpV3-fp32.onnx",
+                )
+                .await
+            }
+            Self::UltraSharp => {
+                huggingface(
                     "Kim2091/UltraSharp",
                     "920fe218c211f831b43cb30327f203e2b59f5dab",
-                ),
-                "ONNX/4x-UltraSharp-fp32-opset17.onnx",
-            ),
+                    "ONNX/4x-UltraSharp-fp32-opset17.onnx",
+                )
+                .await
+            }
+            Self::MangaJaNaiAuto => {
+                let (_, entry, sha256) = manga_model(height);
+                janai(
+                    "MangaJaNai_V1_ONNX.zip",
+                    "2f640c2debcd99618890a5b115e7d6790f2c3de110fc5e15bedcf622c2b4b190",
+                    entry,
+                    sha256,
+                )
+                .resolve()
+                .await
+            }
+            Self::IllustrationDetail => {
+                janai(
+                    "IllustrationJaNai_V3detail_ONNX.zip",
+                    "03853d2185ad53c2fe5d38de9ace8a0b2855c6a508baa1d86124a4a2cd289d6f",
+                    "2x_IllustrationJaNai_V3detail_FDAT_M_unshuffle_40k_fp16.onnx",
+                    "f1de529a149c3290180e04421dd33e78b471392e2fc29ac382050ffd153a51ec",
+                )
+                .resolve()
+                .await
+            }
+            Self::IllustrationDenoise => {
+                janai(
+                    "IllustrationJaNai_V3denoise_ONNX.zip",
+                    "d5cbeee6175b34357c1bb02dbab6408f2d7ba5e50919fc81c16a3928edfc4607",
+                    "2x_IllustrationJaNai_V3denoise_FDAT_M_unshuffle_30k_fp16.onnx",
+                    "c731f071ef59a823034950de567795f01412b9a64be6fee5f6ed7c2691863798",
+                )
+                .resolve()
+                .await
+            }
+            Self::IllustrationV1 => {
+                janai(
+                    "IllustrationJaNai_V1_ONNX.zip",
+                    "9696715934533d9f6ca824b0f8eec1057e6df381695daa0a58b0a6378ada1baa",
+                    "4x_IllustrationJaNai_V1_ESRGAN_135k.onnx",
+                    "ca27ada700d717d01492c7765c672bf6dc57df3395794ff152fdaeca9e9e082f",
+                )
+                .resolve()
+                .await
+            }
         }
+    }
+}
+
+/// A pinned Hugging Face file, downloaded on first use.
+async fn huggingface(
+    repository: &'static str,
+    commit: &'static str,
+    file: &'static str,
+) -> Result<std::path::PathBuf> {
+    let [path] = Repository::model(repository, commit)
+        .resolve([file])
+        .await?;
+    Ok(path)
+}
+
+/// One curated JaNai model inside its pinned release archive.
+fn janai(
+    archive: &'static str,
+    archive_sha256: &'static str,
+    entry: &'static str,
+    entry_sha256: &'static str,
+) -> ReleaseArchive {
+    // The URL is built from the archive name so the two cannot drift.
+    let url: &'static str = match archive {
+        "MangaJaNai_V1_ONNX.zip" => {
+            "https://github.com/Lolle2000la/MangaJaNai/releases/download/v3.0.0-onnx/MangaJaNai_V1_ONNX.zip"
+        }
+        "IllustrationJaNai_V3detail_ONNX.zip" => {
+            "https://github.com/Lolle2000la/MangaJaNai/releases/download/v3.0.0-onnx/IllustrationJaNai_V3detail_ONNX.zip"
+        }
+        "IllustrationJaNai_V3denoise_ONNX.zip" => {
+            "https://github.com/Lolle2000la/MangaJaNai/releases/download/v3.0.0-onnx/IllustrationJaNai_V3denoise_ONNX.zip"
+        }
+        _ => {
+            "https://github.com/Lolle2000la/MangaJaNai/releases/download/v3.0.0-onnx/IllustrationJaNai_V1_ONNX.zip"
+        }
+    };
+    ReleaseArchive::new(
+        "Lolle2000la/MangaJaNai/v3.0.0-onnx",
+        url,
+        archive_sha256,
+        entry,
+        entry_sha256,
+    )
+}
+
+/// The MangaJaNai 2x model for a page `height` tall: its height class,
+/// archive entry and SHA-256, in the suite's own height ranges.
+fn manga_model(height: u32) -> (&'static str, &'static str, &'static str) {
+    match height {
+        0..=1250 => (
+            "1200p",
+            "2x_MangaJaNai_1200p_V1_ESRGAN_70k.onnx",
+            "c827cc5093c4b52137a045e13186a6156e17c956c2e093b8176a683784e8bd7f",
+        ),
+        1251..=1350 => (
+            "1300p",
+            "2x_MangaJaNai_1300p_V1_ESRGAN_75k.onnx",
+            "97a0ea9069ac5f2e321c6a29ea128b94ddb62952acb9bc590d01f1ae43dab109",
+        ),
+        1351..=1450 => (
+            "1400p",
+            "2x_MangaJaNai_1400p_V1_ESRGAN_70k.onnx",
+            "36bc722effe99547e1c8f7d07540c9f9c1661bd1c08f4856dbd12b5662568195",
+        ),
+        1451..=1550 => (
+            "1500p",
+            "2x_MangaJaNai_1500p_V1_ESRGAN_90k.onnx",
+            "8b2ae07d0299888aec0eef5e0593b78aed1ebabe4796942bca35d8f103a52799",
+        ),
+        1551..=1760 => (
+            "1600p",
+            "2x_MangaJaNai_1600p_V1_ESRGAN_90k.onnx",
+            "787a24e17363c2eb148c8ba3967dbc02fb3c285bcf8ed6df3fd45b08e9305057",
+        ),
+        1761..=1984 => (
+            "1920p",
+            "2x_MangaJaNai_1920p_V1_ESRGAN_70k.onnx",
+            "de2849f24f4007662315df231cea49597a6760cdc7c746f5db0d46dd4e8683af",
+        ),
+        _ => (
+            "2048p",
+            "2x_MangaJaNai_2048p_V1_ESRGAN_95k.onnx",
+            "807473a147a603fab5134fed6dcd5604a851da0dfd7412252a77622e83206320",
+        ),
     }
 }
 
@@ -130,17 +314,20 @@ pub struct Restore {
 }
 
 impl Restore {
-    /// Downloads (first use) and loads every model of `chain`.
-    pub async fn load(chain: &[RestoreModel]) -> Result<Self> {
+    /// Downloads (first use) and loads every model of `chain` for a page
+    /// `page_height` tall, which the automatic MangaJaNai entry reads to
+    /// pick its height class as the picture reaches it.
+    pub async fn load(chain: &[RestoreModel], page_height: u32) -> Result<Self> {
         ensure!(!chain.is_empty(), "a restore chain needs a model");
         let mut paths = Vec::with_capacity(chain.len());
+        let mut height = page_height;
         for model in chain {
-            let (repository, file) = model.source();
-            let [path] = repository
-                .resolve([file])
+            let path = model
+                .resolve(height)
                 .await
                 .with_context(|| format!("failed to download {}", model.id()))?;
             paths.push(path);
+            height = height.saturating_mul(model.scale());
         }
         crate::western_ocr::init_runtime()?;
         let mut steps = Vec::with_capacity(chain.len());
@@ -397,6 +584,8 @@ fn blend(
 }
 
 /// One 256x256 tile through the model: RGB 0-1 in, RGB 0-1 out, clamped.
+/// The JaNai V3 exports may take and return fp16; the session's own input
+/// type decides, so an fp32 graph and an fp16 one both run.
 fn run_tile(
     model: RestoreModel,
     session: &Mutex<ort::session::Session>,
@@ -409,18 +598,47 @@ fn run_tile(
             input[c * side * side + (y as usize) * side + x as usize] = f32::from(pixel[c]) / 255.0;
         }
     }
-    let tensor =
-        ort::value::Tensor::from_array(([1usize, 3, side, side], input.into_boxed_slice()))
-            .map_err(|error| anyhow::anyhow!("{error}"))?;
     let mut session = session
         .lock()
         .map_err(|_| anyhow::anyhow!("restore session lock poisoned"))?;
-    let outputs = session
-        .run(ort::inputs![tensor])
-        .with_context(|| format!("{} failed", model.id()))?;
-    let (shape, data) = outputs[0]
-        .try_extract_tensor::<f32>()
-        .map_err(|error| anyhow::anyhow!("{error}"))?;
+    let half_input = matches!(
+        session.inputs.first().map(|input| &input.input_type),
+        Some(ort::value::ValueType::Tensor {
+            ty: ort::tensor::TensorElementType::Float16,
+            ..
+        })
+    );
+    let outputs = if half_input {
+        let input: Vec<half::f16> = input
+            .iter()
+            .map(|value| half::f16::from_f32(*value))
+            .collect();
+        let tensor =
+            ort::value::Tensor::from_array(([1usize, 3, side, side], input.into_boxed_slice()))
+                .map_err(|error| anyhow::anyhow!("{error}"))?;
+        session
+            .run(ort::inputs![tensor])
+            .with_context(|| format!("{} failed", model.id()))?
+    } else {
+        let tensor =
+            ort::value::Tensor::from_array(([1usize, 3, side, side], input.into_boxed_slice()))
+                .map_err(|error| anyhow::anyhow!("{error}"))?;
+        session
+            .run(ort::inputs![tensor])
+            .with_context(|| format!("{} failed", model.id()))?
+    };
+    let (shape, data): (Vec<i64>, Vec<f32>) = match outputs[0].try_extract_tensor::<f32>() {
+        Ok((shape, data)) => (shape.to_vec(), data.to_vec()),
+        Err(_) => {
+            let (shape, data) = outputs[0]
+                .try_extract_tensor::<half::f16>()
+                .map_err(|error| anyhow::anyhow!("{error}"))?;
+            (
+                shape.to_vec(),
+                data.iter().map(|value| value.to_f32()).collect(),
+            )
+        }
+    };
     let scale = model.scale() as usize;
     ensure!(
         shape.len() == 4 && shape[0] == 1 && shape[1] == 3,
@@ -463,6 +681,20 @@ mod tests {
         for pair in starts.windows(2) {
             assert!(pair[1] - pair[0] <= TILE - OVERLAP);
         }
+    }
+
+    #[test]
+    fn manga_height_classes_follow_the_suite_ranges() {
+        assert_eq!(manga_model(1200).0, "1200p");
+        assert_eq!(manga_model(1250).0, "1200p");
+        assert_eq!(manga_model(1251).0, "1300p");
+        assert_eq!(manga_model(1760).0, "1600p");
+        assert_eq!(manga_model(1761).0, "1920p");
+        assert_eq!(manga_model(4000).0, "2048p");
+        assert_eq!(
+            RestoreModel::MangaJaNaiAuto.resolved_id(1400),
+            "2x-mangajanai-auto-1400p"
+        );
     }
 
     #[test]

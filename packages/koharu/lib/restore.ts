@@ -34,6 +34,34 @@ export const restoreModels: RestoreModelInfo[] = [
     license: 'CC BY-NC-SA 4.0',
     nonCommercial: true,
   },
+  {
+    id: '2x-mangajanai-auto',
+    name: '2x MangaJaNai automático (B/N)',
+    scale: 2,
+    license: 'CC BY-NC 4.0',
+    nonCommercial: true,
+  },
+  {
+    id: '2x-illustrationjanai-v3detail',
+    name: '2x IllustrationJaNai V3detail',
+    scale: 2,
+    license: 'CC BY-NC 4.0',
+    nonCommercial: true,
+  },
+  {
+    id: '2x-illustrationjanai-v3denoise',
+    name: '2x IllustrationJaNai V3denoise',
+    scale: 2,
+    license: 'CC BY-NC 4.0',
+    nonCommercial: true,
+  },
+  {
+    id: '4x-illustrationjanai-v1',
+    name: '4x IllustrationJaNai V1',
+    scale: 4,
+    license: 'CC BY-NC 4.0',
+    nonCommercial: true,
+  },
 ]
 
 export const restorePresets: RestorePreset[] = [

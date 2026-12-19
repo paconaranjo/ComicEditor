@@ -853,7 +853,11 @@
       "1x-dejpg": "Removes JPEG artefacts",
       "1x-dehalftone": "Removes halftone screening",
       "2x-animesharp": "Upscales line art 2x",
-      "4x-ultrasharp": "Upscales photographs 4x"
+      "4x-ultrasharp": "Upscales photographs 4x",
+      "2x-mangajanai-auto": "Black-and-white manga 2x, model chosen by page height",
+      "2x-illustrationjanai-v3detail": "Colour 2x, keeps detail and texture",
+      "2x-illustrationjanai-v3denoise": "Colour 2x, cleans halftone and JPEG",
+      "4x-illustrationjanai-v1": "Light colour upscale 4x"
     },
     "maxWidth": "Max width (px)",
     "maxPpi": "Max ppi",

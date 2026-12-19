@@ -293,7 +293,6 @@ pub async fn export(
     Ok(None)
 }
 
-
 /// Saves `contents` where the user picks, under `name` to start: the
 /// glossary, memory and corrections exports. A browser download never
 /// lands from the desktop window, so the dialog is native, as export's is.
