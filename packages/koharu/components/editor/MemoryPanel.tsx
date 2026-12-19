@@ -8,6 +8,7 @@ import { cleanMemory, memoryJson, memoryRows, parseMemory, type MemoryRow } from
 import { send, useProject } from '@/lib/queries'
 import { setMemory } from '@/lib/scene'
 import { Button } from '@koharu/ui/components/button'
+import { commands } from '@koharu/ipc/protocol'
 
 /** How many entries the panel draws at once; the filter narrows a long
  * memory to the ones being looked for. */
@@ -127,17 +128,7 @@ export function MemoryPanel() {
               size='xs'
               className='h-5 px-1.5 text-[10px]'
               disabled={shown.length === 0}
-              onClick={() => {
-                const blob = new Blob([memoryJson(cleanMemory(shown))], {
-                  type: 'application/json',
-                })
-                const url = URL.createObjectURL(blob)
-                const link = document.createElement('a')
-                link.href = url
-                link.download = 'memory.json'
-                link.click()
-                URL.revokeObjectURL(url)
-              }}
+              onClick={() => void commands.saveTextFile('memory.json', memoryJson(cleanMemory(shown)))}
             >
               <Download className='size-3' />
               {t('story.memory.export')}
