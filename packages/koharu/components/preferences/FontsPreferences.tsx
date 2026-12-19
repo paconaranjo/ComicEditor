@@ -61,7 +61,7 @@ export function FontsPreferences() {
           <select
             value={filter}
             onChange={(event) => setFilter(event.target.value as Filter)}
-            className='h-9 rounded-md border border-border bg-transparent px-2 text-[12px]'
+            className='h-9 rounded-md border border-border bg-background px-2 text-[12px] text-foreground'
             aria-label={t('settings.fonts.filter')}
           >
             {filters.map((value) => (
