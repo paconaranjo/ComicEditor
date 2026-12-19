@@ -1,0 +1,288 @@
+name: Nightly
+
+# Nightly Windows build, only when main changed since the last published
+# nightly. Runs at 08:00 UTC (02:00 in Guadalajara) and can be forced by
+# hand from the Actions tab. Publishes a pre-release tagged
+# nightly-AAAA-MM-DD-<short sha> — never a v* tag, so it cannot trigger
+# the release workflow, and never marked as "latest" — with the portable
+# ZIP and the NSIS installer. If the build fails nothing is published
+# and the next night retries the same commit on its own.
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Compilar aunque main no haya cambiado desde la última nightly'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  gate:
+    name: ¿Cambió main?
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+      tag: ${{ steps.check.outputs.tag }}
+      date: ${{ steps.check.outputs.date }}
+      short: ${{ steps.check.outputs.short }}
+      previous_sha: ${{ steps.check.outputs.previous_sha }}
+    steps:
+      - name: Compare main with the last published nightly
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          date=$(TZ=America/Mexico_City date +%F)
+          short=${GITHUB_SHA::7}
+          tag="nightly-$date-$short"
+
+          # Latest published (non-draft) nightly release, if any.
+          prev_tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.draft == false and (.tag_name | startswith("nightly-")))][0].tag_name // empty')
+          prev_sha=""
+          if [ -n "$prev_tag" ]; then
+            obj_type=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$prev_tag" --jq '.object.type')
+            obj_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$prev_tag" --jq '.object.sha')
+            if [ "$obj_type" = "tag" ]; then
+              prev_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$obj_sha" --jq '.object.sha')
+            else
+              prev_sha=$obj_sha
+            fi
+          fi
+
+          changed=false
+          if [ "$prev_sha" != "$GITHUB_SHA" ] || [ "$FORCE" = "true" ]; then
+            changed=true
+          fi
+          # Nightlies only ever come from main; a manual run picked on
+          # another branch must not publish or move the gate.
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "No es main ($GITHUB_REF): no se publica nightly."
+            changed=false
+          fi
+
+          # A forced rebuild of an already-nightlied commit on the same day
+          # would collide with its tag; give it a run suffix instead.
+          if [ "$changed" = "true" ] && gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            tag="$tag-r$GITHUB_RUN_NUMBER"
+          fi
+
+          echo "main: $GITHUB_SHA"
+          echo "última nightly: ${prev_tag:-ninguna} ${prev_sha:-}"
+          echo "changed=$changed tag=$tag"
+          {
+            echo "changed=$changed"
+            echo "tag=$tag"
+            echo "date=$date"
+            echo "short=$short"
+            echo "previous_sha=$prev_sha"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Windows nightly
+    needs: gate
+    if: needs.gate.outputs.changed == 'true'
+    runs-on: windows-latest
+    env:
+      TAG: ${{ needs.gate.outputs.tag }}
+      DATE: ${{ needs.gate.outputs.date }}
+      SHORT: ${{ needs.gate.outputs.short }}
+      PREVIOUS_SHA: ${{ needs.gate.outputs.previous_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: koharu-app-windows-latest
+          save-if: false
+
+      # Same toolchain as build.yml / the release workflow: bindgen needs a
+      # recent LLVM, rav1e/rav1d assemble with NASM.
+      - name: Install LLVM
+        uses: momo5502/install-llvm-action@7372aab026498959cff47c82953ba378477d4b00
+        with:
+          version: '22.1.8'
+
+      - name: Install NASM
+        uses: ilammy/setup-nasm@v1
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Fetch ONNX Runtime
+        run: bun run fetch:ort
+
+      - name: Build
+        run: bun run build
+
+      - name: Package portable ZIP and installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $rel = 'target\release'
+          $ort = 'crates\koharu\resources\onnxruntime'
+          $stage = 'nightly-stage'
+          $base = "ComicEditor-nightly-$env:DATE-$env:SHORT"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+
+          function Copy-Required($name, $from) {
+            foreach ($dir in $from) {
+              $src = Join-Path $dir $name
+              if (Test-Path $src) { Copy-Item $src $stage; return }
+            }
+            throw "Falta $name (buscado en: $($from -join ', '))"
+          }
+
+          Copy-Required 'ComicEditor.exe' @($rel)
+
+          # CEF 156 complete set, as in the local packager: libEGL/libGLESv2
+          # and snapshot_blob.bin no longer ship and are not required.
+          $cef = @('libcef.dll','chrome_elf.dll','d3dcompiler_47.dll',
+                   'dxcompiler.dll','vk_swiftshader.dll',
+                   'vk_swiftshader_icd.json','vulkan-1.dll','icudtl.dat',
+                   'v8_context_snapshot.bin','chrome_100_percent.pak',
+                   'chrome_200_percent.pak','resources.pak')
+          foreach ($f in $cef) { Copy-Required $f @($rel) }
+          foreach ($f in @('libEGL.dll','libGLESv2.dll','snapshot_blob.bin')) {
+            if (Test-Path "$rel\$f") { Copy-Item "$rel\$f" $stage }
+          }
+          if (-not (Test-Path "$rel\locales")) { throw 'Falta la carpeta locales de CEF' }
+          Copy-Item "$rel\locales" "$stage\locales" -Recurse
+
+          # ONNX Runtime + DirectML, next to the exe or in the resources.
+          foreach ($f in @('onnxruntime.dll','onnxruntime_providers_shared.dll','DirectML.dll')) {
+            Copy-Required $f @($rel, $ort)
+          }
+
+          # Visual C++ app-local from the runner's VS redist folder, so the
+          # portable needs no separate Visual C++ install.
+          $vc = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\2022\*\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT' -Directory -ErrorAction SilentlyContinue |
+                Sort-Object FullName | Select-Object -Last 1
+          $vcDir = if ($vc) { $vc.FullName } else { 'C:\Windows\System32' }
+          foreach ($f in @('MSVCP140.dll','VCRUNTIME140.dll','VCRUNTIME140_1.dll')) {
+            Copy-Required $f @($vcDir)
+          }
+          foreach ($f in @('MSVCP140_1.dll','MSVCP140_2.dll','CONCRT140.dll','VCCORLIB140.dll')) {
+            if (Test-Path "$vcDir\$f") { Copy-Item "$vcDir\$f" $stage }
+          }
+
+          foreach ($f in @('LICENSE','LICENSE-MIT','LICENSE-APACHE','LICENSE.txt')) {
+            if (Test-Path $f) { Copy-Item $f $stage }
+          }
+
+          @"
+          ComicEditor nightly $env:DATE ($env:SHORT) - version portable beta
+
+          1. Descomprime todo el ZIP en una carpeta.
+          2. Ejecuta ComicEditor.exe. No muevas el exe sin el resto:
+             libcef.dll y sus .pak, la carpeta locales, las DLL de
+             ONNX/DirectML y las de Visual C++ deben quedarse junto a el.
+             No necesitas instalar Visual C++ aparte.
+
+          Puedes mover la carpeta a otro lugar y seguira funcionando.
+          Los datos - modelos, configuracion y claves - se guardan en:
+             %LOCALAPPDATA%\ComicEditor
+             %USERPROFILE%\.comiceditor
+
+          Para borrar esos datos ejecuta ComicEditor-desinstalar.bat.
+          Tus proyectos guardados no se borran.
+          "@ | Set-Content "$stage\LEEME.txt" -Encoding ascii
+
+          @'
+          @echo off
+          setlocal
+          title Desinstalar ComicEditor
+          echo Esto borrara los datos de ComicEditor:
+          echo   %LOCALAPPDATA%\ComicEditor
+          echo   %USERPROFILE%\.comiceditor
+          echo.
+          echo No se borran tus proyectos guardados.
+          echo Cierra ComicEditor antes de seguir.
+          echo.
+          set /p "OK=Escribe SI para continuar: "
+          if /i not "%OK%"=="SI" goto cancelado
+          if exist "%LOCALAPPDATA%\ComicEditor" rmdir /s /q "%LOCALAPPDATA%\ComicEditor"
+          if exist "%USERPROFILE%\.comiceditor" rmdir /s /q "%USERPROFILE%\.comiceditor"
+          echo.
+          echo Listo. Para terminar, borra la carpeta donde esta ComicEditor.exe
+          pause
+          exit /b 0
+          :cancelado
+          echo Cancelado.
+          pause
+          endlocal
+          '@ | Set-Content "$stage\ComicEditor-desinstalar.bat" -Encoding ascii
+
+          # Final check: nothing mandatory missing before zipping.
+          $required = @('ComicEditor.exe') + $cef +
+            @('onnxruntime.dll','onnxruntime_providers_shared.dll','DirectML.dll',
+              'MSVCP140.dll','VCRUNTIME140.dll','VCRUNTIME140_1.dll','LEEME.txt')
+          foreach ($f in $required) {
+            if (-not (Test-Path "$stage\$f")) { throw "Falta $f en el portable" }
+          }
+          if (-not (Test-Path "$stage\locales")) { throw 'Falta locales en el portable' }
+          Get-ChildItem $stage | Select-Object -ExpandProperty Name
+
+          Compress-Archive -Path "$stage\*" -DestinationPath "$base-portable.zip" -CompressionLevel Optimal
+
+          $nsis = @(Get-ChildItem "$rel\bundle\nsis\*.exe")
+          if ($nsis.Count -ne 1) { throw "Esperaba 1 instalador NSIS, hay $($nsis.Count)" }
+          Copy-Item $nsis[0].FullName "$base-setup.exe"
+
+      - name: Publish nightly pre-release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = "ComicEditor-nightly-$env:DATE-$env:SHORT"
+
+          $notes = @(
+            "Nightly automática de ``main`` ($env:SHORT), solo Windows 64 bits.",
+            '',
+            '- **Portable**: descomprime el ZIP y ejecuta ``ComicEditor.exe``.',
+            '- **Instalador**: ``-setup.exe`` (NSIS).',
+            '',
+            'Versión de prueba: puede traer fallos. La versión estable es la de las etiquetas ``v*``.',
+            ''
+          )
+          if ($env:PREVIOUS_SHA) {
+            $notes += '## Cambios desde la nightly anterior'
+            $notes += ''
+            $notes += @(git log --oneline "$env:PREVIOUS_SHA..HEAD")
+          } else {
+            $notes += '## Cambios recientes'
+            $notes += ''
+            $notes += @(git log --oneline -20)
+          }
+          $notes | Set-Content notes.md -Encoding utf8
+
+          # Draft first: if the upload dies halfway, the gate ignores the
+          # draft and tomorrow retries instead of seeing this commit done.
+          gh release create $env:TAG "$base-portable.zip" "$base-setup.exe" `
+            --target $env:GITHUB_SHA `
+            --title "ComicEditor nightly $env:DATE ($env:SHORT)" `
+            --notes-file notes.md `
+            --draft
+          if ($LASTEXITCODE -ne 0) { throw 'gh release create fallo' }
+          gh release edit $env:TAG --draft=false --prerelease --latest=false
+          if ($LASTEXITCODE -ne 0) { throw 'gh release edit fallo' }
