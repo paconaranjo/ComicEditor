@@ -14,6 +14,7 @@ import {
 import { send, useProject } from '@/lib/queries'
 import { setGlossary } from '@/lib/scene'
 import { Button } from '@koharu/ui/components/button'
+import { commands } from '@koharu/ipc/protocol'
 
 /** The series glossary, held by the project: a term is always translated as
  * its target, a protected one kept exactly as written, on every page.
@@ -133,17 +134,9 @@ export function GlossaryPanel() {
               size='xs'
               className='h-5 px-1.5 text-[10px]'
               disabled={shown.length === 0}
-              onClick={() => {
-                const blob = new Blob([glossaryJson(cleanGlossary(shown))], {
-                  type: 'application/json',
-                })
-                const url = URL.createObjectURL(blob)
-                const link = document.createElement('a')
-                link.href = url
-                link.download = 'glossary.json'
-                link.click()
-                URL.revokeObjectURL(url)
-              }}
+              onClick={() =>
+                void commands.saveTextFile('glossary.json', glossaryJson(cleanGlossary(shown)))
+              }
             >
               <Download className='size-3' />
               {t('story.glossary.export')}

@@ -293,6 +293,31 @@ pub async fn export(
     Ok(None)
 }
 
+
+/// Saves `contents` where the user picks, under `name` to start: the
+/// glossary, memory and corrections exports. A browser download never
+/// lands from the desktop window, so the dialog is native, as export's is.
+/// Answers whether a file was written.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_text_file(
+    window: Window<CefRuntime>,
+    name: String,
+    contents: String,
+) -> Result<bool> {
+    let picked = rfd::AsyncFileDialog::new()
+        .set_parent(&window)
+        .set_file_name(&name)
+        .add_filter("JSON", &["json"])
+        .save_file()
+        .await;
+    let Some(picked) = picked else {
+        return Ok(false);
+    };
+    fs_err::write(picked.path(), contents)?;
+    Ok(true)
+}
+
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ExportArgs {

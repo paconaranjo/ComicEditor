@@ -32,6 +32,7 @@ import {
 import { replaceTexts, setCorrections } from '@/lib/scene'
 import type { PageId, PageSummary } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
+import { commands } from '@koharu/ipc/protocol'
 
 /** What a consistency warning in the list asks the search to look for. */
 export interface SearchSeed {
@@ -523,17 +524,12 @@ export function SearchPanel({
               size='xs'
               className='h-5 px-1.5 text-[10px]'
               disabled={rules.length === 0}
-              onClick={() => {
-                const blob = new Blob([correctionsJson(cleanCorrections(rules))], {
-                  type: 'application/json',
-                })
-                const url = URL.createObjectURL(blob)
-                const link = document.createElement('a')
-                link.href = url
-                link.download = 'corrections.json'
-                link.click()
-                URL.revokeObjectURL(url)
-              }}
+              onClick={() =>
+                void commands.saveTextFile(
+                  'corrections.json',
+                  correctionsJson(cleanCorrections(rules)),
+                )
+              }
             >
               <Download className='size-3' />
               {t('story.glossary.export')}
