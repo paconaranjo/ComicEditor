@@ -9,10 +9,11 @@ export const recognizers: Record<Recognizer, string> = {
   'manga-ocr-ar': 'Manga OCR AR',
   'baberu-ocr': 'Baberu OCR',
   'hayai-ocr': 'Hayai OCR',
+  'paddle-ocr-vl': 'PaddleOCR-VL 1.8 Manga (japonés/coreano/chino)',
   'rapid-ocr': 'RapidOCR PP-OCRv5 (occidental)',
-  'surya-ocr': 'Surya OCR (preparado)',
-  'vision-ocr': 'Qwen3-VL / GLM-OCR (preparado)',
-  'mistral-ocr': 'Mistral OCR nube BYOK (preparado)',
+  'surya-ocr': 'Surya OCR 2.5 (pesos OpenRAIL-M)',
+  'vision-ocr': 'Qwen3-VL 4B (rescate)',
+  'mistral-ocr': 'Mistral OCR nube BYOK',
 }
 
 export const inpainters: Record<Inpainter, string> = {

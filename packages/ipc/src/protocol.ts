@@ -1246,6 +1246,7 @@ export type Recognizer =
   | 'manga-ocr-ar'
   | 'baberu-ocr'
   | 'hayai-ocr'
+  | 'paddle-ocr-vl'
   | 'rapid-ocr'
   | 'surya-ocr'
   | 'vision-ocr'

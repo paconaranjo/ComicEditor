@@ -35,6 +35,8 @@ El OCR de manga original pega palabras y entra en bucle con créditos occidental
 - **Qwen3-VL 4B** — rescate local con la infraestructura GGUF + visión existente (Apache-2.0).
 - **Mistral OCR** — en la nube, con tu propia clave (BYOK). Solo se envía el recorte de cada bloque de texto; la clave se guarda en Opciones → Proveedores.
 
+Para manga en japonés, coreano o chino también está **PaddleOCR-VL 1.8 Manga** (Apache-2.0, GGUF local, descarga bajo demanda); no sustituye a RapidOCR para texto occidental.
+
 Además, postproceso anti-bucle y de espacios pegados para todos los reconocedores.
 
 ### Traducción con memoria de la serie
