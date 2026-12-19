@@ -1,27 +1,15 @@
 import * as Sentry from '@sentry/nextjs'
 
-import { tauriOptions, traceHeaders } from '@/lib/sentry'
-import { setRunner } from '@koharu/ipc/protocol'
+import { reportsEnabled, tauriOptions } from '@/lib/sentry'
 
-// Everything the SDK records, sent through the Rust SDK, which has the DSN, the release,
-// and the user. Koharu reports page content, so replays aren't masked. The feedback form
-// Help > Send Feedback opens a prefilled GitHub issue instead.
-Sentry.init({
-  ...tauriOptions,
-  integrations: (defaults) => [
-    ...tauriOptions.integrations(defaults),
-    Sentry.replayIntegration({ maskAllText: false, maskAllInputs: false, blockAllMedia: false }),
-    Sentry.consoleLoggingIntegration(),
-  ],
-  tracesSampleRate: 1,
-  replaysSessionSampleRate: 1,
-  replaysOnErrorSampleRate: 1,
+// Error reporting is off by default and starts only with the user's
+// consent and ComicEditor's own DSN compiled into the Rust side, which
+// `reportsEnabled` asks about. Without both, the SDK is never
+// initialized: no replay, no console capture, no breadcrumbs, no traces,
+// and nothing leaves the machine. Errors before the answer arrives are
+// not reported; that is the consent-first trade.
+void reportsEnabled().then((enabled) => {
+  if (enabled) {
+    Sentry.init({ ...tauriOptions })
+  }
 })
-
-// Every command runs in a span, timing its round trip, and carries that span's trace, which
-// the backend's work for it continues.
-setRunner((command, invoke) =>
-  Sentry.startSpan({ name: command, op: 'ipc' }, () => invoke({ headers: traceHeaders() })),
-)
-
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart

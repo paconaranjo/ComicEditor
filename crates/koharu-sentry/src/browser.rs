@@ -1,12 +1,11 @@
 //! Not upstream: sentry-rust 0.49 can't parse every event the browser SDK
-//! sends, and upstream forwards one it can't raw, past the Rust scope: no
-//! user, context, breadcrumbs, or tags. Two things fail it: the `sourcemap`
+//! sends, and upstream forwards one it can't raw, past any scrub. Two things fail it: the `sourcemap`
 //! debug images that carry source maps' debug IDs
 //! (getsentry/sentry-rust#1267), and tags that aren't strings, such as the
 //! Next.js SDK's `turbopack: true`. This sets an event's `debug_meta` aside
 //! and writes its tags as the strings Sentry keeps them as, so the event
-//! parses and goes through the scope, and puts `debug_meta` back into the
-//! event the transport sends.
+//! parses and goes through the scrub, and puts `debug_meta` back into the
+//! event the transport sends, where the scrub reduces its paths to names.
 
 use std::{
     collections::VecDeque,

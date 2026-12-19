@@ -1,18 +1,39 @@
 ---
 title: 'Privacy'
-description: 'How we use diagnostic information and where to ask questions.'
+description: 'How diagnostic reporting works, and where to ask questions.'
 ---
 
-We use [Sentry](https://sentry.io/) to identify errors, diagnose crashes, and improve reliability. This notice covers that diagnostic reporting.
+ComicEditor is local-first: your pages and text stay on your machine, and
+leave it only through a hosted provider you chose. Diagnostic error
+reporting is **off by default**.
 
-## Diagnostic information
+## Error reports
 
-Reports may include error messages, stack traces, relevant logs, software versions, device and operating system information, timestamps, and context around a problem. They may also include IP addresses, URLs, file paths, and diagnostic identifiers.
+Nothing is initialized or sent unless you turn on **Options →
+Appearance → Privacy → Send crash reports**. Turning it on applies from
+the next start; turning it off stops sending immediately, including in
+the running session. Reports go only to ComicEditor's own
+[Sentry](https://sentry.io/) project; a build without that project's
+DSN compiled in sends nothing even when the option is on.
 
-This information can contain personal data, such as a username in a file path or content included in an error message. Filtering can reduce sensitive information, but reports should not be assumed to be anonymous.
+A report is a scrubbed error event: the error type, a redacted message,
+the stack trace (function and file names, no directories), the app and
+operating-system versions, and basic device/GPU context. Reports never
+include screenshots or session replays, page content, file paths, URLs,
+logs, traces, a user or machine identifier, or native crash dumps.
+Free-text messages are redacted for paths, URLs, addresses, and
+credential shapes before sending, but a report should still not be
+assumed anonymous.
 
-Sentry, provided by Functional Software, Inc., processes reports on our behalf. See Sentry's [data processing terms](https://sentry.io/legal/dpa/) and [subprocessor list](https://sentry.io/legal/subprocessors/) for details about its processing arrangements.
+Sentry, provided by Functional Software, Inc., processes reports on our
+behalf. See Sentry's [data processing terms](https://sentry.io/legal/dpa/)
+and [subprocessor list](https://sentry.io/legal/subprocessors/) for
+details about its processing arrangements.
 
 ## Questions
 
-If you have questions or concerns about privacy, [open a GitHub issue](https://github.com/koharu-rs/koharu/issues/new/choose). Issues are public: do not include personal information, credentials, or private files. If your concern requires sensitive details, ask how to share them privately first.
+If you have questions or concerns about privacy, [open a GitHub
+issue](https://github.com/paconaranjo/ComicEditor/issues/new/choose).
+Issues are public: do not include personal information, credentials, or
+private files. If your concern requires sensitive details, ask how to
+share them privately first.

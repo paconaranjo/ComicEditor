@@ -450,7 +450,10 @@
       "title": "Appearance",
       "dataFolder": "Data folder",
       "dataFolderDescription": "Models and projects. Absolute path; applies on restart and migrates what you had. Empty: default folder.",
-      "dataFolderPlaceholder": "Default"
+      "dataFolderPlaceholder": "Default",
+      "privacy": "Privacy",
+      "crashReports": "Send crash reports",
+      "crashReportsDescription": "Off by default. When on, scrubbed error reports (no screenshots, page content, or file paths) go to ComicEditor's own Sentry project. Turning it on applies on restart; turning it off stops sending immediately."
     },
     "backToEditor": "Back to editor",
     "canvas": {

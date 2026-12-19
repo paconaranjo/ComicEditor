@@ -13,11 +13,21 @@ const nextConfig: NextConfig = {
   },
 }
 
-export default withSentryConfig(nextConfig, {
-  org: process.env.SENTRY_ORG,
-  // The interface's events reach Sentry through the Rust SDK, so its source maps go to
-  // the Rust project, where they resolve.
-  project: 'rust',
-  authToken: process.env.SENTRY_AUTH_TOKEN,
-  silent: !process.env.CI,
-})
+// Source maps go only to ComicEditor's own Sentry project, and only when
+// its own build variables are set. The upstream SENTRY_* names are
+// deliberately not read, so an inherited environment cannot upload to
+// upstream's project; without all three, the build is plain Next.
+const sentryOrg = process.env.COMICEDITOR_SENTRY_ORG
+const sentryProject = process.env.COMICEDITOR_SENTRY_PROJECT
+const sentryAuthToken = process.env.COMICEDITOR_SENTRY_AUTH_TOKEN
+
+export default sentryOrg && sentryProject && sentryAuthToken
+  ? withSentryConfig(nextConfig, {
+      org: sentryOrg,
+      // The interface's events reach Sentry through the Rust SDK, so its
+      // source maps go to the same ComicEditor project, where they resolve.
+      project: sentryProject,
+      authToken: sentryAuthToken,
+      silent: !process.env.CI,
+    })
+  : nextConfig

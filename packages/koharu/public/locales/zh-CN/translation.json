@@ -450,7 +450,10 @@
       "title": "外观",
       "dataFolder": "Data folder",
       "dataFolderDescription": "Models and projects. Absolute path; applies on restart and migrates what you had. Empty: default folder.",
-      "dataFolderPlaceholder": "Default"
+      "dataFolderPlaceholder": "Default",
+      "privacy": "隐私",
+      "crashReports": "发送错误报告",
+      "crashReportsDescription": "默认关闭。开启后，经过清理的错误报告（不含截图、页面内容或文件路径）会发送到 ComicEditor 自己的 Sentry 项目。开启在重启后生效；关闭会立即停止发送。"
     },
     "backToEditor": "返回编辑器",
     "canvas": {

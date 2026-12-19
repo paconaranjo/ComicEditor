@@ -450,7 +450,10 @@
       "title": "모양",
       "dataFolder": "Data folder",
       "dataFolderDescription": "Models and projects. Absolute path; applies on restart and migrates what you had. Empty: default folder.",
-      "dataFolderPlaceholder": "Default"
+      "dataFolderPlaceholder": "Default",
+      "privacy": "개인정보",
+      "crashReports": "오류 보고서 보내기",
+      "crashReportsDescription": "기본적으로 꺼져 있습니다. 켜면 스크린샷, 페이지 내용, 파일 경로가 제거된 오류 보고서가 ComicEditor 전용 Sentry 프로젝트로 전송됩니다. 켜기는 재시작 후 적용되고, 끄기는 즉시 전송을 중단합니다."
     },
     "backToEditor": "편집기로 돌아가기",
     "canvas": {

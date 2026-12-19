@@ -90,11 +90,6 @@ pub fn run(context: tauri::Context<CefRuntime>, files: Vec<PathBuf>) -> Result<(
 
     let pipeline = Pipeline::new(koharu_config::get::<PipelineConfig>()?);
     let app = Arc::new(App::new(library, renderer, pipeline));
-    koharu_sentry::set_screenshot({
-        let screen = app.screen.clone();
-        move || screen.screenshot()
-    });
-
     let cef = Cef::default()
         .with_settings(|settings| {
             // Lets the main webview render off-screen; a process-wide setting.

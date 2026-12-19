@@ -450,7 +450,10 @@
       "title": "Görünüm",
       "dataFolder": "Data folder",
       "dataFolderDescription": "Models and projects. Absolute path; applies on restart and migrates what you had. Empty: default folder.",
-      "dataFolderPlaceholder": "Default"
+      "dataFolderPlaceholder": "Default",
+      "privacy": "Gizlilik",
+      "crashReports": "Hata raporlarını gönder",
+      "crashReportsDescription": "Varsayılan olarak kapalıdır. Açıldığında, arındırılmış hata raporları (ekran görüntüsü, sayfa içeriği ve dosya yolları olmadan) ComicEditor'ın kendi Sentry projesine gönderilir. Açmak yeniden başlatmada geçerli olur; kapatmak gönderimi hemen durdurur."
     },
     "backToEditor": "Düzenleyiciye dön",
     "canvas": {

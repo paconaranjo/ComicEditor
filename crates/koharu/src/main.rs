@@ -7,7 +7,7 @@ mod mallinfo;
 
 use std::{io::IsTerminal as _, path::PathBuf};
 
-use ::sentry::integrations::tracing::{BreadcrumbLayer, ErrorLayer, LogLayer, SpanLayer};
+use ::sentry::integrations::tracing::ErrorLayer;
 use clap::Parser as _;
 use koharu::panic;
 use koharu::sentry;
@@ -36,7 +36,10 @@ fn main() {
     }
 
     // First, before the runtime and the arguments: see `sentry::initialize`.
+    // No guard means reports are off or no own DSN was compiled in, and
+    // nothing below may report either.
     let _guard = sentry::initialize();
+    let reporting = _guard.is_some();
     let cli = Cli::parse();
     #[cfg(target_os = "windows")]
     if elevation::hand_off(cli.de_elevated) {
@@ -51,8 +54,7 @@ fn main() {
                     .from_env_lossy()
                     // Tauri runs an async command inside its own DEBUG span,
                     // made where the commands are dispatched; it carries the
-                    // command's span, and with it the interface's trace, into
-                    // the command's task.
+                    // command's span into the command's task.
                     .add_directive(
                         "koharu_desktop::commands=debug"
                             .parse()
@@ -61,12 +63,10 @@ fn main() {
                     // The `cef` crate's texture importer logs every frame.
                     .add_directive("cef=warn".parse().expect("the directive parses")),
             )
-            // INFO and up as spans, logs, and breadcrumbs, since a crash report
-            // carries breadcrumbs and not logs; errors as issues.
-            .with(SpanLayer::new().with_filter(LevelFilter::INFO))
-            .with(LogLayer::new().with_filter(LevelFilter::INFO))
-            .with(BreadcrumbLayer::new().with_filter(LevelFilter::INFO))
-            .with(ErrorLayer::new().with_filter(LevelFilter::ERROR))
+            // Errors as issues, and only when reporting is on. Spans, logs,
+            // and log breadcrumbs are never sent: they carry paths and
+            // page text a scrub cannot reliably take back out.
+            .with(reporting.then(|| ErrorLayer::new().with_filter(LevelFilter::ERROR)))
             .with(
                 tracing_subscriber::fmt::layer()
                     .with_writer(std::io::stderr)

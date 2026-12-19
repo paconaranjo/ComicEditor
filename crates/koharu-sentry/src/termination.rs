@@ -5,7 +5,7 @@
 
 use sentry::{
     Breadcrumb, Hub, Level,
-    protocol::{Event, Map, SessionStatus, Value},
+    protocol::{Event, Map, Value},
 };
 use tauri::{
     Runtime, Webview,
@@ -24,9 +24,7 @@ pub fn web_content_process_terminated<R: Runtime>(
     if let Some(code) = termination.error_code {
         data.insert("error_code".into(), code.into());
     }
-    if let Some(error) = &termination.error_string {
-        data.insert("error".into(), error.clone().into());
-    }
+    // The error string can carry a path or page text; it is not collected.
     capture(
         &WebviewTags::new(webview),
         reason(&termination.reason),
@@ -59,6 +57,9 @@ fn level_for_reason(reason: &str) -> Level {
 
 fn capture(tags: &WebviewTags, reason: &str, mut data: Map<String, Value>) {
     let hub = Hub::current();
+    if hub.client().is_none() {
+        return;
+    }
     let level = level_for_reason(reason);
     let message = format!("'webview' process exited with '{reason}'");
 
@@ -85,10 +86,6 @@ fn capture(tags: &WebviewTags, reason: &str, mut data: Map<String, Value>) {
         data,
         ..Default::default()
     });
-
-    if level == Level::Fatal {
-        hub.end_session_with_status(SessionStatus::Crashed);
-    }
 }
 
 #[cfg(test)]

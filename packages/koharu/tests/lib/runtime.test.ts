@@ -26,6 +26,7 @@ const preferences: Preferences = {
   agent: {},
   providers: {},
   storage: {},
+  privacy: {},
 }
 
 /** The desktop with `open` as its open project, empty. */

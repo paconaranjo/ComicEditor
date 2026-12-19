@@ -47,6 +47,7 @@ import { useKoharuStore, type CanvasColor } from '@/lib/store'
 import { Button } from '@koharu/ui/components/button'
 import { Input } from '@koharu/ui/components/input'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
+import { Switch } from '@koharu/ui/components/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@koharu/ui/components/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@koharu/ui/components/toggle-group'
 
@@ -119,7 +120,9 @@ export function SettingsPage() {
               {preferences ? (
                 <AppearancePreferences
                   value={preferences.storage}
+                  privacy={preferences.privacy}
                   onChange={(storage) => edit({ ...preferences, storage })}
+                  onPrivacyChange={(privacy) => edit({ ...preferences, privacy })}
                 />
               ) : (
                 <LoadingPreferences />
@@ -180,10 +183,14 @@ export function SettingsPage() {
 
 function AppearancePreferences({
   value,
+  privacy,
   onChange,
+  onPrivacyChange,
 }: {
   value: { data_dir?: string | null }
+  privacy: { crash_reports?: boolean }
   onChange: (storage: { data_dir?: string | null }) => void
+  onPrivacyChange: (privacy: { crash_reports?: boolean }) => void
 }) {
   const { theme, setTheme } = useTheme()
   const { t, i18n } = useTranslation()
@@ -244,9 +251,7 @@ function AppearancePreferences({
             placeholder={t('settings.appearance.dataFolderPlaceholder')}
             aria-label={t('settings.appearance.dataFolder')}
             className='h-8 text-[12px]'
-            onChange={(event) =>
-              onChange({ data_dir: event.currentTarget.value.trim() || null })
-            }
+            onChange={(event) => onChange({ data_dir: event.currentTarget.value.trim() || null })}
           />
         </PreferenceRow>
         <PreferenceRow title={t('settings.appearance.language')}>
@@ -255,6 +260,18 @@ function AppearancePreferences({
             choices={nativeNames}
             label={t('settings.appearance.language')}
             onChange={(language) => void i18n.changeLanguage(language)}
+          />
+        </PreferenceRow>
+      </PreferenceSection>
+      <PreferenceSection title={t('settings.appearance.privacy')}>
+        <PreferenceRow
+          title={t('settings.appearance.crashReports')}
+          description={t('settings.appearance.crashReportsDescription')}
+        >
+          <Switch
+            aria-label={t('settings.appearance.crashReports')}
+            checked={privacy.crash_reports ?? false}
+            onCheckedChange={(crash_reports) => onPrivacyChange({ crash_reports })}
           />
         </PreferenceRow>
       </PreferenceSection>

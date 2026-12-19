@@ -42,6 +42,29 @@ impl StorageConfig {
     }
 }
 
+/// Whether error reports may leave the machine. Off unless the user turns
+/// it on in Options: a missing section, a missing key, and a file that
+/// cannot be read all mean no consent, and nothing is initialized or sent.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type,
+)]
+#[serde(default)]
+pub struct PrivacyConfig {
+    pub crash_reports: bool,
+}
+
+impl Section for PrivacyConfig {
+    const NAME: &'static str = "privacy";
+}
+
+impl PrivacyConfig {
+    /// The consent as `config.toml` holds it now, failing closed: any
+    /// error reading it is no consent.
+    pub fn consented() -> bool {
+        get::<Self>().is_ok_and(|privacy| privacy.crash_reports)
+    }
+}
+
 /// Moves what `from` holds into `to`, merging folders and never overwriting
 /// a file `to` already has: on a conflict the old file stays where it was.
 /// `from` is removed only once it is empty. Missing `from` is nothing to do.
@@ -612,5 +635,33 @@ mod tests {
         ));
 
         assert_eq!(fs_err::read_to_string(&path).unwrap(), text);
+    }
+
+    #[test]
+    fn crash_reports_are_off_until_turned_on() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("config.toml");
+
+        // No file, no section, and an empty section are all no consent.
+        assert!(!read::<PrivacyConfig>(&path).unwrap().crash_reports);
+        fs_err::write(&path, "[privacy]\n").unwrap();
+        assert!(!read::<PrivacyConfig>(&path).unwrap().crash_reports);
+
+        write(&path, |privacy: &mut PrivacyConfig| {
+            privacy.crash_reports = true
+        })
+        .unwrap();
+        assert!(read::<PrivacyConfig>(&path).unwrap().crash_reports);
+        assert_eq!(
+            fs_err::read_to_string(&path).unwrap(),
+            "[privacy]\ncrash_reports = true\n"
+        );
+
+        // Turning it back off returns to the default and leaves the file.
+        write(&path, |privacy: &mut PrivacyConfig| {
+            privacy.crash_reports = false
+        })
+        .unwrap();
+        assert!(!read::<PrivacyConfig>(&path).unwrap().crash_reports);
     }
 }

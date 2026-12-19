@@ -450,7 +450,10 @@
       "title": "外観",
       "dataFolder": "Data folder",
       "dataFolderDescription": "Models and projects. Absolute path; applies on restart and migrates what you had. Empty: default folder.",
-      "dataFolderPlaceholder": "Default"
+      "dataFolderPlaceholder": "Default",
+      "privacy": "プライバシー",
+      "crashReports": "エラーレポートを送信",
+      "crashReportsDescription": "既定ではオフです。オンにすると、スクリーンショット・ページ内容・ファイルパスを含まない、除去済みのエラーレポートが ComicEditor 独自の Sentry プロジェクトへ送信されます。オンは再起動後に有効になり、オフにすると送信は直ちに止まります。"
     },
     "backToEditor": "エディターに戻る",
     "canvas": {

@@ -1126,6 +1126,12 @@ export type Preferences = {
   agent: AgentConfig
   providers: Providers
   storage: StorageConfig
+  privacy: PrivacyConfig
+}
+
+/** Whether error reports may leave the machine. Off unless turned on. */
+export type PrivacyConfig = {
+  crash_reports?: boolean
 }
 
 /** Where models and projects live, when a folder was chosen in Options. */
@@ -1239,7 +1245,15 @@ export type RecognizerConfig = {
 }
 
 /**  One restoration model a chain can hold. */
-export type RestoreModel = '1x-dejpg' | '1x-dehalftone' | '2x-animesharp' | '4x-ultrasharp' | '2x-mangajanai-auto' | '2x-illustrationjanai-v3detail' | '2x-illustrationjanai-v3denoise' | '4x-illustrationjanai-v1'
+export type RestoreModel =
+  | '1x-dejpg'
+  | '1x-dehalftone'
+  | '2x-animesharp'
+  | '4x-ultrasharp'
+  | '2x-mangajanai-auto'
+  | '2x-illustrationjanai-v3detail'
+  | '2x-illustrationjanai-v3denoise'
+  | '4x-illustrationjanai-v1'
 
 /**  A named chain, as the Run menu offers them. */
 export type RestorePreset = 'clean' | 'clean-scale-comic' | 'scale-photo' | 'custom'
@@ -1759,7 +1773,8 @@ export const commands = {
       invoke<ArrayBuffer>('get_font_preview', { family }, options),
     ),
   /** Picks .ttf/.otf/.ttc files and copies them into the fonts folder, registering them at once. Gives back how many were imported. */
-  importFonts: () => runner('import_fonts', (options) => invoke<number>('import_fonts', {}, options)),
+  importFonts: () =>
+    runner('import_fonts', (options) => invoke<number>('import_fonts', {}, options)),
   /** Deletes an imported font file by name; system and catalog fonts are never deleted from here. */
   deleteFont: (file: string) =>
     runner('delete_font', (options) => invoke<null>('delete_font', { file }, options)),

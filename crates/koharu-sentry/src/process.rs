@@ -44,6 +44,7 @@ impl WebviewTags {
         ]
     }
 
+    #[cfg(test)]
     pub(crate) fn apply(&self, tags: &mut BTreeMap<String, String>) {
         for (key, value) in self.pairs() {
             tags.insert(key.into(), value.into());

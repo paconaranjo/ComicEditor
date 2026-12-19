@@ -450,7 +450,10 @@
       "title": "Aparência",
       "dataFolder": "Data folder",
       "dataFolderDescription": "Models and projects. Absolute path; applies on restart and migrates what you had. Empty: default folder.",
-      "dataFolderPlaceholder": "Default"
+      "dataFolderPlaceholder": "Default",
+      "privacy": "Privacidade",
+      "crashReports": "Enviar relatórios de erro",
+      "crashReportsDescription": "Desativado por padrão. Ao ativar, relatórios de erro depurados (sem capturas de tela, conteúdo das páginas nem caminhos de arquivos) vão para o projeto Sentry próprio do ComicEditor. Ativar vale na reinicialização; desativar interrompe o envio imediatamente."
     },
     "backToEditor": "Voltar ao editor",
     "canvas": {
