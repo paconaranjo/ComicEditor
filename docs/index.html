@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Guía en español de ComicEditor: descarga, OCR occidental, traducción, revisión, restauración y exportación PSD.">
+  <title>ComicEditor — Guía en español</title>
+  <style>
+    :root{color-scheme:light dark;--bg:#fff8f1;--card:#fff;--text:#241a16;--muted:#6f5d55;--accent:#d94f04;--border:#ead8ca}
+    @media(prefers-color-scheme:dark){:root{--bg:#171210;--card:#241b17;--text:#fff4eb;--muted:#c9b3a6;--accent:#ff8a3d;--border:#46332a}}
+    *{box-sizing:border-box}body{margin:0;font:17px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+    header,main,footer{max-width:980px;margin:auto;padding:24px}header{text-align:center;padding-top:56px}
+    header img{width:128px;height:128px}h1{font-size:clamp(2.4rem,7vw,4.5rem);line-height:1;margin:.2em 0}h2{margin-top:2em}
+    .lead{font-size:1.25rem;color:var(--muted)}.actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:28px 0}
+    .button{background:var(--accent);color:white;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:700}
+    .button.secondary{background:transparent;color:var(--accent);border:2px solid var(--accent)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px}
+    .notice{border-left:5px solid var(--accent);background:var(--card);padding:16px 20px;border-radius:12px}
+    code{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:.1em .35em}a{color:var(--accent)}
+    nav{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}footer{color:var(--muted);text-align:center}
+  </style>
+</head>
+<body>
+<header>
+  <img src="comiceditor-logo.png" alt="Calcifer, logotipo de ComicEditor">
+  <h1>ComicEditor</h1>
+  <p class="lead">Editor y traductor de manga y cómics occidentales con IA local, en español.</p>
+  <nav aria-label="Secciones">
+    <a href="#descarga">Descarga</a><a href="#flujo">Flujo</a><a href="#funciones">Funciones</a>
+    <a href="#privacidad">Privacidad</a><a href="#ayuda">Ayuda</a>
+  </nav>
+  <div class="actions">
+    <a class="button" href="https://github.com/paconaranjo/ComicEditor/releases">Descargar ComicEditor</a>
+    <a class="button secondary" href="https://github.com/paconaranjo/ComicEditor">Ver el código</a>
+  </div>
+  <p class="notice"><strong>Estado beta / pre-release.</strong> Haz copia de seguridad de tus proyectos antes de actualizar: el formato puede cambiar.</p>
+</header>
+<main>
+  <section id="descarga">
+    <h2>Descarga</h2>
+    <div class="grid">
+      <article class="card"><h3>Windows portable</h3><p>Descarga el ZIP portable de la versión publicada, descomprímelo completo y abre <code>ComicEditor.exe</code>. Incluye las librerías necesarias junto al ejecutable.</p></article>
+      <article class="card"><h3>Windows instalador</h3><p>Usa el instalador <code>setup.exe</code> si prefieres instalarlo como una aplicación normal.</p></article>
+      <article class="card"><h3>Nightly</h3><p>Las versiones <em>nightly</em> prueban lo último de <code>main</code> solo cuando hay cambios. Son para probar, no la opción más estable.</p></article>
+    </div>
+    <p>ComicEditor es un fork de <a href="https://github.com/koharu-rs/koharu">Koharu</a>, adaptado sobre todo a cómics occidentales y traducción inglés/francés → español.</p>
+  </section>
+
+  <section id="flujo">
+    <h2>Flujo básico</h2>
+    <ol>
+      <li><strong>Crea o abre un proyecto</strong> y añade las páginas.</li>
+      <li><strong>Restaurar</strong> (opcional): limpia compresión JPEG, tramas o escala la página antes de detectar.</li>
+      <li><strong>Detectar:</strong> localiza viñetas, globos y bloques de texto. En cómics occidentales elige orden de lectura izquierda → derecha.</li>
+      <li><strong>OCR:</strong> lee el texto original. Para inglés, español o francés empieza con RapidOCR PP-OCRv5 latin.</li>
+      <li><strong>Traducir:</strong> usa un modelo local o un proveedor en la nube con tu propia clave.</li>
+      <li><strong>Rellenar:</strong> limpia el lettering original y coloca la traducción.</li>
+      <li><strong>Revisar y exportar:</strong> corrige en el panel Guion y exporta imagen, CBZ, PDF o PSD por capas.</li>
+    </ol>
+  </section>
+
+  <section id="funciones">
+    <h2>Funciones principales</h2>
+    <div class="grid">
+      <article class="card"><h3>OCR occidental</h3><p>RapidOCR PP-OCRv5 latin local; Surya OCR 2.5 y Qwen3-VL 4B como rescate local; Mistral OCR opcional en la nube con tu clave. Revisa la licencia indicada junto a cada modelo.</p></article>
+      <article class="card"><h3>Glosario y memoria</h3><p>Glosario por serie con términos protegidos, memoria de traducción reutilizable y correcciones permanentes «siempre», con importar/exportar.</p></article>
+      <article class="card"><h3>Revisión por estados</h3><p>Pendiente, OCR sin traducir, Dudoso, Traducido, Aprobado y Protegido, con colores, etiquetas y filtro. Ctrl+Shift+D marca Dudoso y salta al siguiente bloque por revisar.</p></article>
+      <article class="card"><h3>Buscar y corregir</h3><p>Buscar/reemplazar en OCR, traducción o ambas, en una página o todo el proyecto, con vista previa, deshacer y sugerencias ortográficas EN/ES/FR.</p></article>
+      <article class="card"><h3>Numeración clara</h3><p>Viñeta.globo.texto —por ejemplo <code>2.1.1</code>— coincide en Capas, Guion, lienzo y PSD. Borrar una viñeta o globo elimina también lo generado dentro.</p></article>
+      <article class="card"><h3>Restaurar y escalar</h3><p>Cadenas de modelos ONNX como 1xDeJPG, Bendel Halftone, AnimeSharp, UltraSharp, MangaJaNai automático B/N e IllustrationJaNai. Algunos son de uso no comercial y se etiquetan antes de descargar.</p></article>
+      <article class="card"><h3>Fuentes</h3><p>En Opciones → Fuentes puedes importar .ttf, .otf o .ttc a la carpeta de ComicEditor, marcar favoritos, ocultar fuentes y borrar solo las importadas.</p></article>
+      <article class="card"><h3>Estilos de texto</h3><p>Barra de tipo fijable, estilos guardados con muestras y ajuste de tamaño, interlineado, tracking y borde arrastrando o con la rueda.</p></article>
+      <article class="card"><h3>PSD editable</h3><p>Exporta carpetas numeradas <code>#2.1.1</code>, limpieza enmascarada, original oculto y traducción como capa de texto editable para seguir en Photoshop.</p></article>
+    </div>
+  </section>
+
+  <section id="privacidad">
+    <h2>Privacidad</h2>
+    <p>Los modelos locales trabajan en tu equipo. Solo sale información si configuras un proveedor en la nube; en OCR en la nube se envía el recorte del bloque y, si activas Visión en traducción, también pueden enviarse imágenes de página.</p>
+    <p>La telemetría de errores está desactivada por defecto y solo funciona con consentimiento y un DSN propio; no incluye capturas, rutas ni contenido de páginas.</p>
+  </section>
+
+  <section id="ayuda">
+    <h2>Ayuda rápida</h2>
+    <ul>
+      <li><strong>El OCR pega palabras:</strong> repite el reconocimiento con RapidOCR actualizado; el OCR ya guardado no se corrige solo.</li>
+      <li><strong>El orden sale como manga:</strong> cambia Opciones → Pipeline → Detector → Orden de lectura a Occidental y vuelve a detectar.</li>
+      <li><strong>Un modelo tarda en descargar:</strong> la primera vez se descarga bajo demanda; después queda en la carpeta de datos de ComicEditor.</li>
+      <li><strong>Exportar memoria o glosario:</strong> usa el botón Exportar y elige dónde guardar el JSON en el diálogo del sistema.</li>
+    </ul>
+    <p>¿Encontraste un fallo o quieres proponer algo? Abre un tema en <a href="https://github.com/paconaranjo/ComicEditor/issues">GitHub Issues</a> o entra al <a href="https://discord.gg/db5KnqSPk">Discord de ComicEditor</a>.</p>
+  </section>
+</main>
+<footer>
+  <p>ComicEditor es software libre bajo MIT o Apache-2.0. Fork de Koharu, creado por Mayo Takanashi y sus colaboradores. Cada modelo conserva su propia licencia.</p>
+</footer>
+</body>
+</html>
