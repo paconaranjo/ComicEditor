@@ -5670,6 +5670,7 @@ dependencies = [
  "image",
  "indoc",
  "jxl-codec",
+ "keyring",
  "koharu-agent",
  "koharu-canvas",
  "koharu-config",

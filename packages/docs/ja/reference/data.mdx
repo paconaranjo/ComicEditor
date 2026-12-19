@@ -26,7 +26,7 @@ description: 'プロジェクト、設定、資格情報、ダウンロード、
 
 API キーとプロバイダーのサインイン情報は `~/.koharu/secrets.age` に暗号化されています。その鍵は OS の資格情報ストアに保管されます。Linux では GNOME Keyring、KWallet、KeePassXC などの Secret Service が必要です。鍵が失われるとファイルは二度と読めないため削除され、再度サインインすることになります。プロジェクトのバックアップにはキーやサインイン情報は含まれません。
 
-[ギャラリー](/ja/guides/gallery)のサイトへのログインは、Koharu の内蔵ブラウザーの Cookie です。macOS では、その暗号化の鍵はキーチェーンの **Koharu Safe Storage** です。
+[ギャラリー](/ja/guides/gallery)のサイトへのログインは、Koharu の内蔵ブラウザーの Cookie です。macOS では、その暗号化の鍵はキーチェーンの **ComicEditor Safe Storage**（初回起動時に **Koharu Safe Storage** から移行） です。
 
 ## ランタイムとモデルのストア
 
