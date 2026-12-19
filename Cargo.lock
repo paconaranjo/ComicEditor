@@ -5936,6 +5936,7 @@ name = "koharu-renderer"
 version = "0.123.0"
 dependencies = [
  "anyhow",
+ "dirs 7.0.0",
  "fontique",
  "fs-err",
  "glifo 0.6.0",

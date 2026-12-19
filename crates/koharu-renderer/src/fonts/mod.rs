@@ -13,6 +13,7 @@ use specta::Type;
 
 mod catalog;
 mod font;
+pub mod imported;
 mod library;
 mod preview;
 
@@ -39,6 +40,10 @@ const SYMBOL_FAMILIES: &[&str] = &[
 pub struct FontFamily {
     pub name: String,
     pub faces: Vec<FontFace>,
+    /// Where the family comes from: "system", "catalog" or "imported".
+    pub source: String,
+    /// An imported family's file in the fonts folder, for deleting it.
+    pub file: Option<String>,
 }
 
 /// One of a family's faces, by the weight and slant a text asks for.
@@ -63,13 +68,16 @@ pub async fn list() -> Result<Vec<FontFamily>> {
         static INSTALLED: LazyLock<Vec<FontFamily>> =
             LazyLock::new(|| library::with(Library::families));
         let bundled = catalog::families()?.values().map(catalog::listed);
+        let imported = imported::scan();
         let mut families = BTreeMap::<String, FontFamily>::new();
-        for family in INSTALLED.iter().cloned().chain(bundled) {
+        for family in INSTALLED.iter().cloned().chain(imported).chain(bundled) {
             let listed = families
                 .entry(normalize(&family.name))
                 .or_insert_with(|| FontFamily {
-                    name: family.name,
+                    name: family.name.clone(),
                     faces: Vec::new(),
+                    source: family.source.clone(),
+                    file: family.file.clone(),
                 });
             for face in family.faces {
                 let name = normalize(&face.post_script_name);
@@ -136,6 +144,7 @@ pub(crate) fn chain(
         },
         ..Attributes::default()
     };
+    imported::scan();
     for family in families.iter().filter(|family| !library::installed(family)) {
         let registered = catalog::family(family).and_then(|bundled| match bundled {
             Some(bundled) => catalog::register(bundled, attributes),
@@ -163,6 +172,7 @@ pub(crate) fn chain(
 /// first text would otherwise wait for.
 pub(crate) fn preload() {
     library::preload();
+    imported::scan();
     let _ = catalog::families();
 }
 

@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
 import { ColorWell } from '@/components/controls/ColorWell'
+import { FontsPreferences } from '@/components/preferences/FontsPreferences'
 import { GalleryPreferences } from '@/components/preferences/GalleryPreferences'
 import { HardwarePreferences } from '@/components/preferences/HardwarePreferences'
 import { KeyboardPreferences } from '@/components/preferences/KeyboardPreferences'
@@ -57,6 +58,7 @@ const tabs = [
   ['pipeline', Cpu],
   ['providers', KeyRound],
   ['typesetting', Type],
+  ['fonts', Type],
   ['gallery', Library],
 ] as const
 
@@ -152,6 +154,9 @@ export function SettingsPage() {
               ) : (
                 <LoadingPreferences />
               )}
+            </TabsContent>
+            <TabsContent value='fonts'>
+              <FontsPreferences />
             </TabsContent>
             <TabsContent value='gallery'>
               <GalleryPreferences />

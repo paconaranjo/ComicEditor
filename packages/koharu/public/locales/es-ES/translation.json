@@ -607,7 +607,8 @@
       "keyboard": "Teclado",
       "pipeline": "Canalización",
       "providers": "Proveedores",
-      "typesetting": "Renderizador"
+      "typesetting": "Renderizador",
+      "fonts": "Fuentes"
     },
     "title": "Ajustes",
     "typesetting": {
@@ -620,6 +621,32 @@
       "styles": "Estilos",
       "stylesDescription": "Una traducción toma el estilo del tipo de letra de su original. Un estilo en Predeterminada toma la fuente de Antique en el mismo sistema de escritura.",
       "title": "Renderizador"
+    },
+    "fonts": {
+      "title": "Fuentes",
+      "description": "Fuentes del sistema, del catálogo e importadas. Las importadas viven en la carpeta de ComicEditor, sin instalarse en Windows; solo esas se pueden borrar aquí.",
+      "search": "Buscar…",
+      "filter": "Filtro",
+      "filters": {
+        "all": "Todas",
+        "system": "Sistema",
+        "catalog": "Catálogo",
+        "imported": "Importadas",
+        "hidden": "Ocultas"
+      },
+      "sources": {
+        "system": "Sistema",
+        "catalog": "Catálogo",
+        "imported": "Importada"
+      },
+      "import": "Importar…",
+      "openFolder": "Abrir carpeta",
+      "refresh": "Actualizar",
+      "favorite": "Favorita",
+      "hide": "Ocultar",
+      "delete": "Borrar",
+      "deleteConfirm": "¿Borrar la fuente importada {{name}}?",
+      "empty": "Ninguna fuente coincide."
     }
   },
   "start": {
@@ -835,8 +862,8 @@
     "previewNote": "Con una página seleccionada aparece un deslizador antes/después antes de detectar. El proyecto entero se aplica directo. Solo queda la capa restaurada; el original intacto se guarda en el proyecto para que restaurar de nuevo parta de él.",
     "previewTitle": "Vista previa de restauración",
     "previewSlider": "Antes/después",
-        "previewZoomReset": "Restablecer zoom",
-"before": "Antes",
+    "previewZoomReset": "Restablecer zoom",
+    "before": "Antes",
     "after": "Después",
     "apply": "Aplicar",
     "discard": "Descartar",

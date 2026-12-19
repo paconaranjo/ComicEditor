@@ -255,6 +255,68 @@ impl Library {
         Ok(())
     }
 
+    /// Whether `data` holds usable faces, without registering them.
+    pub(super) fn check_faces(&mut self, data: &[u8]) -> Result<()> {
+        let mut probe = fontique::Collection::new(CollectionOptions::default());
+        let registered = probe.register_fonts(Blob::from(data.to_vec()), None);
+        ensure!(
+            !registered.is_empty(),
+            "the font file holds no usable faces"
+        );
+        Ok(())
+    }
+
+    /// Registers an imported file's faces under their own family names and
+    /// lists those families as imported, from `file`.
+    pub(super) fn register_imported(
+        &mut self,
+        data: Vec<u8>,
+        file: Option<String>,
+    ) -> Result<Vec<FontFamily>> {
+        let registered = self.collection.register_fonts(Blob::from(data), None);
+        ensure!(
+            !registered.is_empty(),
+            "the font file holds no usable faces"
+        );
+        let mut families = Vec::new();
+        for (id, _) in registered {
+            let Some(info) = self.collection.family(id) else {
+                continue;
+            };
+            if families
+                .iter()
+                .any(|known: &FontFamily| normalize(&known.name) == normalize(info.name()))
+            {
+                continue;
+            }
+            let mut family = FontFamily {
+                name: info.name().to_owned(),
+                faces: Vec::new(),
+                source: "imported".to_owned(),
+                file: file.clone(),
+            };
+            for face in info.fonts() {
+                let Some(blob) = face.load(Some(&mut self.sources)) else {
+                    continue;
+                };
+                let Ok(parsed) = skrifa::FontRef::from_index(blob.as_ref(), face.index()) else {
+                    continue;
+                };
+                family.faces.push(FontFace {
+                    post_script_name: font::post_script_name(&parsed)
+                        .unwrap_or_else(|| family.name.clone()),
+                    weight: face.weight().value().round() as u16,
+                    weight_range: weights(face),
+                    italic: face.style() != FontStyle::Normal,
+                });
+            }
+            if !family.faces.is_empty() {
+                families.push(family);
+            }
+        }
+        Ok(families)
+    }
+
     /// Every installed family as the font list shows it, with the faces whose
     /// files load: reading a face's PostScript name loads its file.
     pub(super) fn families(&mut self) -> Vec<FontFamily> {
@@ -272,6 +334,8 @@ impl Library {
             let mut family = FontFamily {
                 name,
                 faces: Vec::new(),
+                source: "system".to_owned(),
+                file: None,
             };
             for face in info.fonts() {
                 let Some(blob) = face.load(Some(&mut self.sources)) else {

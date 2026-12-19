@@ -468,6 +468,10 @@ export type FontFace = {
 export type FontFamily = {
   name: string
   faces: FontFace[]
+  /** Where the family comes from: "system", "catalog" or "imported". */
+  source: string
+  /** An imported family's file in the fonts folder, for deleting it. */
+  file: string | null
 }
 
 /**
@@ -1754,6 +1758,14 @@ export const commands = {
     runner('get_font_preview', (options) =>
       invoke<ArrayBuffer>('get_font_preview', { family }, options),
     ),
+  /** Picks .ttf/.otf/.ttc files and copies them into the fonts folder, registering them at once. Gives back how many were imported. */
+  importFonts: () => runner('import_fonts', (options) => invoke<number>('import_fonts', {}, options)),
+  /** Deletes an imported font file by name; system and catalog fonts are never deleted from here. */
+  deleteFont: (file: string) =>
+    runner('delete_font', (options) => invoke<null>('delete_font', { file }, options)),
+  /** Opens the fonts folder in the file manager, creating it first. */
+  openFontsFolder: () =>
+    runner('open_fonts_folder', (options) => invoke<null>('open_fonts_folder', {}, options)),
   /** Adds pages after the project's last: from picked or dropped files and folders, in name order, numbers by value, and an archive's or a PDF's own pages in theirs; or from the clipboard's image. Gives back the first page added, if any. */
   import: (source: ImportSource) =>
     runner('import', (options) => invoke<PageId | null>('import', { source }, options)),
