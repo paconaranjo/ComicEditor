@@ -5,6 +5,7 @@ mod device;
 mod hardware;
 mod huggingface;
 mod packages;
+mod release;
 mod store;
 mod transfer;
 mod turn;
@@ -22,6 +23,7 @@ pub use awake::{Awake, keep_awake};
 pub use device::{Backend, Device, Memory};
 pub use hardware::{Gpu, Reason, Status};
 pub use huggingface::Repository;
+pub use release::ReleaseArchive;
 pub use transfer::{State, Transfer, transfers};
 pub use turn::{Library, Turn};
 

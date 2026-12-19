@@ -416,9 +416,40 @@ pub(crate) fn key(stage: Stage, config: &PipelineConfig) -> Option<Key> {
 /// Every model of Koharu's that `config` chooses, which a switch of settings
 /// keeps.
 pub(crate) fn chosen(config: &PipelineConfig) -> impl Iterator<Item = Key> + '_ {
-    Stage::VARIANTS
+    let mut keys: Vec<Key> = Stage::VARIANTS
         .iter()
         .filter_map(|&stage| key(stage, config))
+        .collect();
+    // The automatic MangaJaNai entry loads one model per height class;
+    // keep every class the chain could resolve to.
+    let autos = config
+        .restorer
+        .chain()
+        .iter()
+        .filter(|model| model.manga_height(0).is_some())
+        .count();
+    if autos > 0
+        && let Some(at) = keys.iter().position(|key| key.stage == Stage::Restore)
+    {
+        let base = keys.remove(at);
+        let mut names = vec![base.name];
+        for _ in 0..autos {
+            names = names
+                .iter()
+                .flat_map(|name| {
+                    [
+                        "1200p", "1300p", "1400p", "1500p", "1600p", "1920p", "2048p",
+                    ]
+                    .map(|class| format!("{name}-{class}"))
+                })
+                .collect();
+        }
+        keys.extend(names.into_iter().map(|name| Key {
+            stage: Stage::Restore,
+            name,
+        }));
+    }
+    keys.into_iter()
 }
 
 /// A model's record of what it did, in C2PA's vocabulary.

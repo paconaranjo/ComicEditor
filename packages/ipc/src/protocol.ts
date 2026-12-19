@@ -1239,7 +1239,7 @@ export type RecognizerConfig = {
 }
 
 /**  One restoration model a chain can hold. */
-export type RestoreModel = '1x-dejpg' | '1x-dehalftone' | '2x-animesharp' | '4x-ultrasharp'
+export type RestoreModel = '1x-dejpg' | '1x-dehalftone' | '2x-animesharp' | '4x-ultrasharp' | '2x-mangajanai-auto' | '2x-illustrationjanai-v3detail' | '2x-illustrationjanai-v3denoise' | '4x-illustrationjanai-v1'
 
 /**  A named chain, as the Run menu offers them. */
 export type RestorePreset = 'clean' | 'clean-scale-comic' | 'scale-photo' | 'custom'

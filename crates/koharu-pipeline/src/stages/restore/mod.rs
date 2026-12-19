@@ -156,38 +156,52 @@ pub(crate) async fn restore(task: &Task, config: &PipelineConfig) -> anyhow::Res
                     detail: "loading".to_owned(),
                 });
             }
-            let restore = models.get(&key, |_device| Restore::load(&chain))?;
-            originals
-                .iter()
-                .zip(&places)
-                .map(|(original, (run, page))| {
-                    let provider = restore.provider();
-                    let ran =
-                        restore.inference_reporting(original, &mut |model, done, total| {
-                            events.send(Event::Progress {
-                                run: *run,
-                                page: *page,
-                                stage: Stage::Restore,
-                                completed: done,
-                                total,
-                                detail: format!("{} \u{b7} {provider}", model.id()),
-                            });
-                        })?;
-                    Ok(fit(
+            // The automatic MangaJaNai entry loads a different model per
+            // page height class, so pages group by the classes their
+            // chain resolves to; every other chain is one group.
+            let mut restored = Vec::with_capacity(originals.len());
+            for (original, (run, page)) in originals.iter().zip(&places) {
+                let mut page_key = key.clone();
+                let mut height = original.height();
+                let mut used = Vec::with_capacity(chain.len());
+                for model in &chain {
+                    if let Some(class) = model.manga_height(height) {
+                        page_key.name.push('-');
+                        page_key.name.push_str(class);
+                    }
+                    used.push((model.resolved_id(height), model.license()));
+                    height = height.saturating_mul(model.scale());
+                }
+                let page_height = original.height();
+                let restore =
+                    models.get(&page_key, |_device| Restore::load(&chain, page_height))?;
+                let provider = restore.provider();
+                let ran = restore.inference_reporting(original, &mut |model, done, total| {
+                    events.send(Event::Progress {
+                        run: *run,
+                        page: *page,
+                        stage: Stage::Restore,
+                        completed: done,
+                        total,
+                        detail: format!("{} \u{b7} {provider}", model.id()),
+                    });
+                })?;
+                restored.push((
+                    fit(
                         &ran,
                         restorer.target_size(original.width(), original.height()),
-                    ))
-                })
-                .collect::<anyhow::Result<Vec<RgbaImage>>>()
+                    ),
+                    used,
+                ));
+            }
+            Ok(restored)
         })
         .await?;
-    let chain = config.restorer.chain();
-    for (member, image) in members.iter().zip(restored) {
-        let chain = chain.clone();
+    for (member, (image, used)) in members.iter().zip(restored) {
         let page = member.page;
         member
             .apply(Stage::Restore, move |session| {
-                write(&session.project(), page, &image, &chain)
+                write(&session.project(), page, &image, &used)
             })
             .await?;
     }
@@ -214,7 +228,7 @@ fn write(
     project: &koharu_scene::Project,
     page: koharu_scene::PageId,
     image: &RgbaImage,
-    chain: &[RestoreModel],
+    chain: &[(String, &'static str)],
 ) -> anyhow::Result<Vec<Op>> {
     let Some(page_view) = project.page(page).ok() else {
         return Ok(Vec::new());
@@ -299,16 +313,11 @@ fn write(
         ("base".to_owned(), json!(true)),
         (
             "models".to_owned(),
-            json!(chain.iter().map(|model| model.id()).collect::<Vec<_>>()),
+            json!(chain.iter().map(|(id, _)| id).collect::<Vec<_>>()),
         ),
         (
             "licenses".to_owned(),
-            json!(
-                chain
-                    .iter()
-                    .map(|model| model.license())
-                    .collect::<Vec<_>>()
-            ),
+            json!(chain.iter().map(|(_, license)| license).collect::<Vec<_>>()),
         ),
     ]);
     if let Some((file, region)) = original {
@@ -327,7 +336,7 @@ fn write(
                 "c2pa.edited",
                 &chain
                     .iter()
-                    .map(|model| model.id())
+                    .map(|(id, _)| id.as_str())
                     .collect::<Vec<_>>()
                     .join("+"),
                 None,
