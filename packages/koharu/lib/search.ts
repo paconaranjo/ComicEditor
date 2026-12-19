@@ -66,9 +66,7 @@ export function replaceOccurrences(
 ): { text: string; count: number } {
   if (!query) return { text, count: 0 }
   const body = escapeRegExp(query)
-  const pattern = options.wholeWord
-    ? `(?<![\\p{L}\\p{N}_])${body}(?![\\p{L}\\p{N}_])`
-    : body
+  const pattern = options.wholeWord ? `(?<![\\p{L}\\p{N}_])${body}(?![\\p{L}\\p{N}_])` : body
   const found = new RegExp(pattern, options.caseSensitive ? 'gu' : 'giu')
   let count = 0
   const replaced = text.replace(found, (match) => {
@@ -195,8 +193,7 @@ export function parseCorrections(text: string): CorrectionRule[] {
             {
               find: rule.find,
               replace: rule.replace,
-              field:
-                rule.field === 'source' || rule.field === 'translation' ? rule.field : 'both',
+              field: rule.field === 'source' || rule.field === 'translation' ? rule.field : 'both',
               enabled: rule.enabled ?? true,
               wholeWord: rule.wholeWord ?? true,
               caseSensitive: rule.caseSensitive ?? false,
@@ -274,8 +271,7 @@ function known(word: string, language: SpellLanguage, extra: Set<string>): boole
   return endings.some(
     (ending) =>
       lower.endsWith(ending) &&
-      (words.has(lower.slice(0, -ending.length)) ||
-        extra.has(lower.slice(0, -ending.length))),
+      (words.has(lower.slice(0, -ending.length)) || extra.has(lower.slice(0, -ending.length))),
   )
 }
 
@@ -348,9 +344,7 @@ export function spellIssues(
         .map((candidate) => ({
           candidate,
           apart:
-            fold(candidate) === fold(lower) && candidate !== lower
-              ? 0
-              : distance(lower, candidate),
+            fold(candidate) === fold(lower) && candidate !== lower ? 0 : distance(lower, candidate),
         }))
         .filter(({ apart }) => apart <= limit)
         .sort((a, b) => a.apart - b.apart || a.candidate.localeCompare(b.candidate))

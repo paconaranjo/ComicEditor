@@ -16,7 +16,7 @@ This file holds durable decision rules only. Architecture, file layouts, crate a
 - `bun install` once; `bun dev` for development (terminal stays open), `bun run build` for the release executable and installers, `bun run build -- --no-bundle` for the executable alone.
 - Windows builds need NASM and LLVM (`clang-cl`) on `PATH`; verify with `nasm -v` and `clang-cl --version` before blaming the code. The app is 64-bit only.
 - `bun run fetch:ort` fetches the ONNX Runtime DLLs the build and the portable package need; it runs automatically before dev/build on Windows.
-- Checks: `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test --workspace --tests`, `bun run lint`, `bun run test`, `bun run check`. Run the smallest relevant one first (see Verification).
+- Checks: `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test --workspace --tests`, `bun run lint`, `bun run typecheck`, `bun run test`, `bun run check`. Run the smallest relevant one first (see Verification).
 
 ## Changes
 
@@ -27,6 +27,7 @@ This file holds durable decision rules only. Architecture, file layouts, crate a
 - When two changes implement the same workflow, keep one and extend the existing command or configuration.
 - If the code you are changing has moved, rebase onto its new owner. Do not port a patch onto a deleted tree.
 - Invalid configuration and model output fail closed. A project file fails to open only when it doesn't parse, isn't this app's format or version, or would crash a reader; its structure is kept by the operations that write it, not checked again. Do not add a repair or defaulting layer that can change meaning.
+- Dependency patches are inventoried in [docs/parches-dependencias.md](docs/parches-dependencias.md): every Git fork and prerelease or exact pin in `Cargo.toml`/`package.json` files belongs there, with its reason or "por confirmar". Update that matrix in the same change that adds, moves, or removes one.
 - Upstream Koharu patches are cherry-picked, never merged wholesale: check each one against the fork's changes, keep ComicEditor behavior where they conflict, and never apply one without the maintainer's go-ahead.
 
 ## Code
@@ -76,7 +77,7 @@ This file holds durable decision rules only. Architecture, file layouts, crate a
 
 ## CI and releases
 
-- CI (Lint, Test, Build) must be green before merge; a red main spams the maintainer with failure notices. Lint is `cargo fmt` + `cargo clippy -- -D warnings` + the UI linters; Test runs Vitest and `cargo test --workspace --tests`.
+- CI (Lint, Test, Build) must be green before merge; a red main spams the maintainer with failure notices. Lint is `cargo fmt` + `cargo clippy -- -D warnings` + the UI format check (oxfmt), linters and typecheck (app and ui); Test runs Vitest and `cargo test --workspace --tests`.
 - A macOS job that never gets a runner is GitHub capacity, not a code failure: re-run it, do not "fix" code for it.
 - Releases are cut from `v*` tags and build Windows, macOS, and Linux in Actions. Windows ships both a portable ZIP and an NSIS installer; the portable must run without installing Visual C++ (app-local CRT DLLs, `libcef.dll` and friends beside the exe, CEF 156 file list — no `libEGL.dll`/`libGLESv2.dll`/`snapshot_blob.bin`).
 - Nightly builds run only when `main` changed since the last nightly and publish a pre-release, never `latest` and never a `v*` tag.

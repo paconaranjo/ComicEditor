@@ -278,7 +278,7 @@ function ModelSelect<Model extends Detector | Recognizer | Inpainter>({
         type='button'
         aria-label={name}
         aria-current={model === value || undefined}
-        className='flex min-h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-0.5 text-left text-[11px] outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground'
+        className='flex min-h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-0.5 text-left text-[11px] transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground'
         onClick={() => {
           onChange(model)
           setOpen(false)
@@ -303,7 +303,7 @@ function ModelSelect<Model extends Detector | Recognizer | Inpainter>({
         })}
         className='flex min-h-8 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-2.5 py-1 text-[11px] transition-colors outline-none hover:bg-foreground/[0.03] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
       >
-        <span className='min-w-0 wrap-anywhere text-left'>{names[value]}</span>
+        <span className='min-w-0 text-left wrap-anywhere'>{names[value]}</span>
         <ChevronDown className='size-3.5 shrink-0 text-muted-foreground' />
       </PopoverTrigger>
       <PopoverContent

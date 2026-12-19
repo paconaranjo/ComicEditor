@@ -22,7 +22,6 @@ pub fn initialize() -> Option<sentry::ClientInitGuard> {
         .send_default_pii(false)
         .sample_rate(1.0)
         .traces_sample_rate(0.0)
-        .auto_session_tracking(false)
         .max_breadcrumbs(50)
         .before_breadcrumb(koharu_sentry::scrub_breadcrumb)
         .before_send(|event| {
