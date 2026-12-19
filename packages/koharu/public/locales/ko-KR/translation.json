@@ -47,10 +47,12 @@
   },
   "canvas": {
     "empty": "시작할 페이지를 선택하세요.",
+    "moveBar": "막대 이동",
     "notice": {
       "clone_needs_source": "{{alt}}+클릭으로 복제할 깨끗한 곳을 지정하세요.",
       "eraser_needs_raster": "지우려면 래스터 레이어를 선택하세요."
-    }
+    },
+    "unpinBar": "막대 고정 해제"
   },
   "colorPicker": {
     "brushColor": "브러시 색상",
@@ -778,6 +780,7 @@
       "mincho": "명조 계열"
     },
     "italic": "{{name}} 기울임꼴",
+    "keepsSize": "크기 유지",
     "kernel": "서체",
     "kernels": {
       "antique": "안티크체",
@@ -800,6 +803,13 @@
       "textbook": "교과서체",
       "weibei": "위비체"
     },
+    "nameStyle": "이 텍스트의 스타일 이름",
+    "noneSaved": "아직 저장한 스타일이 없습니다.",
+    "rename": "이름 바꾸기",
+    "save": "저장",
+    "saveText": "이 텍스트의 스타일 저장",
+    "saved": "저장한 스타일",
+    "updateFromText": "이 텍스트로 업데이트",
     "updateToMatch": "이 텍스트에 맞게 {{name}} 업데이트",
     "weight": "{{name}} 굵기"
   },
