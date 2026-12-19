@@ -1,12 +1,22 @@
-# Working on Koharu
+# Working on ComicEditor
 
-Koharu is a local-first manga translator: a Rust workspace with a TypeScript interface, shipped as a desktop app. This file holds durable decision rules only. Architecture, file layouts, crate and helper names, model inventories, commands, and anything else a refactor can change belong in crate READMEs and the docs. Normal Rust, TypeScript, testing, formatting, and Git practices are assumed.
+ComicEditor is a local-first manga **and comics** translator and editor: a Rust workspace with a TypeScript interface, shipped as a desktop app. It is paconaranjo's fork of [Koharu](https://github.com/koharu-rs/koharu); keep the attribution and the MIT OR Apache-2.0 license intact. Internal crates, packages, and identifiers still carry the `koharu` name — that is deliberate, do not rename them. User-facing identity is ComicEditor: product name, window title, installer, data folders (`%LOCALAPPDATA%\ComicEditor`, `~/.comiceditor`), and the feedback/issue links point at this repository, never at upstream's updater, Discord, or Sentry project.
+
+This file holds durable decision rules only. Architecture, file layouts, crate and helper names, model inventories, and anything else a refactor can change belong in crate READMEs and the docs. Normal Rust, TypeScript, testing, formatting, and Git practices are assumed.
 
 ## Product
 
-- Models run on the user's machine. Pages and text leave it only through a hosted provider the user chose.
-- Editor behavior that is not already specified matches Photoshop or Clip Studio Paint. Ordinary editing happens in the app, not through an export and re-import round trip.
-- Desktop API keys and sign-in tokens are stored encrypted, with the key kept in the OS credential store. Do not fall back to a project environment file.
+- Models run on the user's machine. Pages and text leave it only through a hosted provider the user chose; a cloud OCR or translator sends only the text or block crop it needs, never the whole project by default.
+- Western comics are first-class, not a manga afterthought: left-to-right reading order, western OCR recognizers, and Spanish typography (¡ ¿) are supported paths, and a change that breaks them is a regression.
+- Editor behavior that is not already specified matches Photoshop or Clip Studio Paint. Ordinary editing happens in the app, not through an export and re-import round trip. PSD export keeps text editable and numbered by panel/balloon/text (`#2.1.1`), matching what the Layers panel, Script panel, and canvas show.
+- Desktop API keys and sign-in tokens are stored encrypted, with the key kept in the OS credential store. Do not fall back to a project environment file, and never log a key.
+
+## Commands
+
+- `bun install` once; `bun dev` for development (terminal stays open), `bun run build` for the release executable and installers, `bun run build -- --no-bundle` for the executable alone.
+- Windows builds need NASM and LLVM (`clang-cl`) on `PATH`; verify with `nasm -v` and `clang-cl --version` before blaming the code. The app is 64-bit only.
+- `bun run fetch:ort` fetches the ONNX Runtime DLLs the build and the portable package need; it runs automatically before dev/build on Windows.
+- Checks: `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test --workspace --tests`, `bun run lint`, `bun run test`, `bun run check`. Run the smallest relevant one first (see Verification).
 
 ## Changes
 
@@ -17,24 +27,27 @@ Koharu is a local-first manga translator: a Rust workspace with a TypeScript int
 - When two changes implement the same workflow, keep one and extend the existing command or configuration.
 - If the code you are changing has moved, rebase onto its new owner. Do not port a patch onto a deleted tree.
 - Invalid configuration and model output fail closed. A project file fails to open only when it doesn't parse, isn't this app's format or version, or would crash a reader; its structure is kept by the operations that write it, not checked again. Do not add a repair or defaulting layer that can change meaning.
+- Upstream Koharu patches are cherry-picked, never merged wholesale: check each one against the fork's changes, keep ComicEditor behavior where they conflict, and never apply one without the maintainer's go-ahead.
 
 ## Code
 
 - Write the smallest code that does the job. Inline a helper with one caller, keep a small module in its parent, and do not wrap a type without adding a responsibility.
 - Reach for a crate before writing code: a well-known external crate first, then one in this repository. Hand-write only what no crate covers, and prefer a cross-platform crate to per-platform branches.
 - Keep safe public APIs apart from unsafe FFI, dynamic loading, and build integration.
-- Do not hand-edit generated or derived source. Change its input and rerun the generator.
+- Do not hand-edit generated or derived source. Change its input and rerun the generator. (`protocol.ts` is generated from the Rust IPC definitions; if you must edit it by hand to land a change, say so in the PR.)
 - Comments explain ownership, invariants, upstream mapping, or a deliberate divergence. Do not narrate straightforward code.
 - Do not commit credentials, model weights, datasets, generated outputs, or machine-specific files.
 - Search with `rg`, never `grep`.
 
 ## Interface
 
-- User-visible strings go through the translation function and the locale files. Hardcoded English in a translated surface is incomplete.
+- User-visible strings go through the translation function and the locale files (13 locales; a missing key fails CI). Hardcoded English in a translated surface is incomplete.
 - An interface language's display name is that language's own name in every locale.
 - The translation-target language list stays in the active UI language. Drop a country name unless the entry is a real variant.
 - Do not show status the current selection already implies. Do not add a second job kind, cancel path, or counter for an operation an existing command covers.
 - Use the existing control library for standard interaction. Commit on selection or an uncanceled drop, never on focus or hover. Ignore a canceled drag. A shortcut never steals keys from a focused control.
+- Test native widgets and downloads in the desktop shell, not browser assumptions: CEF does not deliver blob downloads, and native selects need `color-scheme` to follow the dark theme. File export goes through the native save dialog.
+- Show how new UI will look (description or mockup) before implementing it; simplicity and instant opening beat clever automation.
 
 ## Models
 
@@ -44,6 +57,8 @@ Koharu is a local-first manga translator: a Rust workspace with a TypeScript int
 - Accept a device at the model boundary and convert it once. Create token IDs and index tensors on the model device; a CPU tensor used against accelerator embeddings is a defect.
 - Use the established loading paths unless they are proven insufficient.
 - Disable gradient tracking during inference.
+- Models download on first use from a pinned revision, with checksum verification where the source provides one. Never bundle weights into the repository or the installer.
+- Every model carries its own license, separate from the app's: label non-commercial weights (for example CC BY-NC) in the selector before download, keep attribution in the README, and do not add a model whose license you have not checked. The same goes for fonts and other third-party assets.
 
 ## Performance
 
@@ -57,7 +72,15 @@ Koharu is a local-first manga translator: a Rust workspace with a TypeScript int
 - Add a test only where it protects a real regression boundary. Do not lock a translated phrase, a language display name, a registration string, or a one-line behavior the owner can read. Do not add a second harness for behavior existing tests cover, a test of a compatibility shim, or a benchmark nobody asked for.
 - A model port needs a structured comparison with upstream on identical inputs: shapes, ranges, boxes, scores, masks, and ordering. A green build is not that comparison.
 - A UI change needs a screenshot of the affected state. For truncation, include a long label.
-- A green check is not acceptance.
+- A green check is not acceptance. Say plainly what was not compiled or not tested on a real machine (Windows/DirectML, macOS/CoreML, Linux) instead of implying it was.
+
+## CI and releases
+
+- CI (Lint, Test, Build) must be green before merge; a red main spams the maintainer with failure notices. Lint is `cargo fmt` + `cargo clippy -- -D warnings` + the UI linters; Test runs Vitest and `cargo test --workspace --tests`.
+- A macOS job that never gets a runner is GitHub capacity, not a code failure: re-run it, do not "fix" code for it.
+- Releases are cut from `v*` tags and build Windows, macOS, and Linux in Actions. Windows ships both a portable ZIP and an NSIS installer; the portable must run without installing Visual C++ (app-local CRT DLLs, `libcef.dll` and friends beside the exe, CEF 156 file list — no `libEGL.dll`/`libGLESv2.dll`/`snapshot_blob.bin`).
+- Nightly builds run only when `main` changed since the last nightly and publish a pre-release, never `latest` and never a `v*` tag.
+- Workflow files under `.github/workflows/` are uploaded by the maintainer; prepare the file and the exact steps instead of assuming you can push it.
 
 ## Testing
 
