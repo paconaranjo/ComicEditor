@@ -47,10 +47,12 @@
   },
   "canvas": {
     "empty": "Select a page to begin.",
+    "moveBar": "Move bar",
     "notice": {
       "clone_needs_source": "{{alt}}-click a clean spot to copy from.",
       "eraser_needs_raster": "Select a raster layer to erase."
-    }
+    },
+    "unpinBar": "Unpin bar"
   },
   "colorPicker": {
     "brushColor": "Brush color",
@@ -778,6 +780,7 @@
       "mincho": "Mincho styles"
     },
     "italic": "{{name}} italic",
+    "keepsSize": "keeps size",
     "kernel": "Style",
     "kernels": {
       "antique": "Antique",
@@ -800,6 +803,13 @@
       "textbook": "Textbook",
       "weibei": "Wei stele"
     },
+    "nameStyle": "Name this text's style",
+    "noneSaved": "No saved styles yet.",
+    "rename": "Rename",
+    "save": "Save",
+    "saveText": "Save this text's style",
+    "saved": "Saved styles",
+    "updateFromText": "Update from this text",
     "updateToMatch": "Update {{name}} to match",
     "weight": "{{name}} weight"
   },

@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 
 use koharu_renderer::fonts::{self, FontFamily, imported};
+use koharu_scene::CharStyle;
 use tauri::Window;
 use tauri_runtime_cef::CefRuntime;
 
@@ -59,4 +60,11 @@ pub async fn open_fonts_folder() -> Result<()> {
     std::fs::create_dir_all(&folder)?;
     tauri_plugin_opener::reveal_item_in_dir(&folder)?;
     Ok(())
+}
+
+/// `letters` as `style` draws them, as WebP, which shows a saved style.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_style_sample(style: CharStyle, letters: String) -> Result<Bytes> {
+    Ok(Bytes(fonts::sample(style, letters).await?))
 }
