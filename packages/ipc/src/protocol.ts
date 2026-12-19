@@ -874,18 +874,11 @@ export type Offset = {
 
 /**  Where a painted area's result goes. */
 export type Onto =
-  /**
-   *  A new raster on top of the page, limited by a layer mask to the area,
-   *  as Photoshop's Generative Fill and Content-Aware Fill write one.
-   */
+  /**  A new masked raster on top. */
   | 'new'
-  /**  A raster, or a block's clean-up, whose mask opens there. */
+  /**  That raster or clean-up. */
   | { layer: LayerId }
-  /**
-   *  Each part onto the raster or clean-up that shows there, under the
-   *  lettering, and where only the scan does, onto the page's bottom
-   *  raster.
-   */
+  /**  What shows there, under the lettering. */
   | 'shown'
 
 /**
@@ -1484,10 +1477,7 @@ export type Target =
   | ({ pages: PageId[] } & { area?: never; blocks?: never })
   /**  Recognition, inpainting, or translation on blocks. */
   | ({ blocks: LayerId[] } & { area?: never; pages?: never })
-  /**
-   *  Inpainting only. Its prompt goes ahead of the inpainter section's;
-   *  LaMa, which takes none, ignores it.
-   */
+  /**  Inpainting only; LaMa ignores the prompt. */
   | ({
       area: {
         page: PageId
