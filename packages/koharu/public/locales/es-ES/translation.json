@@ -47,10 +47,12 @@
   },
   "canvas": {
     "empty": "Selecciona una página para empezar.",
+    "moveBar": "Mover la barra",
     "notice": {
       "clone_needs_source": "Haz clic con {{alt}} en una zona limpia para copiarla.",
       "eraser_needs_raster": "Selecciona una capa ráster para borrar."
-    }
+    },
+    "unpinBar": "Desfijar la barra"
   },
   "colorPicker": {
     "brushColor": "Color del pincel",
@@ -778,6 +780,7 @@
       "mincho": "Estilos mincho"
     },
     "italic": "{{name}} en cursiva",
+    "keepsSize": "conserva el tamaño",
     "kernel": "Estilo",
     "kernels": {
       "antique": "Antique",
@@ -800,6 +803,13 @@
       "textbook": "Escolar",
       "weibei": "Estela Wei"
     },
+    "nameStyle": "Nombre del estilo de este texto",
+    "noneSaved": "Aún no hay estilos guardados.",
+    "rename": "Cambiar nombre",
+    "save": "Guardar",
+    "saveText": "Guardar el estilo de este texto",
+    "saved": "Estilos guardados",
+    "updateFromText": "Actualizar con este texto",
     "updateToMatch": "Actualizar {{name}} para que coincida",
     "weight": "Grosor de {{name}}"
   },
