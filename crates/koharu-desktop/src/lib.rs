@@ -25,6 +25,56 @@ use tauri_runtime_cef::{Cef, CefRuntime};
 use crate::{app::App, library::Library};
 pub use crate::{commands::bindings, events::bindings as event_bindings};
 
+/// The macOS keychain names CEF should use for its cookie key.
+///
+/// ComicEditor inherited Koharu's item. Copy that key to ComicEditor's own
+/// item before CEF starts, so existing gallery sign-ins survive the rename.
+/// If the keychain cannot be read or written, keep using the old names for
+/// this run rather than silently losing those sign-ins.
+#[cfg(target_os = "macos")]
+fn keychain_names() -> (&'static str, &'static str) {
+    const NEW: (&str, &str) = ("ComicEditor Safe Storage", "ComicEditor");
+    const OLD: (&str, &str) = ("Koharu Safe Storage", "Koharu");
+
+    let new = match keyring::Entry::new(NEW.0, NEW.1) {
+        Ok(entry) => entry,
+        Err(error) => {
+            tracing::warn!("couldn't open ComicEditor's keychain item: {error}");
+            return OLD;
+        }
+    };
+    match new.get_secret() {
+        Ok(_) => return NEW,
+        Err(keyring::Error::NoEntry) => {}
+        Err(error) => {
+            tracing::warn!("couldn't read ComicEditor's keychain item: {error}");
+            return OLD;
+        }
+    }
+
+    let old = match keyring::Entry::new(OLD.0, OLD.1) {
+        Ok(entry) => entry,
+        Err(error) => {
+            tracing::warn!("couldn't open Koharu's keychain item: {error}");
+            return OLD;
+        }
+    };
+    match old.get_secret() {
+        Ok(secret) => match new.set_secret(&secret) {
+            Ok(()) => NEW,
+            Err(error) => {
+                tracing::warn!("couldn't migrate the keychain item: {error}");
+                OLD
+            }
+        },
+        Err(keyring::Error::NoEntry) => NEW,
+        Err(error) => {
+            tracing::warn!("couldn't read Koharu's keychain item: {error}");
+            OLD
+        }
+    }
+}
+
 /// Runs the app, which opens `files` as a double-click or Open With asked.
 pub fn run(context: tauri::Context<CefRuntime>, files: Vec<PathBuf>) -> Result<()> {
     // Before anything decodes a page.
@@ -95,15 +145,20 @@ pub fn run(context: tauri::Context<CefRuntime>, files: Vec<PathBuf>) -> Result<(
         move || screen.screenshot()
     });
 
+    #[cfg(target_os = "macos")]
+    let (keychain_service, keychain_account) = keychain_names();
     let cef = Cef::default()
-        .with_settings(|settings| {
+        .with_settings(move |settings| {
             // Lets the main webview render off-screen; a process-wide setting.
             settings.windowless_rendering_enabled = 1;
             // The macOS keychain item holding the cookies' key. Every Chromium
             // app shares the default one, and macOS asks for the user's
             // password when another app made it.
-            settings.keychain_service_name = "Koharu Safe Storage".into();
-            settings.keychain_account_name = "Koharu".into();
+            #[cfg(target_os = "macos")]
+            {
+                settings.keychain_service_name = keychain_service.into();
+                settings.keychain_account_name = keychain_account.into();
+            }
         })
         .on_window_event({
             let app = Arc::clone(&app);

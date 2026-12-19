@@ -24,7 +24,7 @@ description: '查找项目、设置、凭据、下载内容和日志的位置。
 
 API 密钥和服务商的登录信息加密保存在 `~/.koharu/secrets.age` 中。其密钥保存在操作系统的凭据存储里；Linux 上需要 GNOME Keyring、KWallet 或 KeePassXC 等 Secret Service。密钥丢失后该文件将无法再读取并会被删除，你需要重新登录。项目备份不包含任何密钥或登录信息。
 
-[图库](/zh/guides/gallery)中网站的登录是 Koharu 内置浏览器的 Cookie。在 macOS 上，加密它们的密钥是钥匙串中的 **Koharu Safe Storage**。
+[图库](/zh/guides/gallery)中网站的登录是 Koharu 内置浏览器的 Cookie。在 macOS 上，加密它们的密钥是钥匙串中的 **ComicEditor Safe Storage**（首次运行时从 **Koharu Safe Storage** 迁移）。
 
 ## 运行时与模型存储
 
