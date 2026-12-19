@@ -859,16 +859,27 @@ export type NewLayer = {
 
 /**  Why a gesture did nothing, for the app to say in the user's language. */
 export type Notice =
+  /**
+   *  With no layer selected, the eraser found nothing over the scan to take
+   *  away.
+   */
   | 'eraser_needs_raster'
   /**  The clone stamp has no source until an Alt-click sets one. */
   | 'clone_needs_source'
-  /**  The clone stamp paints only a selected raster, clean-up, or block. */
-  | 'clone_needs_layer'
 
 export type Offset = {
   x: number
   y: number
 }
+
+/**  Where a painted area's result goes. */
+export type Onto =
+  /**  A new masked raster on top. */
+  | 'new'
+  /**  That raster or clean-up. */
+  | { layer: LayerId }
+  /**  What shows there, under the lettering. */
+  | 'shown'
 
 /**
  *  One op of an edit. Variants skipped by schemars carry bytes, which tools
@@ -1466,19 +1477,13 @@ export type Target =
   | ({ pages: PageId[] } & { area?: never; blocks?: never })
   /**  Recognition, inpainting, or translation on blocks. */
   | ({ blocks: LayerId[] } & { area?: never; pages?: never })
-  /**
-   *  Inpainting only, onto `layer`, a raster or a block's clean-up, whose
-   *  mask opens there, or a new raster layer limited by a layer mask to the
-   *  area, as Photoshop's Generative Fill and Content-Aware Fill write one.
-   *  Its prompt goes ahead of the inpainter section's; LaMa, which takes
-   *  none, ignores it.
-   */
+  /**  Inpainting only; LaMa ignores the prompt. */
   | ({
       area: {
         page: PageId
         area: Area
         prompt: string | null
-        layer: LayerId | null
+        onto: Onto
       }
     } & { blocks?: never; pages?: never })
 
