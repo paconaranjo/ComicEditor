@@ -5,6 +5,7 @@ import {
   type Change,
   type CharStyle,
   type CorrectionRule,
+  type Edit,
   type Face,
   type GlossaryTerm,
   type Kernel,
@@ -26,12 +27,14 @@ import {
   type Move,
   type Part,
 } from './document'
+import { endPreview, preview } from './preview'
 import type { Faces } from './styles'
 
 /** The panels' edits, each one undo step through the scene's own `edit`, labelled by a key the
  * History panel translates. */
 
-function edit(label: string, ops: Op[]): Promise<Change> {
+async function edit(label: string, ops: Op[]): Promise<Change> {
+  await endPreview()
   return commands.edit({ label, ops })
 }
 
@@ -132,11 +135,18 @@ function restyled(layers: Layer[], style: TextStyle, marks: boolean): Op[] {
  * it sets is the size the text draws at, as in Photoshop and Clip Studio Paint, so a frame that
  * shrinks or grows its text stops fitting it, in the same step. */
 export function setStyle(layers: Layer[], style: TextStyle): Promise<Change> {
+  return edit('set_style', styled(layers, style))
+}
+
+/** Shows the page as `setStyle` would leave it, while a value of `style` is still being chosen. */
+export function previewStyle(layers: Layer[], style: TextStyle): Promise<void> {
+  return preview({ label: 'set_style', ops: styled(layers, style) })
+}
+
+/** The ops of `setStyle`. */
+function styled(layers: Layer[], style: TextStyle): Op[] {
   const sized = style.chars?.size != null
-  return edit('set_style', [
-    ...restyled(layers, style, true),
-    ...(sized ? refitted(layers, 'none') : []),
-  ])
+  return [...restyled(layers, style, true), ...(sized ? refitted(layers, 'none') : [])]
 }
 
 /** Redefines this project's `kernel` in `script` as `face`, as Google Docs' Update 'Heading 1' to
