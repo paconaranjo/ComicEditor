@@ -1,10 +1,11 @@
 use base64::Engine as _;
+use icu_properties::{CodePointMapData, props::Script};
 use image::DynamicImage;
 use koharu_llm::{
     AgentBuilder, Size,
     rig::{
         completion::{
-            Message,
+            CompletionRequest, Message,
             message::{DocumentSourceKind, Image, ImageMediaType, UserContent},
         },
         driver::DynModel,
@@ -32,6 +33,12 @@ pub enum Recognizer {
     #[default]
     #[strum(to_string = "Hayai OCR")]
     HayaiOcr,
+    /// sorryhyun's manga fine-tune of PaddleOCR-VL 1.8, for Japanese,
+    /// Korean and Chinese manga lettering. It is not a western recognizer:
+    /// RapidOCR remains the latin-script path. Apache-2.0 weights, local
+    /// GGUF on llama.cpp, downloaded on first use.
+    #[strum(to_string = "PaddleOCR-VL 1.8 Manga (japonés/coreano/chino)")]
+    PaddleOcrVl,
     /// RapidOCR's PP-OCRv5 latin recognizer: English, Spanish, French and
     /// the other latin-script languages, local and fast.
     #[strum(to_string = "RapidOCR PP-OCRv5 (occidental)")]
@@ -167,6 +174,63 @@ impl Recognize for Vision {
     }
 }
 
+/// PaddleOCR-VL's manga fine-tune, used as its card has it: one crop at a
+/// time, the crop as PNG and the prompt `OCR:` for its main text. Adapted
+/// from Koharu bae7849 + 33df1ec to this fork's synchronous recognizer
+/// boundary, so western recognizers and corrections keep their structure.
+struct PaddleOcrVl {
+    model: DynModel<Completion>,
+}
+
+impl PaddleOcrVl {
+    async fn load() -> anyhow::Result<Self> {
+        let size = Size {
+            sequences: 1,
+            context: 4096,
+            images: true,
+        };
+        Ok(Self {
+            model: koharu_llm::connect("koharu/paddleocr-vl-1.8-manga", size).await?,
+        })
+    }
+}
+
+impl Recognize for PaddleOcrVl {
+    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<String>> {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        runtime.block_on(async {
+            let mut texts = Vec::with_capacity(images.len());
+            for image in images {
+                let mut png = Vec::new();
+                image.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)?;
+                let content = vec![
+                    UserContent::Image(Image {
+                        data: DocumentSourceKind::Raw(png),
+                        media_type: Some(ImageMediaType::PNG),
+                        detail: None,
+                        native: None,
+                    }),
+                    UserContent::text("OCR:"),
+                ];
+                let request = CompletionRequest::new(Message::User { content });
+                let answer = self
+                    .model
+                    .call(request)
+                    .await
+                    .map_err(|error| anyhow::anyhow!("PaddleOCR-VL failed: {error}"))?;
+                texts.push(paddle_plain(&answer.text()));
+            }
+            Ok(texts)
+        })
+    }
+
+    fn language(&self) -> &'static str {
+        "und"
+    }
+}
+
 /// Mistral OCR in the cloud: one request per block, its crop as a JPEG data
 /// URI, the key from Opciones → Proveedores and never logged.
 struct Mistral {
@@ -237,6 +301,27 @@ impl Recognize for Mistral {
     fn language(&self) -> &'static str {
         "und"
     }
+}
+
+/// PaddleOCR-VL's answer as plain text: furigana in `<rt>…</rt>` goes, and
+/// printed lines join with nothing between Japanese/Chinese lines and with
+/// a space between Korean or latin ones, as upstream does.
+fn paddle_plain(read: &str) -> String {
+    let mut pieces = read.split("<rt>");
+    let text: String = pieces
+        .next()
+        .into_iter()
+        .chain(pieces.map(|piece| piece.split_once("</rt>").map_or("", |(_, after)| after)))
+        .collect();
+    let scripts = CodePointMapData::<Script>::new();
+    let unspaced = text.chars().any(|c| {
+        matches!(
+            scripts.get(c),
+            Script::Han | Script::Hiragana | Script::Katakana
+        )
+    });
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    lines.join(if unspaced { "" } else { " " })
 }
 
 /// A crop as JPEG in base 64, small lettering doubled so a vision model
@@ -318,6 +403,7 @@ pub(super) async fn load(model: Recognizer, device: &'static Device) -> anyhow::
         Recognizer::MangaOcrAr => Box::new(MangaOcrAr::load(device).await?),
         Recognizer::BaberuOcr => Box::new(BaberuOcr::load(device).await?),
         Recognizer::HayaiOcr => Box::new(HayaiOcr::load(device).await?),
+        Recognizer::PaddleOcrVl => Box::new(PaddleOcrVl::load().await?),
         Recognizer::RapidOcr => Box::new(WesternOcr::load(device).await?),
         Recognizer::SuryaOcr => Box::new(Vision::load("koharu/surya-ocr-2.5").await?),
         Recognizer::VisionOcr => Box::new(Vision::load("koharu/qwen3-vl-4b").await?),
@@ -327,7 +413,7 @@ pub(super) async fn load(model: Recognizer, device: &'static Device) -> anyhow::
 
 #[cfg(test)]
 mod tests {
-    use super::{markdown_text, plain};
+    use super::{markdown_text, paddle_plain, plain};
 
     #[test]
     fn surya_html_becomes_plain_text() {
@@ -343,6 +429,12 @@ mod tests {
     fn a_fenced_transcription_is_unwrapped() {
         assert_eq!(plain("```text\nHELLO\nWORLD\n```"), "HELLO\nWORLD");
         assert_eq!(plain("  HELLO  "), "HELLO");
+    }
+
+    #[test]
+    fn paddle_plain_drops_furigana_and_joins_lines() {
+        assert_eq!(paddle_plain("漢字<rt>かんじ</rt>\nです"), "漢字です");
+        assert_eq!(paddle_plain("안녕\n하세요"), "안녕 하세요");
     }
 
     #[test]
