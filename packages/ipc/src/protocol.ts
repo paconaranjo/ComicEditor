@@ -1684,6 +1684,9 @@ export const commands = {
   query: (query: Query) =>
     runner('query', (options) => invoke<Answer>('query', { query }, options)),
   edit: (edit: Edit) => runner('edit', (options) => invoke<Change>('edit', { edit }, options)),
+  /** Shows the page as `edit` would leave it, without making it, while its value is still being chosen; or as it is without one. */
+  preview: (edit: Edit | null) =>
+    runner('preview', (options) => invoke<null>('preview', { edit }, options)),
   undo: () => runner('undo', (options) => invoke<null>('undo', {}, options)),
   redo: () => runner('redo', (options) => invoke<null>('redo', {}, options)),
   /** Goes to the project as it was after `step` steps, as a click in Photoshop's History panel does; 0 is the project as it opened. */
@@ -1786,6 +1789,11 @@ export const commands = {
   /** Opens the fonts folder in the file manager, creating it first. */
   openFontsFolder: () =>
     runner('open_fonts_folder', (options) => invoke<null>('open_fonts_folder', {}, options)),
+  /** `letters` as `style` draws them, as WebP, which shows a saved style. */
+  getStyleSample: (style: CharStyle, letters: string) =>
+    runner('get_style_sample', (options) =>
+      invoke<ArrayBuffer>('get_style_sample', { style, letters }, options),
+    ),
   /** Adds pages after the project's last: from picked or dropped files and folders, in name order, numbers by value, and an archive's or a PDF's own pages in theirs; or from the clipboard's image. Gives back the first page added, if any. */
   import: (source: ImportSource) =>
     runner('import', (options) => invoke<PageId | null>('import', { source }, options)),
@@ -1835,6 +1843,9 @@ export const commands = {
   /** The type bar's character settings for the text being typed: the selected characters take them, or at a caret the next ones typed. */
   styleTyping: (patch: CharStyle) =>
     runner('style_typing', (options) => invoke<null>('style_typing', { patch }, options)),
+  /** Shows the selected characters of the text being typed with values the type bar is still choosing, as a dragged number, or as they are without any. */
+  previewTyping: (patch: CharStyle | null) =>
+    runner('preview_typing', (options) => invoke<null>('preview_typing', { patch }, options)),
   /** What the type bar's ruby field does to the text being typed: it opens on the selected characters, or on the base the caret is in, sets their ruby, and closes. */
   annotateTyping: (edit: RubyEdit) =>
     runner('annotate_typing', (options) => invoke<null>('annotate_typing', { edit }, options)),
