@@ -1,41 +1,43 @@
-use std::sync::Arc;
+use sentry::ClientOptions;
 
-use sentry::{ClientOptions, IntoDsn, User, integrations::minidump::MinidumpIntegration};
-
-/// Starts Sentry with everything on: every error and trace, logs, native
-/// crash dumps, release health, and the interface's events through
-/// `koharu-sentry`. It must run before the async runtime starts, so its
-/// threads share the main hub, and before anything that should run only once:
-/// the crash reporter re-runs this binary and never returns from here.
-pub fn initialize() -> sentry::ClientInitGuard {
-    // The crash reporter has its own scope: a native crash carries only the
-    // breadcrumbs and user sent to it, through the integration the client
-    // shares with this function.
-    let minidump = Arc::new(MinidumpIntegration::new());
-    let forward = Arc::clone(&minidump);
+/// Starts Sentry, but only with both consent and ComicEditor's own DSN:
+/// the user turned crash reports on in Options (off by default, in
+/// `config.toml`'s `[privacy]`), and `COMICEDITOR_SENTRY_DSN` was
+/// compiled in. Without either, nothing is initialized and nothing is
+/// sent; a build carrying upstream's `SENTRY_DSN` reports nowhere.
+///
+/// A consented report is a scrubbed error event only: no screenshot or
+/// replay, no native dump, no logs, traces, sessions, or user, and no
+/// paths or page content (`koharu_sentry`'s scrub). Consent is re-read
+/// before every send, so turning reports off stops the running session
+/// at once; turning them on applies from the next start, which is when
+/// this runs, before the async runtime so threads share the main hub.
+pub fn initialize() -> Option<sentry::ClientInitGuard> {
+    if !koharu_config::PrivacyConfig::consented() {
+        return None;
+    }
+    let dsn = koharu_sentry::own_dsn()?;
     let mut options = ClientOptions::new()
         .maybe_release(sentry::release_name!())
-        .send_default_pii(true)
+        .send_default_pii(false)
         .sample_rate(1.0)
-        .traces_sample_rate(1.0)
-        .auto_session_tracking(true)
-        .before_breadcrumb(move |breadcrumb| {
-            forward.add_breadcrumb(breadcrumb.clone());
-            Some(breadcrumb)
+        .traces_sample_rate(0.0)
+        .max_breadcrumbs(50)
+        .before_breadcrumb(koharu_sentry::scrub_breadcrumb)
+        .before_send(|event| {
+            koharu_config::PrivacyConfig::consented()
+                .then(|| koharu_sentry::scrub_event(event))
+                .flatten()
         })
         .transport(koharu_sentry::Transport)
-        .add_integration(koharu_sentry::Sentry::default());
-    options.integrations.push(minidump.clone());
-    options.dsn = option_env!("SENTRY_DSN")
-        .into_dsn()
-        .expect("invalid SENTRY_DSN environment variable");
-    let guard = sentry::init(options);
-
-    let user = User {
-        id: machine_uid::get().ok(),
-        ..Default::default()
-    };
-    sentry::configure_scope(|scope| scope.set_user(Some(user.clone())));
-    minidump.set_user(Some(user));
-    guard
+        .add_integration(koharu_sentry::Sentry::new(
+            koharu_sentry::BreadcrumbOptions {
+                // Navigation and page-load crumbs carry URLs; the scrub
+                // would drop them, so they are not collected either.
+                webview: koharu_sentry::EventFilter::None,
+                ..Default::default()
+            },
+        ));
+    options.dsn = Some(dsn);
+    Some(sentry::init(options))
 }

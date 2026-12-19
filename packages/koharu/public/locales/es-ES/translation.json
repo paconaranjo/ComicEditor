@@ -450,7 +450,10 @@
       "title": "Apariencia",
       "dataFolder": "Carpeta de datos",
       "dataFolderDescription": "Modelos y proyectos. Ruta absoluta; se aplica al reiniciar y migra lo anterior. Vacío: carpeta por defecto.",
-      "dataFolderPlaceholder": "Por defecto"
+      "dataFolderPlaceholder": "Por defecto",
+      "privacy": "Privacidad",
+      "crashReports": "Enviar informes de errores",
+      "crashReportsDescription": "Desactivado por defecto. Al activarlo se envían informes de error depurados (sin capturas, contenido de páginas ni rutas de archivos) al proyecto de Sentry propio de ComicEditor. Activarlo se aplica al reiniciar; desactivarlo detiene el envío de inmediato."
     },
     "backToEditor": "Volver al editor",
     "canvas": {

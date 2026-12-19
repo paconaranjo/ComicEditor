@@ -5,8 +5,7 @@ use std::sync::Arc;
 use sentry::{Breadcrumb, protocol::Map};
 use serde_json::Value;
 use tauri::{
-    AppHandle, DragDropEvent, Manager, RunEvent, Runtime, Url, Webview, WebviewEvent, Window,
-    WindowEvent,
+    AppHandle, DragDropEvent, RunEvent, Runtime, Url, Webview, WebviewEvent, Window, WindowEvent,
     plugin::Builder,
     webview::{PageLoadEvent, PageLoadPayload},
 };
@@ -86,10 +85,8 @@ pub struct BreadcrumbOptions {
     /// `page-load-finished`, `drag-enter`, `drag-over`, `drag-drop` and
     /// `drag-leave`.
     pub webview: EventFilter,
-    /// Adds the window title to window and webview breadcrumbs.
-    ///
-    /// Default: `false`
-    pub capture_window_titles: bool,
+    // Window titles and navigation URLs are never captured: a title can
+    // carry a project name and a URL a path.
 }
 
 impl BreadcrumbOptions {
@@ -99,7 +96,6 @@ impl BreadcrumbOptions {
             app: EventFilter::None,
             window: EventFilter::None,
             webview: EventFilter::None,
-            capture_window_titles: false,
         }
     }
 }
@@ -152,15 +148,11 @@ impl TauriEvent {
         }
     }
 
-    fn into_breadcrumb(self, title: Option<String>) -> Breadcrumb {
+    fn into_breadcrumb(self) -> Breadcrumb {
         let mut data = self.data;
         if let Some(label) = self.label {
             data.insert("label".into(), label.into());
         }
-        if let Some(title) = title {
-            data.insert("title".into(), title.into());
-        }
-
         Breadcrumb {
             ty: "ui".into(),
             category: Some("tauri".into()),
@@ -240,54 +232,38 @@ fn page_load_name(event: PageLoadEvent) -> &'static str {
     }
 }
 
-fn add(
-    event: Option<TauriEvent>,
-    options: &BreadcrumbOptions,
-    title: impl FnOnce() -> Option<String>,
-) {
+fn add(event: Option<TauriEvent>, options: &BreadcrumbOptions) {
     let Some(event) = event.filter(|e| e.should_capture(options)) else {
         return;
     };
-
-    let title = if options.capture_window_titles && event.category != Category::App {
-        title()
-    } else {
-        None
-    };
-
-    sentry::add_breadcrumb(event.into_breadcrumb(title));
+    sentry::add_breadcrumb(event.into_breadcrumb());
 }
 
 pub(crate) fn on_event<R: Runtime>(
     options: &BreadcrumbOptions,
-    app: &AppHandle<R>,
+    _app: &AppHandle<R>,
     event: &RunEvent,
 ) {
-    let event = run_event(event);
-    let label = event.as_ref().and_then(|e| e.label.clone());
-    add(event, options, || {
-        app.get_webview_window(&label?).and_then(|w| w.title().ok())
-    });
+    add(run_event(event), options);
 }
 
 pub(crate) fn on_window_created<R: Runtime>(options: &BreadcrumbOptions, window: &Window<R>) {
     let event = TauriEvent::new(Category::Window, "created", Some(window.label()));
-    add(Some(event), options, || window.title().ok());
+    add(Some(event), options);
 }
 
 pub(crate) fn on_webview_created<R: Runtime>(options: &BreadcrumbOptions, webview: &Webview<R>) {
     let event = TauriEvent::new(Category::Webview, "created", Some(webview.label()));
-    add(Some(event), options, || webview.window().title().ok());
+    add(Some(event), options);
 }
 
 pub(crate) fn on_navigation<R: Runtime>(
     options: &BreadcrumbOptions,
     webview: &Webview<R>,
-    url: &Url,
+    _url: &Url,
 ) {
-    let event = TauriEvent::new(Category::Webview, "navigation", Some(webview.label()))
-        .with("url", url.as_str());
-    add(Some(event), options, || webview.window().title().ok());
+    let event = TauriEvent::new(Category::Webview, "navigation", Some(webview.label()));
+    add(Some(event), options);
 }
 
 pub(crate) fn on_page_load<R: Runtime>(
@@ -299,9 +275,8 @@ pub(crate) fn on_page_load<R: Runtime>(
         Category::Webview,
         page_load_name(payload.event()),
         Some(webview.label()),
-    )
-    .with("url", payload.url().as_str());
-    add(Some(event), options, || webview.window().title().ok());
+    );
+    add(Some(event), options);
 }
 
 /// Divergence: the run events also update `context`, which upstream's
@@ -340,7 +315,7 @@ mod tests {
     fn captured(event: Option<TauriEvent>, options: &BreadcrumbOptions) -> Option<Breadcrumb> {
         event
             .filter(|e| e.should_capture(options))
-            .map(|e| e.into_breadcrumb(None))
+            .map(|e| e.into_breadcrumb())
     }
 
     #[test]
@@ -436,33 +411,21 @@ mod tests {
             Category::Webview,
             page_load_name(PageLoadEvent::Finished),
             Some("main"),
-        )
-        .with("url", "tauri://localhost/");
+        );
         let crumb = captured(Some(event), &options).expect("present");
         assert_eq!(crumb.message.as_deref(), Some("webview.page-load-finished"));
         assert_eq!(crumb.data.get("label"), Some(&Value::from("main")));
-        assert_eq!(
-            crumb.data.get("url"),
-            Some(&Value::from("tauri://localhost/"))
-        );
+        assert!(!crumb.data.contains_key("url"));
     }
 
     #[test]
-    fn adds_title_only_when_enabled() {
-        let capture = |capture_window_titles| {
-            let options = BreadcrumbOptions {
-                capture_window_titles,
-                ..Default::default()
-            };
-            let events = sentry::test::with_captured_events(|| {
-                let event = TauriEvent::new(Category::Window, "focus", Some("main"));
-                add(Some(event), &options, || Some("My App".into()));
-                sentry::capture_message("test", sentry::Level::Info);
-            });
-            events[0].breadcrumbs[0].data.get("title").cloned()
-        };
-
-        assert_eq!(capture(false), None);
-        assert_eq!(capture(true), Some(Value::from("My App")));
+    fn never_adds_a_window_title() {
+        let options = BreadcrumbOptions::default();
+        let events = sentry::test::with_captured_events(|| {
+            let event = TauriEvent::new(Category::Window, "focus", Some("main"));
+            add(Some(event), &options);
+            sentry::capture_message("test", sentry::Level::Info);
+        });
+        assert!(!events[0].breadcrumbs[0].data.contains_key("title"));
     }
 }

@@ -140,11 +140,6 @@ pub fn run(context: tauri::Context<CefRuntime>, files: Vec<PathBuf>) -> Result<(
 
     let pipeline = Pipeline::new(koharu_config::get::<PipelineConfig>()?);
     let app = Arc::new(App::new(library, renderer, pipeline));
-    koharu_sentry::set_screenshot({
-        let screen = app.screen.clone();
-        move || screen.screenshot()
-    });
-
     #[cfg(target_os = "macos")]
     let (keychain_service, keychain_account) = keychain_names();
     let cef = Cef::default()

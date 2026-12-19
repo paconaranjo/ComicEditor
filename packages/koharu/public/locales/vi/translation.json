@@ -450,7 +450,10 @@
       "title": "Giao diện",
       "dataFolder": "Data folder",
       "dataFolderDescription": "Models and projects. Absolute path; applies on restart and migrates what you had. Empty: default folder.",
-      "dataFolderPlaceholder": "Default"
+      "dataFolderPlaceholder": "Default",
+      "privacy": "Quyền riêng tư",
+      "crashReports": "Gửi báo cáo lỗi",
+      "crashReportsDescription": "Tắt theo mặc định. Khi bật, báo cáo lỗi đã lọc (không ảnh chụp màn hình, nội dung trang hay đường dẫn tệp) được gửi tới dự án Sentry riêng của ComicEditor. Bật có hiệu lực khi khởi động lại; tắt sẽ dừng gửi ngay lập tức."
     },
     "backToEditor": "Về trình biên tập",
     "canvas": {

@@ -1,12 +1,11 @@
 ## Default Permission
 
-Allows the web interface to send its events, breadcrumbs, and scope to the Rust SDK.
+Allows the web interface to ask whether error reports are on and to send its error events to the Rust SDK.
 
 #### This default permission set includes the following:
 
 - `allow-envelope`
-- `allow-breadcrumb`
-- `allow-scope`
+- `allow-enabled`
 
 ## Permission Table
 
@@ -20,12 +19,12 @@ Allows the web interface to send its events, breadcrumbs, and scope to the Rust 
 <tr>
 <td>
 
-`koharu-sentry:allow-breadcrumb`
+`koharu-sentry:allow-enabled`
 
 </td>
 <td>
 
-Enables the breadcrumb command without any pre-configured scope.
+Enables the enabled command without any pre-configured scope.
 
 </td>
 </tr>
@@ -33,12 +32,12 @@ Enables the breadcrumb command without any pre-configured scope.
 <tr>
 <td>
 
-`koharu-sentry:deny-breadcrumb`
+`koharu-sentry:deny-enabled`
 
 </td>
 <td>
 
-Denies the breadcrumb command without any pre-configured scope.
+Denies the enabled command without any pre-configured scope.
 
 </td>
 </tr>
@@ -65,32 +64,6 @@ Enables the envelope command without any pre-configured scope.
 <td>
 
 Denies the envelope command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`koharu-sentry:allow-scope`
-
-</td>
-<td>
-
-Enables the scope command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`koharu-sentry:deny-scope`
-
-</td>
-<td>
-
-Denies the scope command without any pre-configured scope.
 
 </td>
 </tr>

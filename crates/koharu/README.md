@@ -8,20 +8,22 @@ panic. The app itself, its window and its commands, is `koharu-desktop`.
 
 ## Goal
 
-Every failure is reported, and none leaves the app half running. A crash, a
-panic on any thread, and an error the interface hits all reach the same
-report, with what led up to it.
+No failure leaves the app half running, and none is reported anywhere
+unless the user turned crash reports on in Options (off by default) and
+ComicEditor's own Sentry DSN was compiled in. With both, a panic on any
+thread and an error the interface hits reach the same scrubbed report.
 
 ## 1. Start
 
 The process starts in this order, each step needing the ones before it:
 
-1. **Crash reporting.** Sentry starts first, with everything on: every error
-   and trace, logs, native crash dumps, release health, and the interface's
-   events through `koharu-sentry`. Threads copy the main scope when they
-   start, so it starts before any of them. Its crash reporter runs this same
-   program again to watch the app, so nothing that must run once comes before
-   it. A failure while the app starts is the one nothing else would see.
+1. **Crash reporting.** Sentry starts first, but only with consent and
+   ComicEditor's own DSN (`COMICEDITOR_SENTRY_DSN` at build time; the
+   upstream `SENTRY_DSN` is not read). Without either, nothing is
+   initialized. A consented report is a scrubbed error event only: no
+   screenshot or replay, native dump, logs, traces, sessions, or user,
+   and no paths or page content. Threads copy the main scope when they
+   start, so it starts before any of them.
 2. **Arguments**, then the panic handler, then the logs.
 3. **One async runtime**, which the app's commands and the pipeline's scheduler
    share, so neither waits on the other's scheduler.
@@ -29,10 +31,10 @@ The process starts in this order, each step needing the ones before it:
 
 ## 2. Diagnostics
 
-- **Logs.** INFO and up go to Sentry as spans, logs, and breadcrumbs, because a
-  crash report carries breadcrumbs and not logs, and errors go as issues. The
-  same logs go to standard error, filtered by `RUST_LOG`.
-- **Panics.** A panic on any thread is reported and sent, then the user is told
+- **Logs.** Logs stay local, on standard error, filtered by `RUST_LOG`.
+  Only errors go to Sentry as issues, and only when reporting is on;
+  spans, logs, and log breadcrumbs are never sent.
+- **Panics.** A panic on any thread is reported when reporting is on, then the user is told
   and the app closes, so it never runs on with a thread gone. A thread that
   panicked may have held a lock or left a model half loaded, and an app that
   seems to run but no longer answers loses work silently.

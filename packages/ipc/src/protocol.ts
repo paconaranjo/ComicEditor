@@ -1126,6 +1126,12 @@ export type Preferences = {
   agent: AgentConfig
   providers: Providers
   storage: StorageConfig
+  privacy: PrivacyConfig
+}
+
+/** Whether error reports may leave the machine. Off unless turned on. */
+export type PrivacyConfig = {
+  crash_reports?: boolean
 }
 
 /** Where models and projects live, when a folder was chosen in Options. */

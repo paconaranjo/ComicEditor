@@ -450,7 +450,10 @@
       "title": "المظهر",
       "dataFolder": "Data folder",
       "dataFolderDescription": "Models and projects. Absolute path; applies on restart and migrates what you had. Empty: default folder.",
-      "dataFolderPlaceholder": "Default"
+      "dataFolderPlaceholder": "Default",
+      "privacy": "الخصوصية",
+      "crashReports": "إرسال تقارير الأخطاء",
+      "crashReportsDescription": "متوقف افتراضيًا. عند تفعيله تُرسل تقارير أخطاء منقّاة (دون لقطات شاشة أو محتوى الصفحات أو مسارات الملفات) إلى مشروع Sentry الخاص بـ ComicEditor. يسري التفعيل عند إعادة التشغيل؛ وإيقافه يوقف الإرسال فورًا."
     },
     "backToEditor": "العودة إلى المحرّر",
     "canvas": {

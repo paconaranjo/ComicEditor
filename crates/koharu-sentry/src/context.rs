@@ -64,9 +64,8 @@ impl TauriContext {
         });
 
         // Events the app process captures, Rust's and the interface's, get
-        // the context through the main hub. The crash reporter's don't:
-        // sentry 0.49's minidump integration only gets scope changes sent to
-        // it, so the app sends the user and breadcrumbs there itself.
+        // the context through the main hub. The scrub allowlists it field
+        // by field before anything leaves.
         let context = self.clone();
         Hub::main().configure_scope(|scope| {
             scope.add_event_processor(move |mut event| {
