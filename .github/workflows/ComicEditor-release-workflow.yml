@@ -1,9 +1,19 @@
 name: Release
 
 # Builds ComicEditor for Windows, macOS and Linux. Pushing a v* tag
-# attaches the installers to that tag's GitHub release (creating it as a
-# pre-release if it does not exist yet); a manual run only builds and
-# keeps the installers as workflow artifacts, for testing the pipeline.
+# attaches the installers to that tag's GitHub release; a manual run only
+# builds and keeps the installers as workflow artifacts, for testing the
+# pipeline.
+#
+# Signed updater: the tag build turns createUpdaterArtifacts on for this
+# run only (the repository config keeps it off, so local, CI and nightly
+# builds need no key) and signs with the maintainer's private key from
+# the TAURI_SIGNING_PRIVATE_KEY / TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+# Actions secrets. tauri-action then uploads the .sig files and merges
+# latest.json, which the app reads from
+# releases/latest/download/latest.json. That endpoint only resolves for
+# a full release, never a pre-release, so v* releases publish as latest;
+# nightlies stay pre-releases in their own workflow.
 #
 # macOS builds are unsigned and not notarized: Gatekeeper will warn on
 # first open (right-click > Open, or allow it in System Settings >
@@ -95,11 +105,14 @@ jobs:
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tauriScript: cargo tauri
+          args: --config '{"bundle":{"createUpdaterArtifacts":true}}'
           tagName: ${{ github.ref_name }}
           releaseName: ComicEditor ${{ github.ref_name }}
-          prerelease: true
+          prerelease: false
           retryAttempts: 1
 
       - name: Build only (manual run)
