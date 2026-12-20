@@ -390,7 +390,9 @@ pub fn scale_from_name(name: &str) -> u32 {
             let start = at + found;
             let before_ok = start == 0 || !lower.as_bytes()[start - 1].is_ascii_alphanumeric();
             let after = start + mark.len();
-            let after_ok = after >= lower.len() || !lower.as_bytes()[after].is_ascii_alphanumeric();
+            let after_ok = after >= lower.len()
+                || !lower.as_bytes()[after].is_ascii_alphanumeric()
+                || name.as_bytes()[after].is_ascii_uppercase();
             if before_ok && after_ok {
                 return scale;
             }
