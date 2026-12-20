@@ -10,7 +10,10 @@
 use std::{collections::BTreeMap, io::Cursor, sync::Arc};
 
 use image::{DynamicImage, ImageFormat, RgbaImage, imageops::FilterType};
-use koharu_ml::restore::{Restore, RestoreModel};
+use koharu_ml::restore::{CustomRestoreModel, Restore, RestoreModel, RestoreStep};
+
+pub use koharu_ml::restore::CustomRestoreModel as CustomModel;
+pub use koharu_ml::restore::scale_from_name;
 use koharu_scene::{Content, Hash, Image, NewLayer, Op, Size};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -37,11 +40,11 @@ pub enum RestorePreset {
 }
 
 impl RestorePreset {
-    fn chain(self) -> Option<Vec<RestoreModel>> {
+    fn chain(self) -> Option<Vec<&'static str>> {
         match self {
-            Self::Clean => Some(vec![RestoreModel::Dejpg]),
-            Self::CleanScaleComic => Some(vec![RestoreModel::Dejpg, RestoreModel::AnimeSharp]),
-            Self::ScalePhoto => Some(vec![RestoreModel::UltraSharp]),
+            Self::Clean => Some(vec!["1x-dejpg"]),
+            Self::CleanScaleComic => Some(vec!["1x-dejpg", "2x-animesharp"]),
+            Self::ScalePhoto => Some(vec!["4x-ultrasharp"]),
             Self::Custom => None,
         }
     }
@@ -54,8 +57,11 @@ impl RestorePreset {
 #[derive(specta::Type)]
 pub struct RestorerConfig {
     pub preset: RestorePreset,
-    /// The custom chain, in order; a preset ignores it until edited.
-    pub models: Vec<RestoreModel>,
+    /// The custom chain of model ids, in order; a preset ignores it
+    /// until edited.
+    pub models: Vec<String>,
+    /// The user's own ONNX models, by the ids the chain names.
+    pub custom_models: Vec<CustomRestoreModel>,
     /// Widest the restored page may be, in pixels; `None` for no cap.
     pub max_width: Option<u32>,
     /// Densest the restored page may be, for a 170 mm editorial page
@@ -70,7 +76,8 @@ impl Default for RestorerConfig {
     fn default() -> Self {
         Self {
             preset: RestorePreset::default(),
-            models: vec![RestoreModel::Dejpg, RestoreModel::AnimeSharp],
+            models: vec!["1x-dejpg".to_owned(), "2x-animesharp".to_owned()],
+            custom_models: Vec::new(),
             max_width: Some(2400),
             max_ppi: Some(300),
             preview: true,
@@ -81,8 +88,24 @@ impl Default for RestorerConfig {
 impl RestorerConfig {
     /// The chain that runs, in order.
     #[must_use]
-    pub fn chain(&self) -> Vec<RestoreModel> {
-        self.preset.chain().unwrap_or_else(|| self.models.clone())
+    pub fn chain(&self) -> Vec<RestoreStep> {
+        let ids: Vec<String> = match self.preset.chain() {
+            Some(preset) => preset.into_iter().map(str::to_owned).collect(),
+            None => self.models.clone(),
+        };
+        ids.iter()
+            .filter_map(|id| {
+                RestoreModel::from_id(id)
+                    .map(RestoreStep::Builtin)
+                    .or_else(|| {
+                        self.custom_models
+                            .iter()
+                            .find(|model| &model.id == id)
+                            .cloned()
+                            .map(RestoreStep::Custom)
+                    })
+            })
+            .collect()
     }
 
     /// The size a `width`x`height` original restores to: the chain's
@@ -373,21 +396,30 @@ mod tests {
         let config = RestorerConfig::default();
         assert_eq!(
             config.chain(),
-            vec![RestoreModel::Dejpg, RestoreModel::AnimeSharp]
+            vec![
+                RestoreStep::Builtin(RestoreModel::Dejpg),
+                RestoreStep::Builtin(RestoreModel::AnimeSharp)
+            ]
         );
         let clean = RestorerConfig {
             preset: RestorePreset::Clean,
             ..config.clone()
         };
-        assert_eq!(clean.chain(), vec![RestoreModel::Dejpg]);
+        assert_eq!(
+            clean.chain(),
+            vec![RestoreStep::Builtin(RestoreModel::Dejpg)]
+        );
         let custom = RestorerConfig {
             preset: RestorePreset::Custom,
-            models: vec![RestoreModel::Dehalftone, RestoreModel::UltraSharp],
+            models: vec!["1x-dehalftone".to_owned(), "4x-ultrasharp".to_owned()],
             ..config
         };
         assert_eq!(
             custom.chain(),
-            vec![RestoreModel::Dehalftone, RestoreModel::UltraSharp]
+            vec![
+                RestoreStep::Builtin(RestoreModel::Dehalftone),
+                RestoreStep::Builtin(RestoreModel::UltraSharp)
+            ]
         );
     }
 

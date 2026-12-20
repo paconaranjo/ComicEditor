@@ -899,7 +899,15 @@
     "apply": "Aplicar",
     "discard": "Descartar",
     "moveUp": "Subir {{model}}",
-    "moveDown": "Bajar {{model}}"
+    "moveDown": "Bajar {{model}}",
+    "addOwnFile": "Añadir modelo propio (.onnx)",
+    "addOwnFolder": "Añadir carpeta de modelos",
+    "ownModel": "Modelo propio",
+    "ownPending": "{{count}} modelo(s) propio(s) por añadir",
+    "ownUnknownScale": "Escala no detectada en el nombre",
+    "ownScale": "Escala de {{model}}",
+    "ownConfirm": "Añadir a la cadena",
+    "ownCancel": "Cancelar"
   },
   "updates": {
     "available": "ComicEditor {{version}} está disponible.",
