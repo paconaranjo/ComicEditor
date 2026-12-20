@@ -72,7 +72,7 @@ impl Default for TranslatorConfig {
             // missed, such as Shale for シャーレ where 2B wrote "tray", at
             // about twice the decoding time.
             model: "koharu/index-translate-9b".to_owned(),
-            target: langid!("en"),
+            target: langid!("es"),
             instructions: String::new(),
             vision: false,
             reasoning: None,

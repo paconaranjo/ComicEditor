@@ -70,8 +70,8 @@ context_window = 32768
 
 ### `[pipeline.recognizer]`
 
-<ResponseField name='model' type='string' default='hayai-ocr'>
-  The recognizer: `hayai-ocr`, `manga-ocr-ar`, or `baberu-ocr`.
+<ResponseField name='model' type='string' default='rapid-ocr'>
+  The recognizer. RapidOCR reads western comics; manga recognizers such as `hayai-ocr` remain available.
 </ResponseField>
 
 ### `[pipeline.inpainter]`
@@ -95,7 +95,7 @@ context_window = 32768
   A `provider/model` reference, as the model picker names it. A local model takes a quantization
   after a colon, such as `koharu/index-translate-9b:Q8_0`.
 </ResponseField>
-<ResponseField name='target' type='string' default='en'>
+<ResponseField name='target' type='string' default='es'>
   The target language as a BCP 47 tag, such as `ja`, `pt-BR`, or `zh-Hant`.
 </ResponseField>
 <ResponseField name='instructions' type='string'>

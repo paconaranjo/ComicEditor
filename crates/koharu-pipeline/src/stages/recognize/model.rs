@@ -30,7 +30,6 @@ pub enum Recognizer {
     MangaOcrAr,
     #[strum(to_string = "Baberu OCR")]
     BaberuOcr,
-    #[default]
     #[strum(to_string = "Hayai OCR")]
     HayaiOcr,
     /// sorryhyun's manga fine-tune of PaddleOCR-VL 1.8, for Japanese,
@@ -41,6 +40,7 @@ pub enum Recognizer {
     PaddleOcrVl,
     /// RapidOCR's PP-OCRv5 latin recognizer: English, Spanish, French and
     /// the other latin-script languages, local and fast.
+    #[default]
     #[strum(to_string = "RapidOCR PP-OCRv5 (occidental)")]
     RapidOcr,
     /// Surya OCR 2.5, a small VLM trained for document OCR and layout, run

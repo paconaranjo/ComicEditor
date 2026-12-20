@@ -47,9 +47,9 @@ pub struct DetectorConfig {
 #[derive(specta::Type)]
 pub enum ReadingOrder {
     /// Japanese comics: rows read right to left.
-    #[default]
     Manga,
     /// Western comics: rows read left to right.
+    #[default]
     Western,
 }
 
