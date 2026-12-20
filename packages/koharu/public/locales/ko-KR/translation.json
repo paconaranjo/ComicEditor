@@ -316,6 +316,7 @@
   },
   "menu": {
     "about": "정보",
+    "checkUpdates": "Check for updates",
     "actualSize": "100%",
     "closeProject": "프로젝트 닫기",
     "delete": "선택 항목 삭제",
@@ -885,5 +886,14 @@
     "discard": "Discard",
     "moveUp": "{{model}} 위로 이동",
     "moveDown": "{{model}} 아래로 이동"
+  },
+  "updates": {
+    "available": "ComicEditor {{version}} is available.",
+    "checking": "Checking for updates…",
+    "current": "ComicEditor {{version}} is up to date.",
+    "error": "Could not check for updates. Check your connection and try again.",
+    "later": "Later",
+    "open": "Open download",
+    "title": "Updates"
   }
 }

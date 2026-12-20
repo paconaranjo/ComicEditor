@@ -316,6 +316,7 @@
   },
   "menu": {
     "about": "Hakkında",
+    "checkUpdates": "Check for updates",
     "actualSize": "%100",
     "closeProject": "Projeyi Kapat",
     "delete": "Seçilenleri Sil",
@@ -885,5 +886,14 @@
     "discard": "Discard",
     "moveUp": "{{model}} yukarı taşı",
     "moveDown": "{{model}} aşağı taşı"
+  },
+  "updates": {
+    "available": "ComicEditor {{version}} is available.",
+    "checking": "Checking for updates…",
+    "current": "ComicEditor {{version}} is up to date.",
+    "error": "Could not check for updates. Check your connection and try again.",
+    "later": "Later",
+    "open": "Open download",
+    "title": "Updates"
   }
 }
