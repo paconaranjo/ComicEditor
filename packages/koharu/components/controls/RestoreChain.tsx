@@ -259,6 +259,27 @@ export function RestoreChain({
                 favorite={favorites.includes(info.id)}
                 onToggle={() => toggleFavorite(info.id)}
               />
+              {info.id.startsWith('custom:') && (
+                <button
+                  type='button'
+                  disabled={disabled}
+                  aria-label={t('restore.removeModel', { model: info.name })}
+                  className='flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
+                  onClick={() =>
+                    onChange({
+                      ...withChain(
+                        value,
+                        chain.filter((model) => model !== info.id),
+                      ),
+                      custom_models: (value.custom_models ?? []).filter(
+                        (model) => model.id !== info.id,
+                      ),
+                    })
+                  }
+                >
+                  <X className='size-3.5' />
+                </button>
+              )}
             </div>
           ))}
         </div>
