@@ -324,12 +324,13 @@ doesn't name in English.
 | `detector.style` | `false`, which loads no font model and letters every text in antique |
 | `detector.dilation` | 3 pixels |
 | `detector.thresholds.text`, `onomatopoeia` | the model's own; balloons and panels always take the model's |
-| `recognizer.model` | `hayai-ocr`, or `manga-ocr-ar` or `baberu-ocr` |
+| `detector.reading_order` | `western` (left to right), or `manga` (right to left) |
+| `recognizer.model` | `rapid-ocr` (western), or a manga recognizer such as `hayai-ocr` |
 | `inpainter.model` | `lama`, or `flux3-klein`, `qwen-image`, `qwen-image-uncensored` or `ideogram-4.6` |
 | `inpainter.fill` | `flux3-klein`, or another inpainter, the one Generative Fill's bar picks and keeps, as Photoshop's Generative Fill keeps its own model [Photoshop Generative Fill] |
 | `inpainter.prompt` | asks the model to remove all text and keep everything else, for a run that brings none |
 | `translator.model` | `koharu/index-translate-9b` |
-| `translator.target` | `en` |
+| `translator.target` | `es` |
 | `translator.instructions` | none |
 | `translator.vision` | `false` |
 | `translator.reasoning` | the model's own, or `off` or an effort level, one word |

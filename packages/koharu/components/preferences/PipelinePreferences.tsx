@@ -108,7 +108,7 @@ export function PipelinePreferences({
           description={t('settings.pipeline.options.readingOrderDescription')}
         >
           <Choice
-            value={detector.reading_order ?? 'manga'}
+            value={detector.reading_order ?? 'western'}
             choices={{
               manga: t('settings.pipeline.options.readingOrderManga'),
               western: t('settings.pipeline.options.readingOrderWestern'),
@@ -177,7 +177,7 @@ export function PipelinePreferences({
         model={
           <ModelSelect
             stage='recognize'
-            value={value.recognizer?.model ?? 'hayai-ocr'}
+            value={value.recognizer?.model ?? 'rapid-ocr'}
             names={recognizers}
             onChange={(model: Recognizer) => onChange({ ...value, recognizer: { model } })}
           />
@@ -214,7 +214,7 @@ export function PipelinePreferences({
           <TranslatorModel
             value={translator.model ?? ''}
             models={models}
-            targetLanguage={translator.target ?? 'en'}
+            targetLanguage={translator.target ?? 'es'}
             label={t('settings.pipeline.modelLabel', {
               stage: t('settings.pipeline.stages.translate.title'),
             })}
@@ -426,7 +426,7 @@ function TranslatorOptions({
         description={t('settings.pipeline.translator.targetLanguageDescription')}
       >
         <Choice
-          value={value.target ?? 'en'}
+          value={value.target ?? 'es'}
           choices={languageChoices}
           label={t('model.targetLanguage')}
           onChange={(target) => onChange({ ...value, target })}

@@ -298,7 +298,7 @@ function RuntimeSelector({
 
         {view === 'output' && translator && (
           <OutputPicker
-            targetLanguage={translator.target ?? 'en'}
+            targetLanguage={translator.target ?? 'es'}
             disabled={running}
             saving={saveOutput.isPending}
             onBack={() => setView('root')}
