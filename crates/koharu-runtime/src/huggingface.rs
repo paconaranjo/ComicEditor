@@ -87,15 +87,15 @@ impl Repository {
                 "https://huggingface.co/{kind}{}/resolve/{}/{name}",
                 self.id, self.commit
             );
-            if let Ok(response) = transfer::client().await?.head(&url).send().await {
-                if let Some(total) = response.content_length() {
-                    anyhow::ensure!(
-                        total <= limit,
-                        "download is {:.1} GB, over the {:.1} GB limit in Options → Models; raise the limit to download it",
-                        total as f64 / 1e9,
-                        limit as f64 / 1e9
-                    );
-                }
+            if let Ok(response) = transfer::client().await?.head(&url).send().await
+                && let Some(total) = response.content_length()
+            {
+                anyhow::ensure!(
+                    total <= limit,
+                    "download is {:.1} GB, over the {:.1} GB limit in Options → Models; raise the limit to download it",
+                    total as f64 / 1e9,
+                    limit as f64 / 1e9
+                );
             }
         }
         let (owner, repository) = hf_hub::split_id(self.id);

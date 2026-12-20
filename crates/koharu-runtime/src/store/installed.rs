@@ -22,7 +22,7 @@ fn size(path: &Path) -> u64 {
             if path.is_dir() {
                 size(&path)
             } else {
-                e.metadata().map(|m| m.len()).unwrap_or(0)
+                e.metadata().map_or(0, |m| m.len())
             }
         })
         .sum()
