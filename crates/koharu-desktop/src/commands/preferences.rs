@@ -192,27 +192,7 @@ pub async fn pick_custom_restore_models(
     let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
     let picked: Vec<std::path::PathBuf> = if folder {
         match dialog.pick_folder().await {
-            Some(dir) => {
-                let mut found = Vec::new();
-                let mut stack = vec![dir.path().to_owned()];
-                while let Some(at) = stack.pop() {
-                    if let Ok(entries) = std::fs::read_dir(&at) {
-                        for entry in entries.flatten() {
-                            let path = entry.path();
-                            if path.is_dir() {
-                                stack.push(path);
-                            } else if path
-                                .extension()
-                                .is_some_and(|ext| ext.eq_ignore_ascii_case("onnx"))
-                            {
-                                found.push(path);
-                            }
-                        }
-                    }
-                }
-                found.sort();
-                found
-            }
+            Some(dir) => scan_onnx_folder(dir.path()),
             None => Vec::new(),
         }
     } else {
@@ -227,6 +207,30 @@ pub async fn pick_custom_restore_models(
         return Ok(Vec::new());
     }
     Ok(tokio::task::spawn_blocking(move || import_custom_models(&picked)).await??)
+}
+
+/// Every `.onnx` under `root`, recursively, in path order.
+fn scan_onnx_folder(root: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    let mut stack = vec![root.to_owned()];
+    while let Some(at) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&at) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("onnx"))
+            {
+                found.push(path);
+            }
+        }
+    }
+    found.sort();
+    found
 }
 
 fn import_custom_models(picked: &[std::path::PathBuf]) -> anyhow::Result<Vec<CustomModel>> {
