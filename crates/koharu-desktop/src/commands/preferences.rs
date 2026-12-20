@@ -214,7 +214,7 @@ fn scan_onnx_folder(root: &std::path::Path) -> Vec<std::path::PathBuf> {
     let mut found = Vec::new();
     let mut stack = vec![root.to_owned()];
     while let Some(at) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&at) else {
+        let Ok(entries) = std::fs::read_dir(at) else {
             continue;
         };
         for entry in entries.flatten() {
