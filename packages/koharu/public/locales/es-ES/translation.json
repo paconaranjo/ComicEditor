@@ -612,7 +612,8 @@
       "pipeline": "Etapas",
       "providers": "Proveedores",
       "typesetting": "Renderizador",
-      "fonts": "Fuentes"
+      "fonts": "Fuentes",
+      "models": "Modelos"
     },
     "title": "Ajustes",
     "typesetting": {
@@ -651,6 +652,19 @@
       "delete": "Borrar",
       "deleteConfirm": "¿Borrar la fuente importada {{name}}?",
       "empty": "Ninguna fuente coincide."
+    },
+    "models": {
+      "title": "Modelos",
+      "description": "Paquetes de modelos locales descargados, su tamaño y el archivo más grande que ComicEditor puede descargar.",
+      "downloads": "Descargas",
+      "limit": "Avisar y detener descargas de más de",
+      "limitDescription": "Un archivo mayor no se descarga hasta que subas el límite. Los modelos ya instalados siguen funcionando.",
+      "noLimit": "Sin límite",
+      "installed": "Instalados · {{size}}",
+      "refresh": "Actualizar",
+      "uninstall": "Desinstalar",
+      "uninstallConfirm": "¿Desinstalar {{name}}? Se descargará de nuevo cuando haga falta.",
+      "empty": "Aún no hay paquetes de modelos descargados."
     }
   },
   "start": {

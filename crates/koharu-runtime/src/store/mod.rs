@@ -11,8 +11,10 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 
+pub use installed::{InstalledModel, list_installed, uninstall};
 use lock::lock;
 pub(crate) use remove::remove_others;
+mod installed;
 
 /// The one store everything downloads into: the folder chosen in Options,
 /// else the install root's `store`, else the OS cache folder's

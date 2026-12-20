@@ -65,6 +65,30 @@ impl PrivacyConfig {
     }
 }
 
+/// Download guard for local models. `None` means no limit; a positive
+/// value stops a single file larger than that many gigabytes before it is
+/// downloaded, so the user can raise it deliberately in Options.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize, specta::Type,
+)]
+#[serde(default)]
+pub struct ModelsConfig {
+    pub download_limit_gb: Option<f64>,
+}
+impl Section for ModelsConfig {
+    const NAME: &'static str = "models";
+}
+impl ModelsConfig {
+    pub fn limit_bytes(&self) -> Option<u64> {
+        self.download_limit_gb
+            .filter(|gb| gb.is_finite() && *gb > 0.0)
+            .map(|gb| (gb * 1_000_000_000.0) as u64)
+    }
+    pub fn configured_limit_bytes() -> Option<u64> {
+        get::<Self>().ok().and_then(|c| c.limit_bytes())
+    }
+}
+
 /// Moves what `from` holds into `to`, merging folders and never overwriting
 /// a file `to` already has: on a conflict the old file stays where it was.
 /// `from` is removed only once it is empty. Missing `from` is nothing to do.

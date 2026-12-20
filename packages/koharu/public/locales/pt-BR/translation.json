@@ -612,7 +612,8 @@
       "pipeline": "Pipeline",
       "providers": "Provedores",
       "typesetting": "Renderizador",
-      "fonts": "Fonts"
+      "fonts": "Fonts",
+      "models": "Models"
     },
     "title": "Configurações",
     "typesetting": {
@@ -651,6 +652,19 @@
       "delete": "Delete",
       "deleteConfirm": "Delete the imported font {{name}}?",
       "empty": "No font matches."
+    },
+    "models": {
+      "title": "Models",
+      "description": "Downloaded local model packages, their size, and the largest single file ComicEditor may download.",
+      "downloads": "Downloads",
+      "limit": "Warn and stop downloads over",
+      "limitDescription": "A file larger than this is not downloaded until you raise the limit. Already installed models keep working.",
+      "noLimit": "No limit",
+      "installed": "Installed · {{size}}",
+      "refresh": "Refresh",
+      "uninstall": "Uninstall",
+      "uninstallConfirm": "Uninstall {{name}}? It will download again when needed.",
+      "empty": "No model packages downloaded yet."
     }
   },
   "start": {

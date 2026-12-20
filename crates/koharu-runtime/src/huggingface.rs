@@ -77,6 +77,27 @@ impl Repository {
     /// chunks: the file comes as one plain stream, which starts over when it
     /// breaks off.
     async fn fetch(&self, name: &str, folder: PathBuf) -> Result<PathBuf> {
+        if let Some(limit) = koharu_config::ModelsConfig::configured_limit_bytes() {
+            let kind = if self.kind == RepoTypeAny::Dataset {
+                "datasets/"
+            } else {
+                ""
+            };
+            let url = format!(
+                "https://huggingface.co/{kind}{}/resolve/{}/{name}",
+                self.id, self.commit
+            );
+            if let Ok(response) = transfer::client().await?.head(&url).send().await {
+                if let Some(total) = response.content_length() {
+                    anyhow::ensure!(
+                        total <= limit,
+                        "download is {:.1} GB, over the {:.1} GB limit in Options → Models; raise the limit to download it",
+                        total as f64 / 1e9,
+                        limit as f64 / 1e9
+                    );
+                }
+            }
+        }
         let (owner, repository) = hf_hub::split_id(self.id);
         let activity = Arc::new(Activity::start(name.rsplit('/').next().unwrap_or(name)));
         let fetched = (|| async {
