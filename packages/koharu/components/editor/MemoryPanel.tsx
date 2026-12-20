@@ -1,13 +1,23 @@
 'use client'
 
 import { Brain, Download, Trash2, Upload } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { cleanMemory, memoryJson, memoryRows, parseMemory, type MemoryRow } from '@/lib/memory'
-import { send, useProject } from '@/lib/queries'
-import { setMemory } from '@/lib/scene'
-import { commands } from '@koharu/ipc/protocol'
+import { findLayer, isBlockLayer, isLockedLayer, plainText } from '@/lib/document'
+import {
+  cleanMemory,
+  memoryEdits,
+  memoryJson,
+  memoryRows,
+  mergeMemory,
+  parseMemory,
+  type MemoryBlock,
+  type MemoryRow,
+} from '@/lib/memory'
+import { pageStoryQuery, queryClient, send, useProject } from '@/lib/queries'
+import { importMemory, setMemory } from '@/lib/scene'
+import { commands, type PageSummary } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 
 /** How many entries the panel draws at once; the filter narrows a long
@@ -18,13 +28,14 @@ const SHOWN = 100
  * translation is recorded, a repeated line reuses its entry without the
  * model, and a near one rides along as phrasing context. Editing a field
  * saves on blur, as the story fields commit. */
-export function MemoryPanel() {
+export function MemoryPanel({ pages }: { pages: PageSummary[] }) {
   const { t } = useTranslation()
   const saved = useProject().data?.meta.memory
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const [rows, setRows] = useState<MemoryRow[] | null>(null)
-  const file = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [applied, setApplied] = useState<number | null>(null)
   const shown = rows ?? memoryRows(saved)
   const needle = filter.trim().toLocaleLowerCase()
   const matching = shown
@@ -37,8 +48,50 @@ export function MemoryPanel() {
     )
 
   const save = (next: MemoryRow[]) => {
-    setRows(next)
-    send(setMemory, cleanMemory(next))
+    // The panel shows what was saved, one entry per source, not the rows
+    // as they were handed over with an imported duplicate still among them.
+    const cleaned = cleanMemory(next)
+    setRows(memoryRows(cleaned))
+    send(setMemory, cleaned)
+  }
+
+  /** Importing replaces the entry each imported source matches and
+   * rewrites the unlocked balloons holding that source, in one undo
+   * step. The file is picked natively, starting where the last export
+   * or import left off. */
+  const importFile = async () => {
+    setBusy(true)
+    setApplied(null)
+    try {
+      const text = await commands.openTextFile()
+      if (text === null) return
+      const imported = parseMemory(text)
+      if (!imported.length) {
+        setApplied(0)
+        return
+      }
+      const blocks: MemoryBlock[] = []
+      for (const page of pages) {
+        const data = await queryClient.fetchQuery(pageStoryQuery(page.id))
+        for (const id of data.story) {
+          const placed = findLayer(data.page.layers, id)
+          if (!placed || !isBlockLayer(placed.layer)) continue
+          blocks.push({
+            layer: id,
+            source: plainText(placed.layer.source),
+            translation: plainText(placed.layer.translation),
+            locked: isLockedLayer(placed),
+          })
+        }
+      }
+      const edits = memoryEdits(imported, blocks)
+      const merged = mergeMemory(shown, imported)
+      setRows(memoryRows(merged))
+      send(importMemory, merged, edits)
+      setApplied(edits.length)
+    } finally {
+      setBusy(false)
+    }
   }
   const edit = (at: number, patch: Partial<MemoryRow>) =>
     setRows(shown.map((row, index) => (index === at ? { ...row, ...patch } : row)))
@@ -117,7 +170,8 @@ export function MemoryPanel() {
               variant='outline'
               size='xs'
               className='h-5 px-1.5 text-[10px]'
-              onClick={() => file.current?.click()}
+              disabled={busy}
+              onClick={() => void importFile()}
             >
               <Upload className='size-3' />
               {t('story.memory.import')}
@@ -146,20 +200,12 @@ export function MemoryPanel() {
               <Trash2 className='size-3' />
               {t('story.memory.clear')}
             </Button>
-            <input
-              ref={file}
-              type='file'
-              accept='.json,.txt,.tsv,text/plain,application/json'
-              className='hidden'
-              onChange={async (event) => {
-                const chosen = event.target.files?.[0]
-                event.target.value = ''
-                if (chosen) {
-                  save([...shown, ...memoryRows(parseMemory(await chosen.text()))])
-                }
-              }}
-            />
           </div>
+          {applied !== null && (
+            <p className='px-1 text-[9px] leading-3 text-muted-foreground'>
+              {t('story.memory.imported', { count: applied })}
+            </p>
+          )}
           <p className='px-1 text-[9px] leading-3 text-muted-foreground'>
             {t('story.memory.hint')}
           </p>

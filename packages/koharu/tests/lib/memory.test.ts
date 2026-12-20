@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { cleanMemory, memoryJson, parseMemory } from '@/lib/memory'
+import { cleanMemory, memoryEdits, memoryJson, mergeMemory, parseMemory } from '@/lib/memory'
+import type { LayerId } from '@koharu/ipc/protocol'
 
 describe('translation memory', () => {
   it('keeps one entry per source, the newest last, and drops empty rows', () => {
@@ -22,5 +23,35 @@ describe('translation memory', () => {
       { source: 'Run!', target: '¡Corre!' },
     ])
     expect(parseMemory('[not json')).toEqual([])
+  })
+
+  it('imports over the entry a source matches, without duplicating it', () => {
+    expect(
+      mergeMemory(
+        [
+          { source: 'Wait for me!', target: '¡Espérame!' },
+          { source: 'Run!', target: '¡Corre!' },
+        ],
+        [{ source: 'wait  for me!', target: '¡Aguántame!' }],
+      ),
+    ).toEqual([
+      { source: 'Run!', target: '¡Corre!' },
+      { source: 'wait  for me!', target: '¡Aguántame!' },
+    ])
+  })
+
+  it('rewrites the unlocked balloons an import matches', () => {
+    const layer = (id: string) => id as LayerId
+    expect(
+      memoryEdits(
+        [{ source: 'Wait for me!', target: '¡Aguántame!' }],
+        [
+          { layer: layer('a'), source: 'wait for me!', translation: '¡Espérame!', locked: false },
+          { layer: layer('b'), source: 'Wait for me!', translation: '¡Espérame!', locked: true },
+          { layer: layer('c'), source: 'Wait for me!', translation: '¡Aguántame!', locked: false },
+          { layer: layer('d'), source: 'Run!', translation: '¡Corre!', locked: false },
+        ],
+      ),
+    ).toEqual([{ layer: 'a', text: '¡Aguántame!' }])
   })
 })

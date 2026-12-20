@@ -724,7 +724,8 @@
       "export": "Xuất",
       "more": "…và {{count}} mục nữa; lọc để thu hẹp.",
       "hint": "Các bản dịch đã chốt được ghi ở đây. Dòng lặp lại dùng lại mục của nó; khi nhập, mỗi dòng một mục: nguyên văn, tab, bản dịch.",
-      "empty": "Chưa ghi nhớ gì. Bản dịch lắng lại ở đây khi dịch các trang và các dòng lặp lại sẽ dùng lại chúng."
+      "empty": "Chưa ghi nhớ gì. Bản dịch lắng lại ở đây khi dịch các trang và các dòng lặp lại sẽ dùng lại chúng.",
+      "imported": "Imported: {{count}} balloons updated."
     },
     "search": {
       "title": "Tìm và sửa",

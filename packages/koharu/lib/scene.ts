@@ -235,6 +235,18 @@ export function setMemory(memory: MemoryEntry[]): Promise<Change> {
   return edit('set_memory', [{ op: 'update_meta', patch: { memory } }])
 }
 
+/** An imported memory and the balloons it rewrites, as one edit, so one
+ * undo takes the import back whole. */
+export function importMemory(
+  memory: MemoryEntry[],
+  edits: { layer: LayerId; text: string }[],
+): Promise<Change> {
+  return edit('import_memory', [
+    { op: 'update_meta', patch: { memory } },
+    ...edits.map(({ layer, text }): Op => ({ op: 'set_text', layer, text })),
+  ])
+}
+
 /** Texts rewritten by find-and-replace, a spelling suggestion, or the
  * persistent corrections applied by hand: one edit, so one undo takes the
  * whole batch back, however many pages it touched. */

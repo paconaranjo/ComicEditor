@@ -1,4 +1,4 @@
-import type { MemoryEntry } from '@koharu/ipc/protocol'
+import type { LayerId, MemoryEntry } from '@koharu/ipc/protocol'
 
 /** A memory row as the editor holds it. */
 export interface MemoryRow {
@@ -69,4 +69,37 @@ export function parseMemory(text: string): MemoryEntry[] {
 /** The memory as the JSON file an import reads back. */
 export function memoryJson(entries: MemoryEntry[]): string {
   return `${JSON.stringify(entries, null, 2)}\n`
+}
+
+/** Imported entries over the ones held: an imported source replaces the
+ * entry it matches, told apart as `key` tells them, instead of sitting
+ * beside it as a second entry for the same line. */
+export function mergeMemory(held: MemoryRow[], imported: MemoryEntry[]): MemoryEntry[] {
+  return cleanMemory([...held, ...imported])
+}
+
+/** A block an import can rewrite: its layer, what it holds, and whether
+ * it is locked (protected) where it sits. */
+export interface MemoryBlock {
+  layer: LayerId
+  source: string
+  translation: string
+  locked: boolean
+}
+
+/** The balloons an import rewrites: every unlocked block whose source an
+ * imported entry matches and whose translation is not already that
+ * entry's, so a translation corrected outside the app lands in the
+ * balloons it came from. */
+export function memoryEdits(
+  imported: MemoryEntry[],
+  blocks: MemoryBlock[],
+): { layer: LayerId; text: string }[] {
+  const bySource = new Map(imported.map((entry) => [key(entry.source), entry.target]))
+  return blocks.flatMap((block) => {
+    const target = bySource.get(key(block.source))
+    return !block.locked && target !== undefined && target !== block.translation
+      ? [{ layer: block.layer, text: target }]
+      : []
+  })
 }

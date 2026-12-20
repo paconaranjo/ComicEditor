@@ -7,7 +7,7 @@ use std::{
     collections::HashSet,
     io::Write as _,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
 
 use anyhow::{Context as _, anyhow, ensure};
@@ -293,6 +293,28 @@ pub async fn export(
     Ok(None)
 }
 
+/// Where the last text file was exported to or imported from, so the
+/// next dialog opens there: a memory exported, corrected outside, and
+/// imported back is the same folder both ways.
+fn text_folder() -> &'static Mutex<Option<PathBuf>> {
+    static FOLDER: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
+    FOLDER.get_or_init(|| Mutex::new(None))
+}
+
+fn remember_text_folder(path: &Path) {
+    if let Some(folder) = path.parent() {
+        *text_folder().lock() = Some(folder.to_owned());
+    }
+}
+
+fn text_dialog(window: &Window<CefRuntime>) -> rfd::AsyncFileDialog {
+    let dialog = rfd::AsyncFileDialog::new().set_parent(window);
+    match text_folder().lock().clone() {
+        Some(folder) if folder.is_dir() => dialog.set_directory(folder),
+        _ => dialog,
+    }
+}
+
 /// Saves `contents` where the user picks, under `name` to start: the
 /// glossary, memory and corrections exports. A browser download never
 /// lands from the desktop window, so the dialog is native, as export's is.
@@ -304,8 +326,7 @@ pub async fn save_text_file(
     name: String,
     contents: String,
 ) -> Result<bool> {
-    let picked = rfd::AsyncFileDialog::new()
-        .set_parent(&window)
+    let picked = text_dialog(&window)
         .set_file_name(&name)
         .add_filter("JSON", &["json"])
         .save_file()
@@ -314,7 +335,26 @@ pub async fn save_text_file(
         return Ok(false);
     };
     fs_err::write(picked.path(), contents)?;
+    remember_text_folder(picked.path());
     Ok(true)
+}
+
+/// Reads the text file the user picks: a memory, glossary or corrections
+/// import, starting where the last export or import left off. Answers
+/// its contents, or nothing when the pick was canceled.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_text_file(window: Window<CefRuntime>) -> Result<Option<String>> {
+    let picked = text_dialog(&window)
+        .add_filter("JSON / texto", &["json", "txt", "tsv"])
+        .pick_file()
+        .await;
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let contents = fs_err::read_to_string(picked.path())?;
+    remember_text_folder(picked.path());
+    Ok(Some(contents))
 }
 
 #[derive(Deserialize, JsonSchema)]

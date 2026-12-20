@@ -723,8 +723,9 @@
       "import": "Import",
       "export": "Export",
       "more": "…and {{count}} more; filter to narrow them.",
-      "hint": "Settled translations are recorded here. A repeated line reuses its entry; importing adds one entry a line: source, a tab, translation.",
-      "empty": "Nothing remembered yet. Translations settle here as pages are translated, and repeated lines reuse them."
+      "hint": "Settled translations are kept here. A repeated line reuses its entry; importing replaces each source’s entry and updates the unlocked balloons holding it. Format: JSON, or one entry a line: source, tab, translation.",
+      "empty": "Nothing remembered yet. Translations settle here as pages are translated, and repeated lines reuse them.",
+      "imported": "Imported: {{count}} balloons updated."
     },
     "search": {
       "title": "Find and fix",

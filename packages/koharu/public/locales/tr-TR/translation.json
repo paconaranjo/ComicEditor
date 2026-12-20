@@ -724,7 +724,8 @@
       "export": "Dışa aktar",
       "more": "…ve {{count}} kayıt daha; daraltmak için filtreleyin.",
       "hint": "Kesinleşen çeviriler burada saklanır. Tekrarlanan satır kaydını yeniden kullanır; içe aktarırken satır başına bir kayıt: kaynak, sekme, çeviri.",
-      "empty": "Henüz bir şey saklanmadı. Sayfalar çevrildikçe çeviriler burada birikir ve tekrarlanan satırlar onları yeniden kullanır."
+      "empty": "Henüz bir şey saklanmadı. Sayfalar çevrildikçe çeviriler burada birikir ve tekrarlanan satırlar onları yeniden kullanır.",
+      "imported": "Imported: {{count}} balloons updated."
     },
     "search": {
       "title": "Bul ve düzelt",

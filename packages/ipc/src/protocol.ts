@@ -1910,6 +1910,9 @@ export const commands = {
     runner('save_text_file', (options) =>
       invoke<boolean>('save_text_file', { name, contents }, options),
     ),
+  /** Reads the text file the user picks: a memory, glossary or corrections import, starting where the last export or import left off. Answers its contents, or nothing when the pick was canceled. */
+  openTextFile: () =>
+    runner('open_text_file', (options) => invoke<string | null>('open_text_file', {}, options)),
   /** Where the user's layout puts each US punctuation key, by `KeyboardEvent.code`: the key a shortcut on the US key takes instead, and what it types. Read on the main thread, whose layout its window's keys arrive in. */
   getKeyboard: () =>
     runner('get_keyboard', (options) =>
