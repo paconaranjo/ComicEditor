@@ -4,7 +4,11 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { RefreshCw, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { PreferencePage, PreferenceRow, PreferenceSection } from '@/components/preferences/PreferenceFields'
+import {
+  PreferencePage,
+  PreferenceRow,
+  PreferenceSection,
+} from '@/components/preferences/PreferenceFields'
 import { queryClient } from '@/lib/queries'
 import { commands, type ModelsConfig } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
@@ -28,7 +32,10 @@ export function ModelsPreferences({
   onChange: (models: ModelsConfig) => void
 }) {
   const { t } = useTranslation()
-  const { data } = useQuery({ queryKey: installedKey, queryFn: () => commands.listInstalledModels() })
+  const { data } = useQuery({
+    queryKey: installedKey,
+    queryFn: () => commands.listInstalledModels(),
+  })
   const installed = data ?? []
   const total = installed.reduce((sum, model) => sum + model.size_bytes, 0)
   const refresh = () => queryClient.invalidateQueries({ queryKey: installedKey })
@@ -38,7 +45,10 @@ export function ModelsPreferences({
   })
 
   return (
-    <PreferencePage title={t('settings.models.title')} description={t('settings.models.description')}>
+    <PreferencePage
+      title={t('settings.models.title')}
+      description={t('settings.models.description')}
+    >
       <PreferenceSection title={t('settings.models.downloads')}>
         <PreferenceRow
           title={t('settings.models.limit')}
@@ -70,7 +80,10 @@ export function ModelsPreferences({
         </div>
         <div className='max-h-[480px] overflow-y-auto'>
           {installed.map((model) => (
-            <div key={model.id} className='flex items-center gap-3 border-b border-border/60 py-2 text-[12px]'>
+            <div
+              key={model.id}
+              className='flex items-center gap-3 border-b border-border/60 py-2 text-[12px]'
+            >
               <span className='min-w-0 flex-1 truncate'>{model.name}</span>
               <span className='text-muted-foreground'>{formatBytes(model.size_bytes)}</span>
               <Button
