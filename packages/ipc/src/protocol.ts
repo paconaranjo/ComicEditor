@@ -301,6 +301,22 @@ export type Content =
       kind: 'block'
     } & Block)
 
+/**  Which box of a block a correction rule corrects. */
+export type CorrectionField = 'source' | 'translation' | 'both'
+
+/**
+ *  One persistent correction: `find` always becomes `replace`, in the box
+ *  `field` names, while `enabled` holds.
+ */
+export type CorrectionRule = {
+  find: string
+  replace: string
+  field?: CorrectionField
+  enabled?: boolean
+  wholeWord?: boolean
+  caseSensitive?: boolean
+}
+
 export type Created =
   | { kind: 'page'; id: PageId; label: string | null }
   | { kind: 'layer'; id: LayerId; label: string | null }
@@ -468,9 +484,9 @@ export type FontFace = {
 export type FontFamily = {
   name: string
   faces: FontFace[]
-  /** Where the family comes from: "system", "catalog" or "imported". */
+  /**  Where the family comes from: "system", "catalog" or "imported". */
   source: string
-  /** An imported family's file in the fonts folder, for deleting it. */
+  /**  An imported family's file in the fonts folder, for deleting it. */
   file: string | null
 }
 
@@ -502,6 +518,16 @@ export type Frame =
         inset?: number
       }
     } & { box?: never })
+
+/**
+ *  One glossary entry: `source` is always translated as `target`, or kept
+ *  exactly as written when `protected`, as a name or a logo is.
+ */
+export type GlossaryTerm = {
+  source: string
+  target?: string
+  protected?: boolean
+}
 
 /**  A GPU a probe found, and what the runtime makes of it. */
 export type Gpu = {
@@ -775,6 +801,15 @@ export type Memory = {
 }
 
 /**
+ *  One translation-memory entry: `source` was translated as `target` in
+ *  this series, and a later page holding the same text reuses it.
+ */
+export type MemoryEntry = {
+  source: string
+  target: string
+}
+
+/**
  *  What a project holds beyond its pages, kept as one value, so holding more
  *  is adding a field.
  */
@@ -797,38 +832,6 @@ export type Meta = {
    *  translation of this project applies itself, each in its own box.
    */
   corrections?: CorrectionRule[]
-}
-
-/**
- *  One glossary entry: `source` is always translated as `target`, or kept
- *  exactly as written when `protected`, as a name or a logo is.
- */
-export type GlossaryTerm = {
-  source: string
-  target?: string
-  protected?: boolean
-}
-
-/**
- *  One translation-memory entry: `source` was translated as `target` in
- *  this series, and a later page holding the same text reuses it.
- */
-export type MemoryEntry = {
-  source: string
-  target: string
-}
-
-/**
- *  One persistent correction: `find` always becomes `replace`, in the box
- *  `field` names, while `enabled` holds.
- */
-export type CorrectionRule = {
-  find: string
-  replace: string
-  field?: 'source' | 'translation' | 'both'
-  enabled?: boolean
-  wholeWord?: boolean
-  caseSensitive?: boolean
 }
 
 /**  A model the translator or the agent can use, as rig's catalog describes it. */
@@ -908,7 +911,12 @@ export type Op =
   | { op: 'set_background'; page: Ref; background: Background | null }
   /**  Move a page to `index`, counted after the page is taken out. */
   | { op: 'move_page'; page: Ref; index: number }
-  /**  Resize a page, scaling layer geometry and resampling raster pixels. */
+  /**
+   *  Resize a page to `size`, scaling every layer's geometry and
+   *  resampling raster pixels, as Photoshop's Image Size does. A
+   *  background that no longer matches becomes the bottom layer, named
+   *  Original, its file untouched.
+   */
   | { op: 'resize_page'; page: Ref; size: Size }
   /**  Remove a page with its layers. */
   | { op: 'remove_page'; page: Ref }
@@ -995,7 +1003,12 @@ export type Op =
    *  Patch (RFC 7396), as `update_layer` changes a layer, such as
    *  `{"styles": {"rounded": {"Latn": {"italic": true}}}}` for the face a
    *  kernel's style has in a script, an ISO 15924 code, which every text of
-   *  that style takes; `null` in its place clears it.
+   *  that style takes; `null` in its place clears it. The series glossary
+   *  is `{"glossary": [{"source": "Abe", "target": "Abejorro"},
+   *  {"source": "TITAN", "protected": true}]}`: a term is always
+   *  translated as its target, a protected one kept exactly as written.
+   *  The translation memory is `{"memory": [{"source": "Wait!",
+   *  "target": "¡Espera!"}]}`: a repeated text reuses its entry.
    */
   | { op: 'update_meta'; patch: Value }
 
@@ -1106,6 +1119,12 @@ export type PipelineEvent =
    */
   | { kind: 'queued'; run: RunId; steps: number }
   | { kind: 'started'; run: RunId; page: PageId; stage: Stage }
+  /**
+   *  How far a stage is inside one page, for a stage long enough that
+   *  its page alone would sit at 0%: restoration's tiles, counted over
+   *  the whole chain. `detail` names what runs (a model id, or
+   *  `loading` while its model downloads or loads).
+   */
   | {
       kind: 'progress'
       run: RunId
@@ -1140,14 +1159,13 @@ export type Preferences = {
   privacy: PrivacyConfig
 }
 
-/** Whether error reports may leave the machine. Off unless turned on. */
+/**
+ *  Whether error reports may leave the machine. Off unless the user turns
+ *  it on in Options: a missing section, a missing key, and a file that
+ *  cannot be read all mean no consent, and nothing is initialized or sent.
+ */
 export type PrivacyConfig = {
   crash_reports?: boolean
-}
-
-/** Where models and projects live, when a folder was chosen in Options. */
-export type StorageConfig = {
-  data_dir?: string | null
 }
 
 export type ProjectAnswer = {
@@ -1225,6 +1243,13 @@ export type ReadingDirection =
   /**  One strip, top to bottom, as a webtoon scrolls. */
   | 'vertical'
 
+/**  The order a page's panels and lettering are read in. */
+export type ReadingOrder =
+  /**  Japanese comics: rows read right to left. */
+  | 'manga'
+  /**  Western comics: rows read left to right. */
+  | 'western'
+
 /**  Why the bundled runtimes can't run models on a GPU. */
 export type Reason =
   /**
@@ -1239,43 +1264,42 @@ export type Reason =
   | { kind: 'architecture'; compute_capability: number; required: number }
 
 /**  The recognizers, by id in the section and by name. */
-/**  The order a page's panels and lettering are read in. */
-export type ReadingOrder = 'manga' | 'western'
-
 export type Recognizer =
   | 'manga-ocr-ar'
   | 'baberu-ocr'
   | 'hayai-ocr'
+  /**
+   *  sorryhyun's manga fine-tune of PaddleOCR-VL 1.8, for Japanese,
+   *  Korean and Chinese manga lettering. It is not a western recognizer:
+   *  RapidOCR remains the latin-script path. Apache-2.0 weights, local
+   *  GGUF on llama.cpp, downloaded on first use.
+   */
   | 'paddle-ocr-vl'
+  /**
+   *  RapidOCR's PP-OCRv5 latin recognizer: English, Spanish, French and
+   *  the other latin-script languages, local and fast.
+   */
   | 'rapid-ocr'
+  /**
+   *  Surya OCR 2.5, a small VLM trained for document OCR and layout, run
+   *  locally on llama.cpp. Its weights are modified OpenRAIL-M (free for
+   *  research, personal use and startups under $5M) and download on
+   *  first use; the label says so before anyone picks it.
+   */
   | 'surya-ocr'
+  /**
+   *  Qwen3-VL 4B as a rescue reader: slower, but it reads lettering the
+   *  dedicated recognizers give up on.
+   */
   | 'vision-ocr'
+  /**
+   *  Mistral OCR in the cloud, BYOK: only each block's crop leaves the
+   *  machine, under the user's own API key from Opciones → Proveedores.
+   */
   | 'mistral-ocr'
 
 export type RecognizerConfig = {
   model?: Recognizer
-}
-
-/**  One restoration model a chain can hold. */
-export type RestoreModel =
-  | '1x-dejpg'
-  | '1x-dehalftone'
-  | '2x-animesharp'
-  | '4x-ultrasharp'
-  | '2x-mangajanai-auto'
-  | '2x-illustrationjanai-v3detail'
-  | '2x-illustrationjanai-v3denoise'
-  | '4x-illustrationjanai-v1'
-
-/**  A named chain, as the Run menu offers them. */
-export type RestorePreset = 'clean' | 'clean-scale-comic' | 'scale-photo' | 'custom'
-
-export type RestorerConfig = {
-  preset?: RestorePreset
-  models?: RestoreModel[]
-  max_width?: number | null
-  max_ppi?: number | null
-  preview?: boolean
 }
 
 /**  A pixel rectangle, for pixel writes and reads. */
@@ -1299,6 +1323,64 @@ export type RendererConfig = {
    *  code. A project keeps its own from then on.
    */
   styles?: Partial<{ [key in Kernel]: { [key in string]: Face } }>
+}
+
+/**  One restoration model a chain can hold. */
+export type RestoreModel =
+  /**  1xDeJPG: removes JPEG artefacts without changing size. */
+  | '1x-dejpg'
+  /**  Bendel Halftone: removes halftone screening without changing size. */
+  | '1x-dehalftone'
+  /**  2x AnimeSharpV3: upscales line art and anime twice. */
+  | '2x-animesharp'
+  /**  4x UltraSharp: upscales photographs four times. */
+  | '4x-ultrasharp'
+  /**
+   *  MangaJaNai automatic: black-and-white manga 2x, the model chosen
+   *  by the page's height (1200p-2048p).
+   */
+  | '2x-mangajanai-auto'
+  /**  IllustrationJaNai V3detail 2x: colour, keeps detail and texture. */
+  | '2x-illustrationjanai-v3detail'
+  /**  IllustrationJaNai V3denoise 2x: colour, cleans halftone/JPEG. */
+  | '2x-illustrationjanai-v3denoise'
+  /**  IllustrationJaNai V1 4x ESRGAN: light colour upscale. */
+  | '4x-illustrationjanai-v1'
+
+/**
+ *  A named chain, as the Run menu offers them. Editing the chain by hand
+ *  makes it `Custom`.
+ */
+export type RestorePreset =
+  /**  1xDeJPG only: clean, same size. */
+  | 'clean'
+  /**  1xDeJPG then 2x AnimeSharp: clean and upscale line art. */
+  | 'clean-scale-comic'
+  /**  4x UltraSharp: upscale a photograph. */
+  | 'scale-photo'
+  /**  The chain as the user built it. */
+  | 'custom'
+
+/**
+ *  `[pipeline.restorer]`: the preset or hand-built chain, the editorial
+ *  size cap, and whether the interface previews before applying.
+ */
+export type RestorerConfig = {
+  preset?: RestorePreset
+  /**  The custom chain, in order; a preset ignores it until edited. */
+  models?: RestoreModel[]
+  /**  Widest the restored page may be, in pixels; `None` for no cap. */
+  max_width?: number | null
+  /**
+   *  Densest the restored page may be, for a 170 mm editorial page
+   *  width; `None` for no cap. The tighter of the two caps wins.
+   */
+  max_ppi?: number | null
+  /**
+   *  Preview the result with a before/after slider and apply or
+   *  discard it before the next stage (one page at a time).
+   */
+  preview?: boolean
 }
 
 export type Result<T, E> = ({ Ok: T } & { Err?: never }) | ({ Err: E } & { Ok?: never })
@@ -1452,6 +1534,15 @@ export type Status =
   | { kind: 'usable' }
   /**  The bundled runtimes can't run models on it. */
   | { kind: 'unusable'; reason: Reason }
+
+/**
+ *  Where models and projects live, when the user chose a folder of their
+ *  own in Options. Empty means the default folders. It applies on the next
+ *  start, when what the default folders hold migrates into it.
+ */
+export type StorageConfig = {
+  data_dir?: string | null
+}
 
 /**
  *  The Story panel as the canvas follows it: while it shows, every text's
@@ -1787,7 +1878,7 @@ export const commands = {
   /** Deletes an imported font file by name; system and catalog fonts are never deleted from here. */
   deleteFont: (file: string) =>
     runner('delete_font', (options) => invoke<null>('delete_font', { file }, options)),
-  /** Opens the fonts folder in the file manager, creating it first. */
+  /** Opens the fonts folder in the file manager, creating it first, so fonts can also be copied in by hand and picked up on refresh. */
   openFontsFolder: () =>
     runner('open_fonts_folder', (options) => invoke<null>('open_fonts_folder', {}, options)),
   /** `letters` as `style` draws them, as WebP, which shows a saved style. */
@@ -1803,7 +1894,7 @@ export const commands = {
     runner('export', (options) =>
       invoke<string | null>('export', { pages, format, destination }, options),
     ),
-  /** Saves `contents` where the user picks, under `name` to start. Answers whether a file was written. */
+  /** Saves `contents` where the user picks, under `name` to start: the glossary, memory and corrections exports. A browser download never lands from the desktop window, so the dialog is native, as export's is. Answers whether a file was written. */
   saveTextFile: (name: string, contents: string) =>
     runner('save_text_file', (options) =>
       invoke<boolean>('save_text_file', { name, contents }, options),
