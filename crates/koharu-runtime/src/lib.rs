@@ -24,6 +24,7 @@ pub use device::{Backend, Device, Memory};
 pub use hardware::{Gpu, Reason, Status};
 pub use huggingface::Repository;
 pub use release::ReleaseArchive;
+pub use store::{InstalledModel, list_installed, uninstall as uninstall_model};
 pub use transfer::{State, Transfer, transfers};
 pub use turn::{Library, Turn};
 

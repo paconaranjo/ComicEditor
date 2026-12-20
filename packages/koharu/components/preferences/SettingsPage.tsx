@@ -7,6 +7,7 @@ import {
   Keyboard,
   KeyRound,
   Library,
+  Boxes,
   Monitor,
   Moon,
   Palette,
@@ -24,6 +25,7 @@ import { FontsPreferences } from '@/components/preferences/FontsPreferences'
 import { GalleryPreferences } from '@/components/preferences/GalleryPreferences'
 import { HardwarePreferences } from '@/components/preferences/HardwarePreferences'
 import { KeyboardPreferences } from '@/components/preferences/KeyboardPreferences'
+import { ModelsPreferences } from '@/components/preferences/ModelsPreferences'
 import { PipelinePreferences } from '@/components/preferences/PipelinePreferences'
 import {
   NumberField,
@@ -60,6 +62,7 @@ const tabs = [
   ['providers', KeyRound],
   ['typesetting', Type],
   ['fonts', Type],
+  ['models', Boxes],
   ['gallery', Library],
 ] as const
 
@@ -153,6 +156,16 @@ export function SettingsPage() {
                 <ProviderPreferences
                   value={preferences.providers}
                   onChange={(providers) => edit({ ...preferences, providers })}
+                />
+              ) : (
+                <LoadingPreferences />
+              )}
+            </TabsContent>
+            <TabsContent value='models'>
+              {preferences ? (
+                <ModelsPreferences
+                  value={preferences.models}
+                  onChange={(models) => edit({ ...preferences, models })}
                 />
               ) : (
                 <LoadingPreferences />

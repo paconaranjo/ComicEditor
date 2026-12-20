@@ -40,7 +40,7 @@ fn beside(version: &Path) -> Vec<PathBuf> {
 /// Removes `folder` under its lock, whose file stays: a process already
 /// waiting on that file would otherwise hold the lock alongside the next one
 /// to open the path anew.
-async fn remove(folder: &Path) -> Result<()> {
+pub(super) async fn remove(folder: &Path) -> Result<()> {
     let _lock = lock(folder).await?;
     let path = folder.to_owned();
     tokio::task::spawn_blocking(move || fs_err::remove_dir_all(path)).await??;

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use futures::future::{AbortHandle, Abortable};
 use koharu_agent::AgentConfig;
-use koharu_config::{PrivacyConfig, StorageConfig, secrets::SecretString};
+use koharu_config::{ModelsConfig, PrivacyConfig, StorageConfig, secrets::SecretString};
 use koharu_llm::{Model, Providers, SignInPrompt, VENDORS};
 use koharu_pipeline::PipelineConfig;
 use koharu_renderer::RendererConfig;
@@ -25,6 +25,7 @@ pub struct Preferences {
     pub providers: Providers,
     pub storage: StorageConfig,
     pub privacy: PrivacyConfig,
+    pub models: ModelsConfig,
 }
 
 fn preferences() -> anyhow::Result<Preferences> {
@@ -35,6 +36,7 @@ fn preferences() -> anyhow::Result<Preferences> {
         providers: koharu_config::get()?,
         storage: koharu_config::get()?,
         privacy: koharu_config::get()?,
+        models: koharu_config::get()?,
     })
 }
 
@@ -61,6 +63,7 @@ pub async fn save_preferences(
             providers,
             storage,
             privacy,
+            models,
         } = preferences;
         koharu_config::update(|section: &mut PipelineConfig| *section = pipeline)?;
         koharu_config::update(|section: &mut RendererConfig| *section = renderer)?;
@@ -68,6 +71,7 @@ pub async fn save_preferences(
         koharu_config::update(|section: &mut Providers| *section = providers)?;
         koharu_config::update(|section: &mut StorageConfig| *section = storage)?;
         koharu_config::update(|section: &mut PrivacyConfig| *section = privacy)?;
+        koharu_config::update(|section: &mut ModelsConfig| *section = models)?;
         let saved = self::preferences()?;
         app.pipeline.set_config(saved.pipeline.clone());
         // The preferences are saved by now, so a page that fails to redraw
@@ -156,4 +160,20 @@ pub fn stop_sign_in() {
 #[specta::specta]
 pub async fn sign_out(vendor: String) -> Result<()> {
     Ok(koharu_llm::sign_out(&vendor).await?)
+}
+
+/// Downloaded model packages and their sizes, for Options → Models.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_installed_models() -> Vec<koharu_runtime::InstalledModel> {
+    tokio::task::spawn_blocking(koharu_runtime::list_installed)
+        .await
+        .unwrap_or_default()
+}
+
+/// Uninstalls one downloaded model package; it downloads again on use.
+#[tauri::command]
+#[specta::specta]
+pub async fn uninstall_model(id: String) -> Result<()> {
+    Ok(koharu_runtime::uninstall_model(&id).await?)
 }

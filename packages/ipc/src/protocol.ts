@@ -1157,6 +1157,7 @@ export type Preferences = {
   providers: Providers
   storage: StorageConfig
   privacy: PrivacyConfig
+  models: ModelsConfig
 }
 
 /**
@@ -1164,6 +1165,16 @@ export type Preferences = {
  *  it on in Options: a missing section, a missing key, and a file that
  *  cannot be read all mean no consent, and nothing is initialized or sent.
  */
+export type ModelsConfig = {
+  download_limit_gb?: number | null
+}
+
+export type InstalledModel = {
+  id: string
+  name: string
+  size_bytes: number
+}
+
 export type PrivacyConfig = {
   crash_reports?: boolean
 }
@@ -1822,6 +1833,12 @@ export const commands = {
     ),
   /** Koharu's own models, and each vendor's that has a key or a sign-in. */
   listModels: () => runner('list_models', (options) => invoke<Model[]>('list_models', {}, options)),
+  listInstalledModels: () =>
+    runner('list_installed_models', (options) =>
+      invoke<InstalledModel[]>('list_installed_models', {}, options),
+    ),
+  uninstallModel: (id: string) =>
+    runner('uninstall_model', (options) => invoke<null>('uninstall_model', { id }, options)),
   /** Every vendor Koharu lists models from, in its order. */
   listVendors: () =>
     runner('list_vendors', (options) => invoke<Vendor[]>('list_vendors', {}, options)),

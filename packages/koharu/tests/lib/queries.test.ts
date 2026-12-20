@@ -38,6 +38,7 @@ describe('useSavePreferences', () => {
     providers: {},
     storage: {},
     privacy: {},
+    models: {},
   })
 
   it('shows what the desktop last answered once a save fails, but not over a newer save', async () => {

@@ -30,7 +30,10 @@ pub(super) async fn download(
     destination: &Path,
 ) -> Result<()> {
     match size(client, url).await? {
-        Some(total) => fetch_ranges(activity, client, url, destination, total).await,
+        Some(total) => {
+            check_limit(total)?;
+            fetch_ranges(activity, client, url, destination, total).await
+        }
         None => {
             (|| fetch_stream(activity, client, url, destination))
                 .retry(BACKOFF)
@@ -83,6 +86,7 @@ async fn fetch_stream(
         .await?
         .error_for_status()?;
     let total = response.content_length().unwrap_or(0);
+    check_limit(total)?;
     let mut output = BufWriter::with_capacity(WRITE_BUFFER_SIZE, File::create(destination).await?);
     write(response, &mut output, |completed| {
         activity.progress(completed, total);
@@ -203,4 +207,16 @@ fn retryable(error: &anyhow::Error) -> bool {
         },
         None => true,
     }
+}
+
+fn check_limit(total: u64) -> Result<()> {
+    if let Some(limit) = koharu_config::ModelsConfig::configured_limit_bytes() {
+        ensure!(
+            total <= limit,
+            "download is {:.1} GB, over the {:.1} GB limit in Options → Models; raise the limit to download it",
+            total as f64 / 1e9,
+            limit as f64 / 1e9
+        );
+    }
+    Ok(())
 }
