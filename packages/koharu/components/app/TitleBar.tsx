@@ -27,7 +27,7 @@ import {
 import { applyDefaultStyles, deleteSelection } from '@/lib/scene'
 import { useKeyboard, type Shortcut } from '@/lib/shortcuts'
 import { useKoharuStore } from '@/lib/store'
-import { checkForUpdate, type Release } from '@/lib/updates'
+import { checkForUpdate, checkSignedUpdate, type Release, type SignedUpdate } from '@/lib/updates'
 import { commands, type ExportFormat, type ImageFormat, type PageId } from '@koharu/ipc/protocol'
 import {
   AlertDialog,
@@ -74,6 +74,14 @@ export function TitleBar() {
     setUpdateOpen(true)
     try {
       const current = await getVersion()
+      // The signed updater first: it can download and install in place.
+      // Until a signed manifest is published it answers with an error, and
+      // the release page below remains the way to update.
+      const signed = await checkSignedUpdate().catch(() => null)
+      if (signed) {
+        setUpdate({ kind: 'signed', update: signed })
+        return
+      }
       const release = await checkForUpdate(current)
       setUpdate(release ? { kind: 'available', release } : { kind: 'current', current })
     } catch {
@@ -681,11 +689,13 @@ type UpdateState =
   | { kind: 'checking' }
   | { kind: 'current'; current: string }
   | { kind: 'available'; release: Release }
+  | { kind: 'signed'; update: SignedUpdate }
   | { kind: 'error' }
 
-/** Help → Check for updates: asks GitHub for ComicEditor's own `v*` releases
- * and opens the release page, where the portable ZIP and the installer live.
- * Nothing is downloaded or installed without the user choosing it there. */
+/** Help → Check for updates: the signed updater downloads and installs in
+ * place when a signed manifest is published; otherwise the release page
+ * opens, where the portable ZIP and the installer live. Nothing is
+ * downloaded or installed without the user choosing it here. */
 function UpdateDialog({
   state,
   open,
@@ -696,6 +706,18 @@ function UpdateDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const { t } = useTranslation()
+  const [installing, setInstalling] = useState<number | null>()
+  const [installError, setInstallError] = useState(false)
+  const install = async (update: SignedUpdate) => {
+    setInstallError(false)
+    setInstalling(null)
+    try {
+      await update.install(setInstalling)
+    } catch {
+      setInstalling(undefined)
+      setInstallError(true)
+    }
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='sm:max-w-sm'>
@@ -716,9 +738,31 @@ function UpdateDialog({
               )}
             </>
           )}
+          {state.kind === 'signed' && (
+            <>
+              <p>{t('updates.available', { version: state.update.version })}</p>
+              {state.update.notes && (
+                <p className='max-h-40 overflow-auto whitespace-pre-wrap text-muted-foreground'>
+                  {state.update.notes}
+                </p>
+              )}
+              {installing !== undefined && (
+                <p>
+                  {installing === null
+                    ? t('updates.installing')
+                    : t('updates.installingPercent', { percent: installing })}
+                </p>
+              )}
+              {installError && <p>{t('updates.installError')}</p>}
+            </>
+          )}
         </div>
         <DialogFooter>
-          <Button variant='outline' onClick={() => onOpenChange(false)}>
+          <Button
+            variant='outline'
+            disabled={installing !== undefined}
+            onClick={() => onOpenChange(false)}
+          >
             {t('updates.later')}
           </Button>
           {state.kind === 'available' && (
@@ -729,6 +773,11 @@ function UpdateDialog({
               }}
             >
               {t('updates.open')}
+            </Button>
+          )}
+          {state.kind === 'signed' && (
+            <Button disabled={installing !== undefined} onClick={() => void install(state.update)}>
+              {t('updates.install')}
             </Button>
           )}
         </DialogFooter>

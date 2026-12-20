@@ -906,6 +906,10 @@
     "checking": "Checking for updates…",
     "current": "ComicEditor {{version}} is up to date.",
     "error": "Could not check for updates. Check your connection and try again.",
+    "install": "Download and install",
+    "installError": "The update could not be installed. Download it from the releases page.",
+    "installing": "Downloading and installing…",
+    "installingPercent": "Downloading and installing… {{percent}}%",
     "later": "Later",
     "open": "Open download",
     "title": "Updates"

@@ -66,5 +66,14 @@
     "windows": {
       "wix": { "upgradeCode": "95a7da75-2dfd-5578-96f2-37c9d3b3f4e6" }
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIwQjlCREVGRTc2RDAwQkQKUldTOUFHM243NzI1SUxUcUkrWEE1bWV5QkFWb21FaXBWSENCTCs4QUROdjZxb1h4QVpvbCsrMUEK",
+      "endpoints": [
+        "https://github.com/paconaranjo/ComicEditor/releases/latest/download/latest.json"
+      ],
+      "windows": { "installMode": "passive" }
+    }
   }
 }

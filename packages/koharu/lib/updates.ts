@@ -43,6 +43,46 @@ export function compareVersions(a: string, b: string): number {
   return 0
 }
 
+/** A newer release the signed updater can download and install in place.
+ * The signature is verified against the public key in tauri.conf.json
+ * before anything is installed; the private key never leaves the
+ * maintainer's release secrets. */
+export type SignedUpdate = {
+  version: string
+  notes: string
+  install: (onProgress: (percent: number | null) => void) => Promise<void>
+}
+
+/** Asks the signed updater endpoint (this repository's `latest.json`).
+ * Returns null when up to date and throws when no signed manifest is
+ * published yet, so the caller can fall back to the release page. */
+export async function checkSignedUpdate(): Promise<SignedUpdate | null> {
+  const { check } = await import('@tauri-apps/plugin-updater')
+  const update = await check()
+  if (!update) return null
+  return {
+    version: update.version,
+    notes: (update.body ?? '').trim(),
+    install: async (onProgress) => {
+      let total = 0
+      let downloaded = 0
+      await update.downloadAndInstall((event) => {
+        if (event.event === 'Started') {
+          total = event.data.contentLength ?? 0
+          onProgress(total > 0 ? 0 : null)
+        } else if (event.event === 'Progress') {
+          downloaded += event.data.chunkLength
+          onProgress(total > 0 ? Math.min(100, Math.round((downloaded / total) * 100)) : null)
+        } else if (event.event === 'Finished') {
+          onProgress(100)
+        }
+      })
+      const { relaunch } = await import('@tauri-apps/plugin-process')
+      await relaunch()
+    },
+  }
+}
+
 /** Asks GitHub for ComicEditor releases. Called only from Help → Check for
  * updates, so the app makes no network request at startup. */
 export async function checkForUpdate(current: string): Promise<Release | null> {

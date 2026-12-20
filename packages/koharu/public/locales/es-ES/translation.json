@@ -906,6 +906,10 @@
     "checking": "Buscando actualizaciones…",
     "current": "ComicEditor {{version}} está actualizado.",
     "error": "No se pudo buscar actualizaciones. Revisa tu conexión e inténtalo de nuevo.",
+    "install": "Descargar e instalar",
+    "installError": "No se pudo instalar la actualización. Descárgala desde la página de versiones.",
+    "installing": "Descargando e instalando…",
+    "installingPercent": "Descargando e instalando… {{percent}}%",
     "later": "Ahora no",
     "open": "Abrir descarga",
     "title": "Actualizaciones"

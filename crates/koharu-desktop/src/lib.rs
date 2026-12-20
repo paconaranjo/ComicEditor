@@ -214,6 +214,10 @@ pub fn run(context: tauri::Context<CefRuntime>, files: Vec<PathBuf>) -> Result<(
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
+        // ComicEditor's own signed updater: the endpoint and public key live
+        // in tauri.conf.json and point at this repository's releases, never
+        // at upstream Koharu's. It only runs when the user asks from Help.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(koharu_sentry::plugin())
         .on_web_content_process_terminate(koharu_sentry::web_content_process_terminated)
         .manage(app)

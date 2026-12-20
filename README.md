@@ -68,7 +68,7 @@ Nueva primera etapa de **Ejecutar** (Restaurar → Detectar → OCR → Traducir
 ### Identidad y datos propios
 
 - Logotipo Calcifer animado y **sin botón de donar** (el patrocinio del proyecto original sigue enlazado más abajo).
-- Sin el actualizador de Koharu: ComicEditor no se actualiza solo desde el proyecto original.
+- Actualizador propio firmado: **Ayuda → Buscar actualizaciones** comprueba las versiones de ComicEditor (nunca las de Koharu ni las nightly) y, cuando la versión publicada trae manifiesto firmado, descarga e instala verificando la firma antes de reiniciar. No se conecta al arrancar ni instala nada sin que lo elijas; si no hay manifiesto firmado, abre la página de descarga.
 - **Carpeta de datos propia**, con migración automática desde la de Koharu sin perder modelos, configuración ni claves: `%LOCALAPPDATA%\ComicEditor\store` y `~/.comiceditor` en Windows, con carpeta personalizada opcional en Opciones → Apariencia → Carpeta de datos.
 - Acerca de con créditos del fork y envío de comentarios mediante GitHub Issues.
 
