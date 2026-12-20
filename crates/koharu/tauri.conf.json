@@ -3,7 +3,7 @@
   "productName": "ComicEditor",
   "identifier": "com.paconaranjo.comiceditor",
   "mainBinaryName": "ComicEditor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "build": {
     "devUrl": "http://localhost:3000",
     "frontendDist": "../../packages/koharu/out",
