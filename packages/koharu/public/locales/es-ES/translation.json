@@ -316,6 +316,7 @@
   },
   "menu": {
     "about": "Acerca de",
+    "checkUpdates": "Buscar actualizaciones",
     "actualSize": "100%",
     "closeProject": "Cerrar proyecto",
     "delete": "Eliminar selección",
@@ -885,5 +886,14 @@
     "discard": "Descartar",
     "moveUp": "Subir {{model}}",
     "moveDown": "Bajar {{model}}"
+  },
+  "updates": {
+    "available": "ComicEditor {{version}} está disponible.",
+    "checking": "Buscando actualizaciones…",
+    "current": "ComicEditor {{version}} está actualizado.",
+    "error": "No se pudo buscar actualizaciones. Revisa tu conexión e inténtalo de nuevo.",
+    "later": "Ahora no",
+    "open": "Abrir descarga",
+    "title": "Actualizaciones"
   }
 }

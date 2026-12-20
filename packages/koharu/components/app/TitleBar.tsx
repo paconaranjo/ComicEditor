@@ -27,6 +27,7 @@ import {
 import { applyDefaultStyles, deleteSelection } from '@/lib/scene'
 import { useKeyboard, type Shortcut } from '@/lib/shortcuts'
 import { useKoharuStore } from '@/lib/store'
+import { checkForUpdate, type Release } from '@/lib/updates'
 import { commands, type ExportFormat, type ImageFormat, type PageId } from '@koharu/ipc/protocol'
 import {
   AlertDialog,
@@ -66,6 +67,19 @@ import { cn } from '@koharu/ui/lib/utils'
 export function TitleBar() {
   const { t } = useTranslation()
   const [aboutOpen, setAboutOpen] = useState(false)
+  const [update, setUpdate] = useState<UpdateState>()
+  const [updateOpen, setUpdateOpen] = useState(false)
+  const askUpdate = async () => {
+    setUpdate({ kind: 'checking' })
+    setUpdateOpen(true)
+    try {
+      const current = await getVersion()
+      const release = await checkForUpdate(current)
+      setUpdate(release ? { kind: 'available', release } : { kind: 'current', current })
+    } catch {
+      setUpdate({ kind: 'error' })
+    }
+  }
   // Kept once asked for, so the dialog closes in place.
   const [exportOptions, setExportOptions] = useState<ExportOptions>()
   const [exportOpen, setExportOpen] = useState(false)
@@ -366,6 +380,7 @@ export function TitleBar() {
                 {t('menu.feedback')}
               </MenubarItem>
               <MenubarSeparator />
+              <MenubarItem onClick={() => void askUpdate()}>{t('menu.checkUpdates')}</MenubarItem>
               <MenubarItem onClick={() => setAboutOpen(true)}>{t('menu.about')}</MenubarItem>
             </MenubarContent>
           </MenubarMenu>
@@ -415,6 +430,7 @@ export function TitleBar() {
         {!macOS && <WindowControls />}
       </header>
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
+      {update && <UpdateDialog state={update} open={updateOpen} onOpenChange={setUpdateOpen} />}
       {exportOptions && (
         <ExportDialog
           options={exportOptions}
@@ -658,5 +674,65 @@ function MenubarTrigger({ className, ...props }: ComponentProps<typeof UiMenubar
       )}
       {...props}
     />
+  )
+}
+
+type UpdateState =
+  | { kind: 'checking' }
+  | { kind: 'current'; current: string }
+  | { kind: 'available'; release: Release }
+  | { kind: 'error' }
+
+/** Help → Check for updates: asks GitHub for ComicEditor's own `v*` releases
+ * and opens the release page, where the portable ZIP and the installer live.
+ * Nothing is downloaded or installed without the user choosing it there. */
+function UpdateDialog({
+  state,
+  open,
+  onOpenChange,
+}: {
+  state: UpdateState
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className='sm:max-w-sm'>
+        <DialogHeader>
+          <DialogTitle>{t('updates.title')}</DialogTitle>
+        </DialogHeader>
+        <div className='grid gap-2 text-[12px]'>
+          {state.kind === 'checking' && <p>{t('updates.checking')}</p>}
+          {state.kind === 'current' && <p>{t('updates.current', { version: state.current })}</p>}
+          {state.kind === 'error' && <p>{t('updates.error')}</p>}
+          {state.kind === 'available' && (
+            <>
+              <p>{t('updates.available', { version: state.release.version })}</p>
+              {state.release.notes && (
+                <p className='max-h-40 overflow-auto whitespace-pre-wrap text-muted-foreground'>
+                  {state.release.notes}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant='outline' onClick={() => onOpenChange(false)}>
+            {t('updates.later')}
+          </Button>
+          {state.kind === 'available' && (
+            <Button
+              onClick={() => {
+                onOpenChange(false)
+                void openUrl(state.release.url).catch(() => undefined)
+              }}
+            >
+              {t('updates.open')}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

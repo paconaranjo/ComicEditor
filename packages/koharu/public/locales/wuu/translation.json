@@ -316,6 +316,7 @@
   },
   "menu": {
     "about": "关于",
+    "checkUpdates": "Check for updates",
     "actualSize": "100%",
     "closeProject": "关闭项目",
     "delete": "删除拣中个内容",
@@ -885,5 +886,14 @@
     "discard": "Discard",
     "moveUp": "上移 {{model}}",
     "moveDown": "下移 {{model}}"
+  },
+  "updates": {
+    "available": "ComicEditor {{version}} is available.",
+    "checking": "Checking for updates…",
+    "current": "ComicEditor {{version}} is up to date.",
+    "error": "Could not check for updates. Check your connection and try again.",
+    "later": "Later",
+    "open": "Open download",
+    "title": "Updates"
   }
 }
