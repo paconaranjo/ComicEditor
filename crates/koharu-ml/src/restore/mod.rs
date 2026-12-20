@@ -58,6 +58,12 @@ pub enum RestoreModel {
 }
 
 impl RestoreModel {
+    /// The built-in model an id names, if any.
+    #[must_use]
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|model| model.id() == id)
+    }
+
     pub const ALL: [Self; 8] = [
         Self::Dejpg,
         Self::Dehalftone,
@@ -299,6 +305,101 @@ impl std::fmt::Display for RestoreModel {
     }
 }
 
+/// A user's own ONNX restoration model; scale 1, 2 or 4 (0 = ask).
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, specta::Type)]
+pub struct CustomRestoreModel {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    pub scale: u32,
+}
+
+/// One step of a chain: a built-in model or one of the user's own.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum RestoreStep {
+    Builtin(RestoreModel),
+    Custom(CustomRestoreModel),
+}
+
+impl RestoreStep {
+    #[must_use]
+    pub fn id(&self) -> String {
+        match self {
+            Self::Builtin(model) => model.id().to_owned(),
+            Self::Custom(model) => model.id.clone(),
+        }
+    }
+    #[must_use]
+    pub fn scale(&self) -> u32 {
+        match self {
+            Self::Builtin(model) => model.scale(),
+            Self::Custom(model) => model.scale.max(1),
+        }
+    }
+    #[must_use]
+    pub fn license(&self) -> &'static str {
+        match self {
+            Self::Builtin(model) => model.license(),
+            Self::Custom(_) => "propio",
+        }
+    }
+    #[must_use]
+    pub fn manga_height(&self, height: u32) -> Option<&'static str> {
+        match self {
+            Self::Builtin(model) => model.manga_height(height),
+            Self::Custom(_) => None,
+        }
+    }
+    #[must_use]
+    pub fn resolved_id(&self, height: u32) -> String {
+        match self {
+            Self::Builtin(model) => model.resolved_id(height),
+            Self::Custom(model) => model.id.clone(),
+        }
+    }
+    async fn resolve(&self, height: u32) -> Result<std::path::PathBuf> {
+        match self {
+            Self::Builtin(model) => model.resolve(height).await,
+            Self::Custom(model) => {
+                ensure!(
+                    matches!(model.scale, 1 | 2 | 4),
+                    "{} needs a scale of 1x, 2x or 4x",
+                    model.name
+                );
+                let path = std::path::PathBuf::from(&model.path);
+                ensure!(
+                    path.is_file(),
+                    "{} is missing at {}",
+                    model.name,
+                    model.path
+                );
+                Ok(path)
+            }
+        }
+    }
+}
+
+/// The scale a file name declares (`2x_...`, `...-4x.onnx`), if any.
+#[must_use]
+pub fn scale_from_name(name: &str) -> u32 {
+    let lower = name.to_ascii_lowercase();
+    for scale in [1u32, 2, 4] {
+        let mark = format!("{scale}x");
+        let mut at = 0;
+        while let Some(found) = lower[at..].find(&mark) {
+            let start = at + found;
+            let before_ok = start == 0 || !lower.as_bytes()[start - 1].is_ascii_alphanumeric();
+            let after = start + mark.len();
+            let after_ok = after >= lower.len() || !lower.as_bytes()[after].is_ascii_alphanumeric();
+            if before_ok && after_ok {
+                return scale;
+            }
+            at = start + 1;
+        }
+    }
+    0
+}
+
 /// The tile side every model is fed. DeJPG's export is fixed at 256; the
 /// others take any side, and 256 keeps a page's tiles bounded.
 const TILE: u32 = 256;
@@ -307,7 +408,7 @@ const OVERLAP: u32 = 32;
 
 /// A loaded chain: one session per step, in chain order.
 pub struct Restore {
-    steps: Vec<(RestoreModel, Mutex<ort::session::Session>)>,
+    steps: Vec<(RestoreStep, Mutex<ort::session::Session>)>,
     /// The execution provider the sessions run on: `DirectML` on a
     /// Windows GPU, `CoreML` on macOS, `CPU` otherwise.
     provider: &'static str,
@@ -317,7 +418,7 @@ impl Restore {
     /// Downloads (first use) and loads every model of `chain` for a page
     /// `page_height` tall, which the automatic MangaJaNai entry reads to
     /// pick its height class as the picture reaches it.
-    pub async fn load(chain: &[RestoreModel], page_height: u32) -> Result<Self> {
+    pub async fn load(chain: &[RestoreStep], page_height: u32) -> Result<Self> {
         ensure!(!chain.is_empty(), "a restore chain needs a model");
         let mut paths = Vec::with_capacity(chain.len());
         let mut height = page_height;
@@ -336,7 +437,7 @@ impl Restore {
             let (session, used) =
                 session(&path).with_context(|| format!("couldn't load {}", model.id()))?;
             provider = used;
-            steps.push((*model, Mutex::new(session)));
+            steps.push((model.clone(), Mutex::new(session)));
         }
         Ok(Self { steps, provider })
     }
@@ -360,7 +461,7 @@ impl Restore {
     pub fn inference_reporting(
         &self,
         image: &DynamicImage,
-        report: &mut dyn FnMut(RestoreModel, usize, usize),
+        report: &mut dyn FnMut(&RestoreStep, usize, usize),
     ) -> Result<RgbaImage> {
         // Tiles each step runs, as the picture grows through the chain.
         let (mut width, mut height) = (image.width(), image.height());
@@ -374,11 +475,11 @@ impl Restore {
         let mut done = 0;
         let mut current = image.to_rgba8();
         for ((model, session), count) in self.steps.iter().zip(counts) {
-            report(*model, done, total);
+            report(model, done, total);
             let mut at = 0;
-            current = run_tiled(*model, session, &current, &mut |ran| {
+            current = run_tiled(model, session, &current, &mut |ran| {
                 at = ran;
-                report(*model, done + at, total);
+                report(model, done + at, total);
             })?;
             done += count;
         }
@@ -447,7 +548,7 @@ fn session(path: &std::path::Path) -> Result<(ort::session::Session, &'static st
 
 /// One model over a whole picture, tile by tile with feathered overlap.
 fn run_tiled(
-    model: RestoreModel,
+    model: &RestoreStep,
     session: &Mutex<ort::session::Session>,
     image: &RgbaImage,
     report: &mut dyn FnMut(usize),
@@ -587,7 +688,7 @@ fn blend(
 /// The JaNai V3 exports may take and return fp16; the session's own input
 /// type decides, so an fp32 graph and an fp16 one both run.
 fn run_tile(
-    model: RestoreModel,
+    model: &RestoreStep,
     session: &Mutex<ort::session::Session>,
     tile: &RgbaImage,
 ) -> Result<RgbaImage> {
@@ -695,6 +796,15 @@ mod tests {
             RestoreModel::MangaJaNaiAuto.resolved_id(1400),
             "2x-mangajanai-auto-1400p"
         );
+    }
+
+    #[test]
+    fn scale_comes_from_the_file_name() {
+        assert_eq!(scale_from_name("2x_MangaJaNai_1400p.onnx"), 2);
+        assert_eq!(scale_from_name("modelo-4x.onnx"), 4);
+        assert_eq!(scale_from_name("1xDeJPG.onnx"), 1);
+        assert_eq!(scale_from_name("limpiar.onnx"), 0);
+        assert_eq!(scale_from_name("v12x.onnx"), 0);
     }
 
     #[test]

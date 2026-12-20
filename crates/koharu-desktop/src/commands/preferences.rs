@@ -7,12 +7,13 @@ use futures::future::{AbortHandle, Abortable};
 use koharu_agent::AgentConfig;
 use koharu_config::{ModelsConfig, PrivacyConfig, StorageConfig, secrets::SecretString};
 use koharu_llm::{Model, Providers, SignInPrompt, VENDORS};
-use koharu_pipeline::PipelineConfig;
+use koharu_pipeline::{CustomModel, PipelineConfig};
 use koharu_renderer::RendererConfig;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::{State, ipc::Channel};
+use tauri::{State, Window, ipc::Channel};
+use tauri_runtime_cef::CefRuntime;
 
 use super::Result;
 use crate::app::App;
@@ -176,4 +177,107 @@ pub async fn list_installed_models() -> Vec<koharu_runtime::InstalledModel> {
 #[specta::specta]
 pub async fn uninstall_model(id: String) -> Result<()> {
     Ok(koharu_runtime::uninstall_model(&id).await?)
+}
+
+/// Picks the user's own ONNX restoration models: `.onnx` files, or a
+/// whole folder scanned recursively. Each is copied into ComicEditor's
+/// `restore-models` folder; the scale comes from the file name when it
+/// declares one (`2x_...`), else 0 for the interface to ask.
+#[tauri::command]
+#[specta::specta]
+pub async fn pick_custom_restore_models(
+    window: Window<CefRuntime>,
+    folder: bool,
+) -> Result<Vec<CustomModel>> {
+    let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
+    let picked: Vec<std::path::PathBuf> = if folder {
+        match dialog.pick_folder().await {
+            Some(dir) => scan_onnx_folder(dir.path()),
+            None => Vec::new(),
+        }
+    } else {
+        dialog
+            .add_filter("ONNX", &["onnx"])
+            .pick_files()
+            .await
+            .map(|files| files.iter().map(|file| file.path().to_owned()).collect())
+            .unwrap_or_default()
+    };
+    if picked.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(tokio::task::spawn_blocking(move || import_custom_models(&picked)).await??)
+}
+
+/// Every `.onnx` under `root`, recursively, in path order.
+fn scan_onnx_folder(root: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    let mut stack = vec![root.to_owned()];
+    while let Some(at) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&at) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("onnx"))
+            {
+                found.push(path);
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+fn import_custom_models(picked: &[std::path::PathBuf]) -> anyhow::Result<Vec<CustomModel>> {
+    let folder = custom_models_folder();
+    std::fs::create_dir_all(&folder)?;
+    let mut models = Vec::new();
+    for source in picked {
+        let file_name = source
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "modelo.onnx".to_owned());
+        let stem = file_name
+            .strip_suffix(".onnx")
+            .or_else(|| file_name.strip_suffix(".ONNX"))
+            .unwrap_or(&file_name)
+            .to_owned();
+        let size = std::fs::metadata(source)
+            .map(|meta| meta.len())
+            .unwrap_or(0);
+        // Same name and size is the same model: importing again reuses it.
+        let target_name = format!("{stem}-{size}.onnx");
+        let target = folder.join(target_name);
+        if !target.exists() {
+            std::fs::copy(source, &target)?;
+        }
+        models.push(CustomModel {
+            id: format!("custom:{stem}-{size}"),
+            name: stem.clone(),
+            path: target.to_string_lossy().into_owned(),
+            scale: koharu_pipeline::scale_from_name(&file_name),
+        });
+    }
+    Ok(models)
+}
+
+fn custom_models_folder() -> std::path::PathBuf {
+    if let Some(chosen) = koharu_config::get::<koharu_config::StorageConfig>()
+        .ok()
+        .and_then(|storage| storage.folder())
+    {
+        return chosen.join("restore-models");
+    }
+    if let Some(root) = koharu_runtime::root() {
+        return root.join("restore-models");
+    }
+    dirs::cache_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("ComicEditor")
+        .join("restore-models")
 }

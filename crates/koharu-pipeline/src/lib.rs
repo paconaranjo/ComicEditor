@@ -20,6 +20,6 @@ pub use stages::{
     detect::{Detector, DetectorConfig, ReadingOrder, Thresholds},
     inpaint::{Inpainter, InpainterConfig},
     recognize::{Recognizer, RecognizerConfig},
-    restore::{RestorePreset, RestorerConfig},
+    restore::{CustomModel, RestorePreset, RestorerConfig, scale_from_name},
     translate::TranslatorConfig,
 };

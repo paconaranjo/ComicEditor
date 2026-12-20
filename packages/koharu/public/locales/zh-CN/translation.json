@@ -899,7 +899,15 @@
     "apply": "Apply",
     "discard": "Discard",
     "moveUp": "上移 {{model}}",
-    "moveDown": "下移 {{model}}"
+    "moveDown": "下移 {{model}}",
+    "addOwnFile": "Add your own model (.onnx)",
+    "addOwnFolder": "Add a folder of models",
+    "ownModel": "Your own model",
+    "ownPending": "{{count}} own model(s) to add",
+    "ownUnknownScale": "Scale not detected in the name",
+    "ownScale": "Scale of {{model}}",
+    "ownConfirm": "Add to chain",
+    "ownCancel": "Cancel"
   },
   "updates": {
     "available": "ComicEditor {{version}} is available.",

@@ -1,9 +1,9 @@
-import type { RestoreModel, RestorePreset, RestorerConfig } from '@koharu/ipc/protocol'
+import type { CustomRestoreModel, RestorePreset, RestorerConfig } from '@koharu/ipc/protocol'
 
 /** A restoration model as the interface names it, with the licence its
  * weights carry, shown before any download. */
 export interface RestoreModelInfo {
-  id: RestoreModel
+  id: string
   name: string
   scale: number
   license: string
@@ -71,23 +71,47 @@ export const restorePresets: RestorePreset[] = [
   'custom',
 ]
 
-const presetChains: Record<Exclude<RestorePreset, 'custom'>, RestoreModel[]> = {
+const presetChains: Record<Exclude<RestorePreset, 'custom'>, string[]> = {
   clean: ['1x-dejpg'],
   'clean-scale-comic': ['1x-dejpg', '2x-animesharp'],
   'scale-photo': ['4x-ultrasharp'],
 }
 
 /** The chain a config runs, in order: the preset's, or the hand-built one. */
-export function restoreChain(config: RestorerConfig): RestoreModel[] {
+export function restoreChain(config: RestorerConfig): string[] {
   const preset = config.preset ?? 'clean-scale-comic'
   return preset === 'custom' ? (config.models ?? []) : presetChains[preset]
 }
 
 /** The config with its chain replaced, which makes it custom. */
-export function withChain(config: RestorerConfig, models: RestoreModel[]): RestorerConfig {
+export function withChain(config: RestorerConfig, models: string[]): RestorerConfig {
   return { ...config, preset: 'custom', models }
 }
 
-export function restoreModelInfo(id: RestoreModel): RestoreModelInfo {
-  return restoreModels.find((model) => model.id === id) ?? restoreModels[0]
+/** The user's own models as the interface names them, grouped by scale. */
+export function customRestoreModels(config: RestorerConfig): RestoreModelInfo[] {
+  return [...(config.custom_models ?? [])]
+    .sort((a, b) => a.scale - b.scale || a.name.localeCompare(b.name))
+    .map((model) => ({
+      id: model.id,
+      name: model.name,
+      scale: model.scale,
+      license: 'propio',
+      nonCommercial: false,
+    }))
 }
+
+export function restoreModelInfo(id: string, config?: RestorerConfig): RestoreModelInfo {
+  return (
+    restoreModels.find((model) => model.id === id) ??
+    (config ? customRestoreModels(config).find((model) => model.id === id) : undefined) ?? {
+      id,
+      name: id.replace(/^custom:/, ''),
+      scale: 1,
+      license: 'propio',
+      nonCommercial: false,
+    }
+  )
+}
+
+export type { CustomRestoreModel }

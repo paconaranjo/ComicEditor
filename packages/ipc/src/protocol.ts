@@ -1336,27 +1336,12 @@ export type RendererConfig = {
   styles?: Partial<{ [key in Kernel]: { [key in string]: Face } }>
 }
 
-/**  One restoration model a chain can hold. */
-export type RestoreModel =
-  /**  1xDeJPG: removes JPEG artefacts without changing size. */
-  | '1x-dejpg'
-  /**  Bendel Halftone: removes halftone screening without changing size. */
-  | '1x-dehalftone'
-  /**  2x AnimeSharpV3: upscales line art and anime twice. */
-  | '2x-animesharp'
-  /**  4x UltraSharp: upscales photographs four times. */
-  | '4x-ultrasharp'
-  /**
-   *  MangaJaNai automatic: black-and-white manga 2x, the model chosen
-   *  by the page's height (1200p-2048p).
-   */
-  | '2x-mangajanai-auto'
-  /**  IllustrationJaNai V3detail 2x: colour, keeps detail and texture. */
-  | '2x-illustrationjanai-v3detail'
-  /**  IllustrationJaNai V3denoise 2x: colour, cleans halftone/JPEG. */
-  | '2x-illustrationjanai-v3denoise'
-  /**  IllustrationJaNai V1 4x ESRGAN: light colour upscale. */
-  | '4x-illustrationjanai-v1'
+/**
+ *  A restoration model the user added from their own `.onnx` file,
+ *  copied into ComicEditor's folder. `scale` is 1, 2 or 4; 0 means the
+ *  name did not say and the interface still has to ask.
+ */
+export type CustomRestoreModel = { id: string; name: string; path: string; scale: number }
 
 /**
  *  A named chain, as the Run menu offers them. Editing the chain by hand
@@ -1378,8 +1363,13 @@ export type RestorePreset =
  */
 export type RestorerConfig = {
   preset?: RestorePreset
-  /**  The custom chain, in order; a preset ignores it until edited. */
-  models?: RestoreModel[]
+  /**
+   *  The custom chain of model ids, in order; a preset ignores it
+   *  until edited.
+   */
+  models?: string[]
+  /**  The user's own ONNX models, by the ids the chain names. */
+  custom_models?: CustomRestoreModel[]
   /**  Widest the restored page may be, in pixels; `None` for no cap. */
   max_width?: number | null
   /**
@@ -1839,6 +1829,10 @@ export const commands = {
     ),
   uninstallModel: (id: string) =>
     runner('uninstall_model', (options) => invoke<null>('uninstall_model', { id }, options)),
+  pickCustomRestoreModels: (folder: boolean) =>
+    runner('pick_custom_restore_models', (options) =>
+      invoke<CustomRestoreModel[]>('pick_custom_restore_models', { folder }, options),
+    ),
   /** Every vendor Koharu lists models from, in its order. */
   listVendors: () =>
     runner('list_vendors', (options) => invoke<Vendor[]>('list_vendors', {}, options)),
