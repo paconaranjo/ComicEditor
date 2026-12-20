@@ -305,9 +305,7 @@ impl std::fmt::Display for RestoreModel {
     }
 }
 
-/// A restoration model the user added from their own `.onnx` file,
-/// copied into ComicEditor's folder. `scale` is 1, 2 or 4; 0 means the
-/// name did not say and the interface still has to ask.
+/// A user's own ONNX restoration model; scale 1, 2 or 4 (0 = ask).
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, specta::Type)]
 pub struct CustomRestoreModel {
     pub id: String,

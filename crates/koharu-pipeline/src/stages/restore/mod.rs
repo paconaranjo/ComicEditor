@@ -57,10 +57,9 @@ impl RestorePreset {
 #[derive(specta::Type)]
 pub struct RestorerConfig {
     pub preset: RestorePreset,
-    /// The custom chain of model ids, in order; a preset ignores it
-    /// until edited.
+    /// The custom chain of model ids, in order.
     pub models: Vec<String>,
-    /// The user's own ONNX models, by the ids the chain names.
+    /// The user's own ONNX models.
     pub custom_models: Vec<CustomRestoreModel>,
     /// Widest the restored page may be, in pixels; `None` for no cap.
     pub max_width: Option<u32>,
