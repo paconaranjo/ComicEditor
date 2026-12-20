@@ -113,7 +113,131 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: ComicEditor ${{ github.ref_name }}
           prerelease: false
+          releaseBody: |
+            ComicEditor ${{ github.ref_name }}
+
+            - **Windows portable**: `ComicEditor-${{ github.ref_name }}-portable.zip`, descomprime y ejecuta `ComicEditor.exe`.
+            - **Windows instalador**: el `-setup.exe` (NSIS).
+            - **macOS / Linux**: instaladores adjuntos; en macOS la app no está firmada ni notarizada, abre con clic derecho > Abrir.
+            - Actualización firmada: Ayuda -> Buscar actualizaciones.
           retryAttempts: 1
+
+
+      # Windows portable ZIP, same packaging as the nightly: exe with CEF,
+      # ONNX/DirectML and app-local Visual C++ beside it, verified before
+      # zipping, then attached to this tag's release.
+      - name: Package and attach Windows portable ZIP
+        if: github.ref_type == 'tag' && startsWith(matrix.platform, 'windows')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $rel = 'target\release'
+          $ort = 'crates\koharu\resources\onnxruntime'
+          $stage = 'release-stage'
+          $base = "ComicEditor-$env:TAG"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+
+          function Copy-Required($name, $from) {
+            foreach ($dir in $from) {
+              $src = Join-Path $dir $name
+              if (Test-Path $src) { Copy-Item $src $stage; return }
+            }
+            throw "Falta $name (buscado en: $($from -join ', '))"
+          }
+
+          Copy-Required 'ComicEditor.exe' @($rel)
+
+          # CEF 156 complete set: libEGL/libGLESv2 and snapshot_blob.bin
+          # no longer ship and are not required.
+          $cef = @('libcef.dll','chrome_elf.dll','d3dcompiler_47.dll',
+                   'dxcompiler.dll','vk_swiftshader.dll',
+                   'vk_swiftshader_icd.json','vulkan-1.dll','icudtl.dat',
+                   'v8_context_snapshot.bin','chrome_100_percent.pak',
+                   'chrome_200_percent.pak','resources.pak')
+          foreach ($f in $cef) { Copy-Required $f @($rel) }
+          foreach ($f in @('libEGL.dll','libGLESv2.dll','snapshot_blob.bin')) {
+            if (Test-Path "$rel\$f") { Copy-Item "$rel\$f" $stage }
+          }
+          if (-not (Test-Path "$rel\locales")) { throw 'Falta la carpeta locales de CEF' }
+          Copy-Item "$rel\locales" "$stage\locales" -Recurse
+
+          foreach ($f in @('onnxruntime.dll','onnxruntime_providers_shared.dll','DirectML.dll')) {
+            Copy-Required $f @($rel, $ort)
+          }
+
+          # Visual C++ app-local, so the portable needs no separate install.
+          $vc = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\2022\*\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT' -Directory -ErrorAction SilentlyContinue |
+                Sort-Object FullName | Select-Object -Last 1
+          $vcDir = if ($vc) { $vc.FullName } else { 'C:\Windows\System32' }
+          foreach ($f in @('MSVCP140.dll','VCRUNTIME140.dll','VCRUNTIME140_1.dll')) {
+            Copy-Required $f @($vcDir)
+          }
+          foreach ($f in @('MSVCP140_1.dll','MSVCP140_2.dll','CONCRT140.dll','VCCORLIB140.dll')) {
+            if (Test-Path "$vcDir\$f") { Copy-Item "$vcDir\$f" $stage }
+          }
+
+          foreach ($f in @('LICENSE','LICENSE-MIT','LICENSE-APACHE','LICENSE.txt')) {
+            if (Test-Path $f) { Copy-Item $f $stage }
+          }
+
+          @"
+          ComicEditor $env:TAG - version portable
+
+          1. Descomprime todo el ZIP en una carpeta.
+          2. Ejecuta ComicEditor.exe. No muevas el exe sin el resto:
+             libcef.dll y sus .pak, la carpeta locales, las DLL de
+             ONNX/DirectML y las de Visual C++ deben quedarse junto a el.
+             No necesitas instalar Visual C++ aparte.
+
+          Puedes mover la carpeta a otro lugar y seguira funcionando.
+          Los datos - modelos, configuracion y claves - se guardan en:
+             %LOCALAPPDATA%\ComicEditor
+             %USERPROFILE%\.comiceditor
+
+          Para borrar esos datos ejecuta ComicEditor-desinstalar.bat.
+          Tus proyectos guardados no se borran.
+          "@ | Set-Content "$stage\LEEME.txt" -Encoding ascii
+
+          @'
+          @echo off
+          setlocal
+          title Desinstalar ComicEditor
+          echo Esto borrara los datos de ComicEditor:
+          echo   %LOCALAPPDATA%\ComicEditor
+          echo   %USERPROFILE%\.comiceditor
+          echo.
+          echo No se borran tus proyectos guardados.
+          echo Cierra ComicEditor antes de seguir.
+          echo.
+          set /p "OK=Escribe SI para continuar: "
+          if /i not "%OK%"=="SI" goto cancelado
+          if exist "%LOCALAPPDATA%\ComicEditor" rmdir /s /q "%LOCALAPPDATA%\ComicEditor"
+          if exist "%USERPROFILE%\.comiceditor" rmdir /s /q "%USERPROFILE%\.comiceditor"
+          echo.
+          echo Listo. Para terminar, borra la carpeta donde esta ComicEditor.exe
+          pause
+          exit /b 0
+          :cancelado
+          echo Cancelado.
+          pause
+          endlocal
+          '@ | Set-Content "$stage\ComicEditor-desinstalar.bat" -Encoding ascii
+
+          $required = @('ComicEditor.exe') + $cef +
+            @('onnxruntime.dll','onnxruntime_providers_shared.dll','DirectML.dll',
+              'MSVCP140.dll','VCRUNTIME140.dll','VCRUNTIME140_1.dll','LEEME.txt')
+          foreach ($f in $required) {
+            if (-not (Test-Path "$stage\$f")) { throw "Falta $f en el portable" }
+          }
+          if (-not (Test-Path "$stage\locales")) { throw 'Falta locales en el portable' }
+          Get-ChildItem $stage | Select-Object -ExpandProperty Name
+
+          Compress-Archive -Path "$stage\*" -DestinationPath "$base-portable.zip" -CompressionLevel Optimal
+          gh release upload $env:TAG "$base-portable.zip" --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'gh release upload del portable fallo' }
 
       - name: Build only (manual run)
         if: github.ref_type != 'tag'
