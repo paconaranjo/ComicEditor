@@ -108,8 +108,7 @@ export function RestoreChain({
   // Favorites first in the add list, as in every model picker.
   const addable = [...restoreModels, ...customRestoreModels(value)].sort(
     (a, b) =>
-      a.scale - b.scale ||
-      Number(favorites.includes(b.id)) - Number(favorites.includes(a.id)),
+      a.scale - b.scale || Number(favorites.includes(b.id)) - Number(favorites.includes(a.id)),
   )
   const pickOwn = async (folder: boolean) => {
     const picked = await commands.pickCustomRestoreModels(folder)
@@ -248,7 +247,10 @@ export function RestoreChain({
               >
                 <span className='block truncate text-[11px]'>{info.name}</span>
                 <span className='block text-[9px] text-muted-foreground'>
-                  {info.id.startsWith('custom:') ? t('restore.ownModel') : t(`restore.models.${info.id}`)} · {info.license}
+                  {info.id.startsWith('custom:')
+                    ? t('restore.ownModel')
+                    : t(`restore.models.${info.id}` as 'restore.models.1x-dejpg')}{' '}
+                  · {info.license}
                   {info.nonCommercial && ` · ${t('restore.nonCommercial')}`}
                 </span>
               </button>
