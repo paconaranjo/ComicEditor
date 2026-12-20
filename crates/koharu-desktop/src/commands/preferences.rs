@@ -248,7 +248,7 @@ fn import_custom_models(picked: &[std::path::PathBuf]) -> anyhow::Result<Vec<Cus
             .unwrap_or(0);
         // Same name and size is the same model: importing again reuses it.
         let target_name = format!("{stem}-{size}.onnx");
-        let target = folder.join(&target_name);
+        let target = folder.join(target_name);
         if !target.exists() {
             std::fs::copy(source, &target)?;
         }

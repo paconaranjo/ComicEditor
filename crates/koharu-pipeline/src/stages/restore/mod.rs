@@ -100,7 +100,7 @@ impl RestorerConfig {
                     .or_else(|| {
                         self.custom_models
                             .iter()
-                            .find(|model| &model.id == id)
+                            .find(|model| model.id == *id)
                             .cloned()
                             .map(RestoreStep::Custom)
                     })
