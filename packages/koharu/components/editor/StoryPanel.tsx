@@ -202,7 +202,7 @@ export function StoryPanel() {
     <>
       <SearchPanel pages={pages} shown={shown} seed={seed} />
       <GlossaryPanel />
-      <MemoryPanel />
+      <MemoryPanel pages={pages} />
       <div className='flex flex-wrap gap-1 px-2 pt-2' aria-label={t('story.title')}>
         {statusOrder.map((status) => (
           <button

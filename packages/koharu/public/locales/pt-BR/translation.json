@@ -724,7 +724,8 @@
       "export": "Exportar",
       "more": "…e mais {{count}}; filtre para restringir.",
       "hint": "As traduções consolidadas ficam guardadas aqui. Uma linha repetida reutiliza sua entrada; ao importar, uma entrada por linha: original, tabulação, tradução.",
-      "empty": "Nada guardado ainda. As traduções se consolidam aqui ao traduzir páginas e as linhas repetidas as reutilizam."
+      "empty": "Nada guardado ainda. As traduções se consolidam aqui ao traduzir páginas e as linhas repetidas as reutilizam.",
+      "imported": "Imported: {{count}} balloons updated."
     },
     "search": {
       "title": "Buscar e corrigir",
