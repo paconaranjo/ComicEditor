@@ -622,7 +622,8 @@
       "providers": "Proveedores",
       "typesetting": "Renderizador",
       "fonts": "Fuentes",
-      "models": "Modelos"
+      "models": "Modelos",
+      "photoshop": "Photoshop"
     },
     "title": "Ajustes",
     "typesetting": {
@@ -674,6 +675,18 @@
       "uninstall": "Desinstalar",
       "uninstallConfirm": "¿Desinstalar {{name}}? Se descargará de nuevo cuando haga falta.",
       "empty": "Aún no hay paquetes de modelos descargados."
+    },
+    "photoshop": {
+      "title": "Photoshop",
+      "description": "El panel de ComicEditor dentro de Photoshop: lista las páginas del proyecto abierto y abre cada una como PSD editable. Todo ocurre en este equipo, sin nube.",
+      "bridge": "Puente local",
+      "code": "Código de emparejamiento",
+      "codeDescription": "Escribe este código en el panel de Photoshop la primera vez. Cambia en cuanto un panel se empareja y en cada arranque de ComicEditor.",
+      "refresh": "Actualizar",
+      "state": "Estado",
+      "stateDescription": "El panel se conecta a 127.0.0.1:{{port}}, solo en este equipo.",
+      "paired": "Panel emparejado",
+      "unpaired": "Sin emparejar todavía"
     }
   },
   "start": {

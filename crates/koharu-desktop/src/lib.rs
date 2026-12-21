@@ -7,6 +7,7 @@ mod decoders;
 mod events;
 mod gallery;
 mod library;
+mod photoshop;
 mod profile;
 mod screen;
 mod strip;

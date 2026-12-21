@@ -85,6 +85,7 @@ Nueva primera etapa de **Ejecutar** (Restaurar → Detectar → OCR → Traducir
 - Exportación a PNG, JPEG, WebP, AVIF, JPEG XL, CBZ, PDF y PSD por capas
 - Lector para leer un proyecto como un libro, de dos en dos páginas
 - Flujo guiado por agentes con servidor MCP
+- Panel de Photoshop (UXP, en `photoshop-uxp/`): lista las páginas del proyecto abierto y abre cada una como PSD editable desde Photoshop, por un puente local con código de emparejamiento (Opciones → Photoshop). Primera fase, solo lectura.
 
 La [documentación de Koharu](https://koharu.rs/) describe estas funciones en detalle; ten en cuenta que describe el proyecto original, no los añadidos de este fork.
 
