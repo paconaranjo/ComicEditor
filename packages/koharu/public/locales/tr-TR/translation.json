@@ -501,14 +501,14 @@
       "title": "Galeri"
     },
     "hardware": {
-      "architecture": "CUDA işlem kapasitesi {{version}}; Koharu ise {{required}} veya üzerini gerektiriyor.",
-      "description": "Koharu'nun bulduğu grafik işlemciler (GPU) ve modellerini çalıştırdığı işlemci.",
-      "driver": "Sürücüsü CUDA {{version}} sürümünü destekliyor; Koharu ise CUDA {{required}} veya daha yenisini gerektiriyor. NVIDIA sürücüsünü güncelleyin.",
-      "failed": "Koharu bu işlemcide başlatılamadı: {{error}}",
+      "architecture": "CUDA işlem kapasitesi {{version}}; ComicEditor ise {{required}} veya üzerini gerektiriyor.",
+      "description": "ComicEditor'nun bulduğu grafik işlemciler (GPU) ve modellerini çalıştırdığı işlemci.",
+      "driver": "Sürücüsü CUDA {{version}} sürümünü destekliyor; ComicEditor ise CUDA {{required}} veya daha yenisini gerektiriyor. NVIDIA sürücüsünü güncelleyin.",
+      "failed": "ComicEditor bu işlemcide başlatılamadı: {{error}}",
       "getDrivers": "NVIDIA sürücülerini indir",
       "gpus": "Grafik işlemciler",
       "memoryFree": "{{total}} içinde {{free}} boş",
-      "none": "Koharu, model çalıştırabileceği bir grafik işlemci bulamadı.",
+      "none": "ComicEditor, model çalıştırabileceği bir grafik işlemci bulamadı.",
       "preparing": "Grafik işlemci hazırlanıyor…",
       "running": "Yerel modeller için otomatik seçildi",
       "title": "Donanım"

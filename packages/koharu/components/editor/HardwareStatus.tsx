@@ -75,7 +75,12 @@ export function HardwareStatus() {
                     <p className='font-medium break-words'>{gpu.device.description}</p>
                     <BackendBadge backend={gpu.device.backend} />
                   </div>
-                  {gpu.status.kind === 'running' ? (
+                  {gpu.status.kind === 'usable' ? (
+                    <p className='flex items-center gap-1.5 text-muted-foreground'>
+                      <LoaderCircle className='size-3 animate-spin' />
+                      {t('settings.hardware.preparing')}
+                    </p>
+                  ) : gpu.status.kind === 'running' ? (
                     <>
                       <p className='text-muted-foreground'>{t('settings.hardware.running')}</p>
                       <p className='text-muted-foreground tabular-nums'>

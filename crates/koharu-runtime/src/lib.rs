@@ -13,7 +13,11 @@ mod turn;
 use std::{
     io::ErrorKind,
     path::{Path, PathBuf},
-    sync::LazyLock,
+    sync::{
+        LazyLock, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant},
 };
 
 use anyhow::Context;
@@ -48,41 +52,71 @@ pub fn root() -> Option<&'static Path> {
 
 static DEVICE: OnceCell<Device> = OnceCell::const_new();
 
+/// Whether a start is under way, so `hardware` can answer at once instead of
+/// waiting for the downloads and loads a start can take.
+static STARTING: AtomicBool = AtomicBool::new(false);
+
+/// Why the last start failed and when, so `hardware` can show it without
+/// starting again on every look; a look a minute later tries again.
+static LAST_FAILURE: Mutex<Option<(String, Instant)>> = Mutex::new(None);
+
 /// Where every model runs: the best GPU, once what it needs is downloaded and
 /// loaded. Every caller shares that start, and a failed one is tried again on
 /// the next call.
 pub async fn device() -> anyhow::Result<&'static Device> {
     DEVICE
         .get_or_try_init(|| async {
-            let gpu = hardware::best().context("GPU is not available")?;
-            let device = packages::start(&gpu.device)
-                .await
-                .with_context(|| format!("{} can't be used", gpu.device.description))?;
-            tracing::info!("models run on {}", device.description);
-            Ok(device)
+            STARTING.store(true, Ordering::SeqCst);
+            let result = async {
+                let gpu = hardware::best().context("GPU is not available")?;
+                let device = packages::start(&gpu.device)
+                    .await
+                    .with_context(|| format!("{} can't be used", gpu.device.description))?;
+                tracing::info!("models run on {}", device.description);
+                Ok(device)
+            }
+            .await;
+            if let Err(error) = &result {
+                *LAST_FAILURE.lock().expect("the failure lock") =
+                    Some((format!("{error:#}"), Instant::now()));
+            }
+            STARTING.store(false, Ordering::SeqCst);
+            result
         })
         .await
 }
 
-/// Every GPU the probes found, best first, once the runtime started on the
-/// best or failed to: that one running or failed, then the rest, usable or
-/// not. A failed start is tried again, as `device` tries it.
+/// Every GPU the probes found, best first, answered at once: the best running
+/// once the runtime started on it, failed with why when its last start failed,
+/// and usable while a start is still under way, which this look starts when
+/// none is and the last failure is a minute old. The rest follow, usable or
+/// not.
 pub async fn hardware() -> Vec<Gpu> {
-    let start = device().await;
     let mut gpus = hardware::gpus().to_vec();
     // The runtime starts on the first, `hardware::best`.
     if let Some(best) = gpus.first_mut().filter(|gpu| gpu.status == Status::Usable) {
-        best.status = match start {
-            Ok(device) => {
-                best.device = device.clone();
-                Status::Running {
-                    memory: device.memory(),
+        if let Some(device) = DEVICE.get() {
+            best.device = device.clone();
+            best.status = Status::Running {
+                memory: device.memory(),
+            };
+        } else if !STARTING.load(Ordering::SeqCst) {
+            let failure = LAST_FAILURE.lock().expect("the failure lock").clone();
+            match failure {
+                Some((error, at)) if at.elapsed() < Duration::from_secs(60) => {
+                    best.status = Status::Failed { error };
+                }
+                _ => {
+                    // Claim the start so the next look doesn't start another;
+                    // `device` clears it when the start ends.
+                    if !STARTING.swap(true, Ordering::SeqCst) {
+                        tokio::spawn(async {
+                            let _ = device().await;
+                        });
+                    }
                 }
             }
-            Err(error) => Status::Failed {
-                error: format!("{error:#}"),
-            },
-        };
+        }
     }
     gpus
 }

@@ -501,14 +501,14 @@
       "title": "المعرض"
     },
     "hardware": {
-      "architecture": "قدرة الحوسبة CUDA لديه هي {{version}}، ويحتاج Koharu إلى {{required}} أو أحدث.",
-      "description": "معالجات الرسوميات (GPU) التي وجدها Koharu، والمعالج الذي يشغّل عليه نماذجه.",
-      "driver": "يدعم برنامج تشغيله CUDA {{version}}، ويحتاج Koharu إلى CUDA {{required}} أو أحدث. حدّث برنامج تشغيل NVIDIA.",
-      "failed": "تعذّر على Koharu البدء عليه: {{error}}",
+      "architecture": "قدرة الحوسبة CUDA لديه هي {{version}}، ويحتاج ComicEditor إلى {{required}} أو أحدث.",
+      "description": "معالجات الرسوميات (GPU) التي وجدها ComicEditor، والمعالج الذي يشغّل عليه نماذجه.",
+      "driver": "يدعم برنامج تشغيله CUDA {{version}}، ويحتاج ComicEditor إلى CUDA {{required}} أو أحدث. حدّث برنامج تشغيل NVIDIA.",
+      "failed": "تعذّر على ComicEditor البدء عليه: {{error}}",
       "getDrivers": "تنزيل برامج تشغيل NVIDIA",
       "gpus": "معالجات الرسوميات",
       "memoryFree": "{{free}} متاحة من {{total}}",
-      "none": "لم يجد Koharu معالج رسوميات يمكنه تشغيل النماذج عليه.",
+      "none": "لم يجد ComicEditor معالج رسوميات يمكنه تشغيل النماذج عليه.",
       "preparing": "جارٍ تجهيز معالج الرسوميات…",
       "running": "تم اختياره تلقائيًا للنماذج المحلية",
       "title": "العتاد"

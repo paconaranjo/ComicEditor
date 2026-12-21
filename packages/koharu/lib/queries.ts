@@ -200,13 +200,16 @@ export function useFonts(enabled = true) {
   return useQuery({ ...fontsQuery, enabled })
 }
 
-/** Every GPU the runtime found, best first, once it started on the best, which it does as Koharu
- * launches, or failed to; read again wherever it shows, for the memory free then. */
+/** Every GPU the runtime found, best first, answered at once while it gets ready on the best,
+ * which it does as ComicEditor launches, and again once it runs or fails; read again wherever it shows, for the memory free then. */
 export function useHardware() {
   return useQuery({
     queryKey: hardwareKey,
     queryFn: () => commands.getHardware(),
     refetchOnMount: 'always',
+    // While the runtime is still getting ready, look again until it runs or fails.
+    refetchInterval: (query) =>
+      query.state.data?.some((gpu) => gpu.status.kind === 'usable') ? 2000 : false,
   })
 }
 

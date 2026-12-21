@@ -4,21 +4,29 @@ import type { Gpu, Memory, Reason, Status } from '@koharu/ipc/protocol'
 
 import i18n, { cldrLocales } from './i18n'
 
-/** The GPUs worth listing: the one the runtime started on or failed to, and those it can't use.
- * One it could use but passed over leaves nothing to do, as the runtime takes the best. */
+/** The GPUs worth listing: the one the runtime is getting ready on, started on or failed to, and
+ * those it can't use. One it could use but passed over leaves nothing to do, as the runtime
+ * takes the best. */
 export function listedGpus(gpus: Gpu[]): Gpu[] {
-  return gpus.filter((gpu) => gpu.status.kind !== 'usable')
+  let preparing = true
+  return gpus.filter((gpu) => {
+    if (gpu.status.kind !== 'usable') return true
+    // Only the best usable GPU is listed: it is the one getting ready.
+    const listed = preparing
+    preparing = false
+    return listed
+  })
 }
 
 /** Whether the runtime had a GPU to start on, whether or not it started. */
 export function hasUsableGpu(gpus: Gpu[]): boolean {
-  return gpus.some((gpu) => gpu.status.kind === 'running' || gpu.status.kind === 'failed')
+  return gpus.some((gpu) => gpu.status.kind !== 'unusable')
 }
 
 /** Whether the rail warns: no GPU runs the models, or the runtime found one it can't use. */
 export function needsAttention(gpus: Gpu[]): boolean {
   return (
-    !gpus.some((gpu) => gpu.status.kind === 'running') ||
+    !gpus.some((gpu) => gpu.status.kind === 'running' || gpu.status.kind === 'usable') ||
     gpus.some((gpu) => gpu.status.kind === 'unusable')
   )
 }

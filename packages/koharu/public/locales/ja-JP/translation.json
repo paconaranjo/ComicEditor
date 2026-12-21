@@ -501,9 +501,9 @@
       "title": "ギャラリー"
     },
     "hardware": {
-      "architecture": "CUDA の Compute Capability が {{version}} ですが、Koharu には {{required}} 以上が必要です。",
-      "description": "Koharu が見つけた GPU と、モデルの実行に使っている GPU です。",
-      "driver": "ドライバーが対応する CUDA は {{version}} ですが、Koharu には CUDA {{required}} 以降が必要です。NVIDIA ドライバーを更新してください。",
+      "architecture": "CUDA の Compute Capability が {{version}} ですが、ComicEditor には {{required}} 以上が必要です。",
+      "description": "ComicEditor が見つけた GPU と、モデルの実行に使っている GPU です。",
+      "driver": "ドライバーが対応する CUDA は {{version}} ですが、ComicEditor には CUDA {{required}} 以降が必要です。NVIDIA ドライバーを更新してください。",
       "failed": "この GPU で起動できませんでした: {{error}}",
       "getDrivers": "NVIDIA ドライバーを入手",
       "gpus": "GPU",

@@ -501,14 +501,14 @@
       "title": "Thư viện truyện"
     },
     "hardware": {
-      "architecture": "Khả năng tính toán CUDA của GPU này là {{version}}, còn Koharu cần {{required}} trở lên.",
-      "description": "Các bộ xử lý đồ họa (GPU) Koharu tìm thấy và bộ Koharu dùng để chạy mô hình.",
-      "driver": "Trình điều khiển của GPU này hỗ trợ CUDA {{version}}, còn Koharu cần CUDA {{required}} trở lên. Hãy cập nhật trình điều khiển NVIDIA.",
-      "failed": "Koharu không thể khởi động trên GPU này: {{error}}",
+      "architecture": "Khả năng tính toán CUDA của GPU này là {{version}}, còn ComicEditor cần {{required}} trở lên.",
+      "description": "Các bộ xử lý đồ họa (GPU) ComicEditor tìm thấy và bộ ComicEditor dùng để chạy mô hình.",
+      "driver": "Trình điều khiển của GPU này hỗ trợ CUDA {{version}}, còn ComicEditor cần CUDA {{required}} trở lên. Hãy cập nhật trình điều khiển NVIDIA.",
+      "failed": "ComicEditor không thể khởi động trên GPU này: {{error}}",
       "getDrivers": "Tải trình điều khiển NVIDIA",
       "gpus": "Bộ xử lý đồ họa",
       "memoryFree": "Còn trống {{free}}/{{total}}",
-      "none": "Koharu không tìm thấy bộ xử lý đồ họa nào có thể chạy mô hình.",
+      "none": "ComicEditor không tìm thấy bộ xử lý đồ họa nào có thể chạy mô hình.",
       "preparing": "Đang chuẩn bị bộ xử lý đồ họa…",
       "running": "Được chọn tự động cho các mô hình cục bộ",
       "title": "Phần cứng"

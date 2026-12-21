@@ -501,14 +501,14 @@
       "title": "图库"
     },
     "hardware": {
-      "architecture": "其 CUDA 计算能力为 {{version}}，而 Koharu 需要 {{required}} 或更高。",
-      "description": "Koharu 找到的图形处理器（GPU），以及运行模型所用的那一个。",
-      "driver": "其驱动支持 CUDA {{version}}，而 Koharu 需要 CUDA {{required}} 或更高版本。请更新 NVIDIA 驱动。",
-      "failed": "Koharu 无法在此 GPU 上启动：{{error}}",
+      "architecture": "其 CUDA 计算能力为 {{version}}，而 ComicEditor 需要 {{required}} 或更高。",
+      "description": "ComicEditor 找到的图形处理器（GPU），以及运行模型所用的那一个。",
+      "driver": "其驱动支持 CUDA {{version}}，而 ComicEditor 需要 CUDA {{required}} 或更高版本。请更新 NVIDIA 驱动。",
+      "failed": "ComicEditor 无法在此 GPU 上启动：{{error}}",
       "getDrivers": "获取 NVIDIA 驱动",
       "gpus": "图形处理器",
       "memoryFree": "{{total}} 中可用 {{free}}",
-      "none": "Koharu 没有找到可以运行模型的图形处理器。",
+      "none": "ComicEditor 没有找到可以运行模型的图形处理器。",
       "preparing": "正在准备图形处理器…",
       "running": "已为本地模型自动选择",
       "title": "硬件"

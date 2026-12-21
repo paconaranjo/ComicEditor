@@ -501,14 +501,14 @@
       "title": "Galeria"
     },
     "hardware": {
-      "architecture": "A capacidade de computação CUDA dele é {{version}}, e o Koharu precisa de {{required}} ou superior.",
-      "description": "Os processadores gráficos (GPUs) que o Koharu encontrou e aquele em que ele executa seus modelos.",
-      "driver": "O driver dele oferece suporte ao CUDA {{version}}, e o Koharu precisa do CUDA {{required}} ou mais recente. Atualize o driver da NVIDIA.",
-      "failed": "O Koharu não conseguiu iniciar nele: {{error}}",
+      "architecture": "A capacidade de computação CUDA dele é {{version}}, e o ComicEditor precisa de {{required}} ou superior.",
+      "description": "Os processadores gráficos (GPUs) que o ComicEditor encontrou e aquele em que ele executa seus modelos.",
+      "driver": "O driver dele oferece suporte ao CUDA {{version}}, e o ComicEditor precisa do CUDA {{required}} ou mais recente. Atualize o driver da NVIDIA.",
+      "failed": "O ComicEditor não conseguiu iniciar nele: {{error}}",
       "getDrivers": "Baixar drivers da NVIDIA",
       "gpus": "Processadores gráficos",
       "memoryFree": "{{free}} livres de {{total}}",
-      "none": "O Koharu não encontrou nenhum processador gráfico em que possa executar modelos.",
+      "none": "O ComicEditor não encontrou nenhum processador gráfico em que possa executar modelos.",
       "preparing": "Preparando o processador gráfico…",
       "running": "Selecionada automaticamente para os modelos locais",
       "title": "Hardware"
