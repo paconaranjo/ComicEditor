@@ -1,11 +1,12 @@
 ## Default Permission
 
-Allows the web interface to ask whether error reports are on and to send its error events to the Rust SDK.
+Allows the web interface to ask whether error reports are configured and on and to send its error events to the Rust SDK.
 
 #### This default permission set includes the following:
 
 - `allow-envelope`
 - `allow-enabled`
+- `allow-configured`
 
 ## Permission Table
 
@@ -15,6 +16,32 @@ Allows the web interface to ask whether error reports are on and to send its err
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`koharu-sentry:allow-configured`
+
+</td>
+<td>
+
+Enables the configured command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`koharu-sentry:deny-configured`
+
+</td>
+<td>
+
+Denies the configured command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>

@@ -4,7 +4,13 @@ import { describe, expect, it, vi } from 'vitest'
 const invoke = vi.hoisted(() => vi.fn())
 vi.mock('@tauri-apps/api/core', () => ({ invoke }))
 
-import { reportsEnabled, scrubEvent, scrubText, tauriOptions } from '@/lib/sentry'
+import {
+  reportsConfigured,
+  reportsEnabled,
+  scrubEvent,
+  scrubText,
+  tauriOptions,
+} from '@/lib/sentry'
 
 describe('crash report consent', () => {
   it('is off unless the Rust side says reports are on', async () => {
@@ -15,6 +21,16 @@ describe('crash report consent', () => {
     invoke.mockResolvedValueOnce(true)
     await expect(reportsEnabled()).resolves.toBe(true)
     expect(invoke).toHaveBeenCalledWith('plugin:sentry|enabled')
+  })
+
+  it('hides the switch unless the Rust side has a DSN', async () => {
+    invoke.mockResolvedValueOnce(false)
+    await expect(reportsConfigured()).resolves.toBe(false)
+    invoke.mockRejectedValueOnce(new Error('no tauri'))
+    await expect(reportsConfigured()).resolves.toBe(false)
+    invoke.mockResolvedValueOnce(true)
+    await expect(reportsConfigured()).resolves.toBe(true)
+    expect(invoke).toHaveBeenCalledWith('plugin:sentry|configured')
   })
 
   it('captures no replay, trace, breadcrumb, or PII by default', () => {

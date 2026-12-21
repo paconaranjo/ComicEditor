@@ -10,6 +10,9 @@
 //! - `enabled` tells the interface whether it may initialize its SDK at
 //!   all: only with consent and ComicEditor's own DSN compiled in, which
 //!   is exactly when a client exists and consent still holds.
+//! - `configured` tells Options whether to show the consent switch at
+//!   all: without ComicEditor's own DSN there is nowhere to report, so
+//!   the Privacy section stays hidden instead of offering a dead switch.
 
 use sentry::{Client, Envelope, Hub};
 use serde::Deserialize;
@@ -23,6 +26,13 @@ use crate::process::WebviewTags;
 pub enum Buffer {
     Text(String),
     Raw(Vec<u8>),
+}
+
+/// Whether ComicEditor's own Sentry DSN was compiled in. The DSN itself
+/// never crosses to the interface.
+#[tauri::command]
+pub fn configured() -> bool {
+    crate::own_dsn().is_some()
 }
 
 /// Whether the interface may start its Sentry SDK.

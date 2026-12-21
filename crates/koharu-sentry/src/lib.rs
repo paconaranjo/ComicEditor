@@ -137,7 +137,11 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         .unwrap_or_default();
     let context = Arc::clone(&sentry.context);
     let builder = Builder::<R>::new("sentry")
-        .invoke_handler(generate_handler![commands::envelope, commands::enabled])
+        .invoke_handler(generate_handler![
+            commands::envelope,
+            commands::enabled,
+            commands::configured
+        ])
         .setup(move |app, _| {
             let client = Hub::main().client();
             if client.is_some() {

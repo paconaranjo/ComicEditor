@@ -14,7 +14,7 @@ Appearance → Privacy → Send crash reports**. Turning it on applies from
 the next start; turning it off stops sending immediately, including in
 the running session. Reports go only to ComicEditor's own
 [Sentry](https://sentry.io/) project; a build without that project's
-DSN compiled in sends nothing even when the option is on.
+DSN compiled in does not show the option and sends nothing.
 
 A report is a scrubbed error event: the error type, a redacted message,
 the stack trace (function and file names, no directories), the app and

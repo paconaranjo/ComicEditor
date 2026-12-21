@@ -16,7 +16,7 @@ import {
   Type,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
@@ -45,6 +45,7 @@ import {
   useModels,
   usePreferences,
 } from '@/lib/queries'
+import { reportsConfigured } from '@/lib/sentry'
 import { useKoharuStore, type CanvasColor } from '@/lib/store'
 import { Button } from '@koharu/ui/components/button'
 import { Input } from '@koharu/ui/components/input'
@@ -209,6 +210,18 @@ function AppearancePreferences({
   const { t, i18n } = useTranslation()
   const agentName = useKoharuStore((state) => state.agentName)
   const setAgentName = useKoharuStore((state) => state.setAgentName)
+  // Hidden until Rust confirms a DSN: without one there is nowhere to
+  // report, so the Privacy section would be a dead switch.
+  const [crashReportsConfigured, setCrashReportsConfigured] = useState(false)
+  useEffect(() => {
+    let active = true
+    void reportsConfigured().then((configured) => {
+      if (active) setCrashReportsConfigured(configured)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
   const themes = [
     ['light', Sun],
     ['dark', Moon],
@@ -276,18 +289,20 @@ function AppearancePreferences({
           />
         </PreferenceRow>
       </PreferenceSection>
-      <PreferenceSection title={t('settings.appearance.privacy')}>
-        <PreferenceRow
-          title={t('settings.appearance.crashReports')}
-          description={t('settings.appearance.crashReportsDescription')}
-        >
-          <Switch
-            aria-label={t('settings.appearance.crashReports')}
-            checked={privacy.crash_reports ?? false}
-            onCheckedChange={(crash_reports) => onPrivacyChange({ crash_reports })}
-          />
-        </PreferenceRow>
-      </PreferenceSection>
+      {crashReportsConfigured && (
+        <PreferenceSection title={t('settings.appearance.privacy')}>
+          <PreferenceRow
+            title={t('settings.appearance.crashReports')}
+            description={t('settings.appearance.crashReportsDescription')}
+          >
+            <Switch
+              aria-label={t('settings.appearance.crashReports')}
+              checked={privacy.crash_reports ?? false}
+              onCheckedChange={(crash_reports) => onPrivacyChange({ crash_reports })}
+            />
+          </PreferenceRow>
+        </PreferenceSection>
+      )}
     </PreferencePage>
   )
 }
