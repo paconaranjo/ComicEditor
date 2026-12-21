@@ -151,6 +151,7 @@
   "history": {
     "close": "Закрыть историю",
     "opened": "При открытии",
+    "stagePage": "{{stage}} · page {{page}}",
     "steps": {
       "add_layer": "Новый слой",
       "add_text": "Добавление текста",

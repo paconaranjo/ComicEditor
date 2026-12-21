@@ -239,8 +239,17 @@ impl Member {
             }
             let ops = write(&session)?;
             if !ops.is_empty() {
+                // Name the page in the project, not the run, so History
+                // tells one page's stage from another's and a failed
+                // inpainting can be taken back on its own page without
+                // losing that page's translation.
+                let page = session
+                    .project()
+                    .pages()
+                    .position(|page| page.id == member.page)
+                    .map_or(member.index + 1, |at| at + 1);
                 session.apply(Edit {
-                    label: stage.to_string(),
+                    label: format!("{stage}@{page}"),
                     ops,
                 })?;
             }

@@ -13,9 +13,10 @@ use crate::{
 /// A project file's extension, without the dot.
 pub const EXTENSION: &str = "khr";
 
-/// How many steps history keeps before it drops the oldest, Photoshop's
-/// History panel default.
-const STEPS: usize = 20;
+/// How many steps history keeps before it drops the oldest. A project run
+/// writes one step per page and stage, so this holds a whole run's stages
+/// (twenty pages at five stages) instead of dropping its beginning.
+const STEPS: usize = 100;
 
 /// How many changes a slow listener can fall behind by.
 const CHANGES: usize = 256;

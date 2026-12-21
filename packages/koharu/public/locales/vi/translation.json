@@ -151,6 +151,7 @@
   "history": {
     "close": "Đóng lịch sử",
     "opened": "Đã mở",
+    "stagePage": "{{stage}} · page {{page}}",
     "steps": {
       "add_layer": "Tạo lớp",
       "add_text": "Thêm chữ",

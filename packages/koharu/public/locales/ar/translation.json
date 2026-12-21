@@ -151,6 +151,7 @@
   "history": {
     "close": "إغلاق السجل",
     "opened": "عند الفتح",
+    "stagePage": "{{stage}} · page {{page}}",
     "steps": {
       "add_layer": "طبقة جديدة",
       "add_text": "إضافة نص",

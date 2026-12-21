@@ -151,6 +151,7 @@
   "history": {
     "close": "Fechar histórico",
     "opened": "Ao abrir",
+    "stagePage": "{{stage}} · page {{page}}",
     "steps": {
       "add_layer": "Nova camada",
       "add_text": "Adicionar texto",

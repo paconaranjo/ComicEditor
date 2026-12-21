@@ -151,6 +151,7 @@
   "history": {
     "close": "Geçmişi kapat",
     "opened": "Açıldığında",
+    "stagePage": "{{stage}} · page {{page}}",
     "steps": {
       "add_layer": "Yeni katman",
       "add_text": "Metin ekle",

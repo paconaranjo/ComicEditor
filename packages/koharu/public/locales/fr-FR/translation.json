@@ -151,6 +151,7 @@
   "history": {
     "close": "Fermer l’historique",
     "opened": "À l’ouverture",
+    "stagePage": "{{stage}} · page {{page}}",
     "steps": {
       "add_layer": "Nouveau calque",
       "add_text": "Ajouter du texte",

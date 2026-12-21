@@ -151,6 +151,7 @@
   "history": {
     "close": "关脱历史记录",
     "opened": "打开辰光",
+    "stagePage": "{{stage}} · page {{page}}",
     "steps": {
       "add_layer": "新建图层",
       "add_text": "加文字",
