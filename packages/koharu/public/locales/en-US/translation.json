@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} stages",
     "stages": "Stages",
     "stop": "Stop",
-    "stopProcessing": "Stop processing"
+    "stopProcessing": "Stop processing",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "Align bottom",
@@ -733,7 +735,8 @@
       "more": "…and {{count}} more; filter to narrow them.",
       "hint": "Settled translations are kept here. A repeated line reuses its entry; importing replaces each source’s entry and updates the unlocked balloons holding it. Format: JSON, or one entry a line: source, tab, translation.",
       "empty": "Nothing remembered yet. Translations settle here as pages are translated, and repeated lines reuse them.",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "Find and fix",

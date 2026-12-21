@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} bước",
     "stages": "Các bước",
     "stop": "Dừng",
-    "stopProcessing": "Dừng xử lý"
+    "stopProcessing": "Dừng xử lý",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "Căn dưới",
@@ -733,7 +735,8 @@
       "more": "…và {{count}} mục nữa; lọc để thu hẹp.",
       "hint": "Các bản dịch đã chốt được ghi ở đây. Dòng lặp lại dùng lại mục của nó; khi nhập, mỗi dòng một mục: nguyên văn, tab, bản dịch.",
       "empty": "Chưa ghi nhớ gì. Bản dịch lắng lại ở đây khi dịch các trang và các dòng lặp lại sẽ dùng lại chúng.",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "Tìm và sửa",

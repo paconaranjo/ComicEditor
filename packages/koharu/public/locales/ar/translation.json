@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} من المراحل",
     "stages": "المراحل",
     "stop": "إيقاف",
-    "stopProcessing": "إيقاف المعالجة"
+    "stopProcessing": "إيقاف المعالجة",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "محاذاة للأسفل",
@@ -733,7 +735,8 @@
       "more": "…و{{count}} أخرى؛ صفِّ لتضييقها.",
       "hint": "تُسجَّل الترجمات المستقرة هنا. السطر المتكرر يعيد استخدام إدخاله؛ عند الاستيراد إدخال واحد في كل سطر: الأصلي، علامة جدولة، الترجمة.",
       "empty": "لا شيء محفوظ بعد. تستقر الترجمات هنا أثناء ترجمة الصفحات وتعيد الأسطر المتكررة استخدامها.",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "البحث والإصلاح",

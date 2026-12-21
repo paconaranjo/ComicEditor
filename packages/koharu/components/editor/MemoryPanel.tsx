@@ -4,7 +4,7 @@ import { Brain, Download, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { findLayer, isBlockLayer, isLockedLayer, plainText } from '@/lib/document'
+import { findLayer, isBlockLayer, isLockedLayer, numbering, plainText } from '@/lib/document'
 import {
   cleanMemory,
   memoryEdits,
@@ -12,6 +12,8 @@ import {
   memoryRows,
   mergeMemory,
   parseMemory,
+  transcriptJson,
+  type TranscriptEntry,
   type MemoryBlock,
   type MemoryRow,
 } from '@/lib/memory'
@@ -89,6 +91,31 @@ export function MemoryPanel({ pages }: { pages: PageSummary[] }) {
       setRows(memoryRows(merged))
       send(importMemory, merged, edits)
       setApplied(edits.length)
+    } finally {
+      setBusy(false)
+    }
+  }
+  /** The whole volume as a transcript: every balloon in reading order
+   * with its page-panel-balloon-text number, the OCR as source and the
+   * reviewed text as target (the source itself until it is reviewed),
+   * for building a series glossary outside the app. */
+  const exportTranscript = async () => {
+    setBusy(true)
+    try {
+      const entries: TranscriptEntry[] = []
+      for (const [index, page] of pages.entries()) {
+        const data = await queryClient.fetchQuery(pageStoryQuery(page.id))
+        const numbers = numbering(data.page.layers)
+        for (const id of data.story) {
+          const placed = findLayer(data.page.layers, id)
+          if (!placed || !isBlockLayer(placed.layer)) continue
+          const source = plainText(placed.layer.source).trim()
+          if (!source) continue
+          const target = plainText(placed.layer.translation).trim() || source
+          entries.push({ num: `${index + 1}-${numbers.get(id) ?? '?'}`, source, target })
+        }
+      }
+      await commands.saveTextFile('transcripcion.json', transcriptJson(entries))
     } finally {
       setBusy(false)
     }
@@ -188,6 +215,17 @@ export function MemoryPanel({ pages }: { pages: PageSummary[] }) {
             >
               <Download className='size-3' />
               {t('story.memory.export')}
+            </Button>
+            <Button
+              type='button'
+              variant='outline'
+              size='xs'
+              className='h-5 px-1.5 text-[10px]'
+              disabled={busy || pages.length === 0}
+              onClick={() => void exportTranscript()}
+            >
+              <Download className='size-3' />
+              {t('story.memory.exportTranscript')}
             </Button>
             <Button
               type='button'

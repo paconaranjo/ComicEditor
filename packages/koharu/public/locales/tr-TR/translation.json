@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} aşama",
     "stages": "Aşamalar",
     "stop": "Durdur",
-    "stopProcessing": "İşlemeyi durdur"
+    "stopProcessing": "İşlemeyi durdur",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "Alta hizala",
@@ -733,7 +735,8 @@
       "more": "…ve {{count}} kayıt daha; daraltmak için filtreleyin.",
       "hint": "Kesinleşen çeviriler burada saklanır. Tekrarlanan satır kaydını yeniden kullanır; içe aktarırken satır başına bir kayıt: kaynak, sekme, çeviri.",
       "empty": "Henüz bir şey saklanmadı. Sayfalar çevrildikçe çeviriler burada birikir ve tekrarlanan satırlar onları yeniden kullanır.",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "Bul ve düzelt",

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { cleanMemory, memoryEdits, memoryJson, mergeMemory, parseMemory } from '@/lib/memory'
+import {
+  cleanMemory,
+  memoryEdits,
+  memoryJson,
+  mergeMemory,
+  parseMemory,
+  transcriptJson,
+} from '@/lib/memory'
 import type { LayerId } from '@koharu/ipc/protocol'
 
 describe('translation memory', () => {
@@ -37,6 +44,20 @@ describe('translation memory', () => {
     ).toEqual([
       { source: 'Run!', target: '¡Corre!' },
       { source: 'wait  for me!', target: '¡Aguántame!' },
+    ])
+  })
+
+  it('exports a transcript keeping repeated lines once per balloon, with numbers', () => {
+    const entries = [
+      { num: '1-1.1.1', source: 'Wait for me!', target: 'Wait for me!' },
+      { num: '1-1.2.1', source: 'Wait for me!', target: '¡Espérame!' },
+      { num: '2-1', source: 'Run!', target: 'Run!' },
+    ]
+    expect(JSON.parse(transcriptJson(entries))).toEqual(entries)
+    // And it imports back as memory, one entry per source.
+    expect(parseMemory(transcriptJson(entries))).toEqual([
+      { source: 'Wait for me!', target: '¡Espérame!' },
+      { source: 'Run!', target: 'Run!' },
     ])
   })
 

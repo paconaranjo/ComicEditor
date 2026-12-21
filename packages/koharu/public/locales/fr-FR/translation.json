@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} étapes",
     "stages": "Étapes",
     "stop": "Arrêter",
-    "stopProcessing": "Arrêter le traitement"
+    "stopProcessing": "Arrêter le traitement",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "Aligner en bas",
@@ -733,7 +735,8 @@
       "more": "…et {{count}} de plus ; filtrez pour restreindre.",
       "hint": "Les traductions établies sont conservées ici. Une ligne répétée réutilise son entrée ; à l’import, une entrée par ligne : source, tabulation, traduction.",
       "empty": "Rien en mémoire pour le moment. Les traductions s’y établissent au fil des pages et les lignes répétées les réutilisent.",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "Rechercher et corriger",
