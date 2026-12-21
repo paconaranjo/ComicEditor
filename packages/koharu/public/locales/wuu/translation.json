@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} 个阶段",
     "stages": "阶段",
     "stop": "停止",
-    "stopProcessing": "停止处理"
+    "stopProcessing": "停止处理",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "底端对齐",
@@ -725,7 +727,8 @@
       "more": "…还有 {{count}} 条；筛一筛缩小范围。",
       "hint": "定稿个翻译记勒此地。重复个行会复用伊个条目；导入辰光一行一条：原文、制表符、译文。",
       "empty": "还呒没记录。翻译页面辰光译文会沉淀到此地，重复个行会复用伊拉。",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "寻咾改",

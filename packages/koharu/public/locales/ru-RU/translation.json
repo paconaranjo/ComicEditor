@@ -217,7 +217,9 @@
     "stageCount_other": "Этапов: {{count}}",
     "stages": "Этапы",
     "stop": "Остановить",
-    "stopProcessing": "Остановить обработку"
+    "stopProcessing": "Остановить обработку",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "Выровнять по нижнему краю",
@@ -725,7 +727,8 @@
       "more": "…и ещё {{count}}; сузьте фильтром.",
       "hint": "Готовые переводы записываются сюда. Повторная строка использует свою запись; при импорте одна запись на строку: оригинал, табуляция, перевод.",
       "empty": "Пока ничего не запомнено. Переводы оседают здесь по мере перевода страниц, а повторные строки их используют.",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "Найти и исправить",

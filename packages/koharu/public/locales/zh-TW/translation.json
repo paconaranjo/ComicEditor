@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} 個階段",
     "stages": "階段",
     "stop": "停止",
-    "stopProcessing": "停止處理"
+    "stopProcessing": "停止處理",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "底端對齊",
@@ -725,7 +727,8 @@
       "more": "…還有 {{count}} 條；請篩選縮小範圍。",
       "hint": "定稿的翻譯記錄在這裡。重複的行會複用其條目；匯入時每行一條：原文、定位字元、譯文。",
       "empty": "還沒有記錄。翻譯頁面時譯文會沉澱到這裡，重複的行會複用它們。",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "尋找與修正",

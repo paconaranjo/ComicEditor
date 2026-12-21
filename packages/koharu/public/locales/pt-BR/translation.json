@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} etapas",
     "stages": "Etapas",
     "stop": "Parar",
-    "stopProcessing": "Parar processamento"
+    "stopProcessing": "Parar processamento",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "Alinhar embaixo",
@@ -725,7 +727,8 @@
       "more": "…e mais {{count}}; filtre para restringir.",
       "hint": "As traduções consolidadas ficam guardadas aqui. Uma linha repetida reutiliza sua entrada; ao importar, uma entrada por linha: original, tabulação, tradução.",
       "empty": "Nada guardado ainda. As traduções se consolidam aqui ao traduzir páginas e as linhas repetidas as reutilizam.",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "Buscar e corrigir",

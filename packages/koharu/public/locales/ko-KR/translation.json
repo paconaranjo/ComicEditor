@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}}단계",
     "stages": "단계",
     "stop": "중지",
-    "stopProcessing": "처리 중지"
+    "stopProcessing": "처리 중지",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "아래 정렬",
@@ -725,7 +727,8 @@
       "more": "…외 {{count}}개. 필터로 좁히세요.",
       "hint": "확정된 번역이 여기에 기록됩니다. 반복되는 줄은 그 항목을 재사용합니다. 가져오기는 한 줄에 한 항목: 원문, 탭, 번역.",
       "empty": "아직 기록된 것이 없습니다. 페이지를 번역하면 번역이 여기에 쌓이고 반복되는 줄에서 재사용됩니다.",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "찾기와 수정",

@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronRight,
   Play,
+  FileText,
   Settings,
   Sparkles,
   Square,
@@ -145,6 +146,16 @@ function RuntimeSelector({
     saveOutput.mutate(withTranslator(preferences, { target: next }))
   }
 
+  /** Transcribe a whole volume: detection and OCR over the entire
+   * project, with no translator (and no clean-up) in the run, so an
+   * earlier volume can be read in its own language and exported with
+   * balloon numbers to build the series glossary. */
+  const transcribeVolume = () => {
+    onScopeChange('project')
+    onStagesChange(['detect', 'recognize'])
+    setOpen(false)
+  }
+
   const toggleStage = (stage: Stage) => {
     if (stages.includes(stage)) {
       if (stages.length > 1) onStagesChange(stages.filter((candidate) => candidate !== stage))
@@ -209,6 +220,22 @@ function RuntimeSelector({
               onClick={() => setView('output')}
             />
             <div className='my-1 border-t border-border/70' />
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              aria-label={t('inference.transcribeVolume')}
+              className='h-auto min-h-9 justify-start gap-2 rounded-md px-2 py-1 text-left font-normal hover:bg-primary/10'
+              onClick={transcribeVolume}
+            >
+              <FileText className='size-3.5 shrink-0' />
+              <span className='min-w-0 flex-1'>
+                <span className='block text-[11px]'>{t('inference.transcribeVolume')}</span>
+                <span className='block text-[9px] text-muted-foreground'>
+                  {t('inference.transcribeVolumeDetail')}
+                </span>
+              </span>
+            </Button>
             <Button
               type='button'
               variant='ghost'

@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} etapas",
     "stages": "Etapas",
     "stop": "Detener",
-    "stopProcessing": "Detener procesamiento"
+    "stopProcessing": "Detener procesamiento",
+    "transcribeVolume": "Transcribir tomo",
+    "transcribeVolumeDetail": "Proyecto completo: Detectar + OCR, sin traducir"
   },
   "inspector": {
     "alignBottom": "Alinear abajo",
@@ -725,7 +727,8 @@
       "more": "…y {{count}} más; filtra para acotar.",
       "hint": "Las traducciones asentadas se guardan aquí. Una línea repetida reutiliza su entrada; al importar, cada origen reemplaza su entrada y actualiza los globos sin bloquear. Formato: JSON o una entrada por línea, origen, tabulador, traducción.",
       "empty": "Aún no hay nada guardado. Las traducciones se asientan aquí al traducir páginas y las líneas repetidas las reutilizan.",
-      "imported": "Importado: {{count}} globos actualizados."
+      "imported": "Importado: {{count}} globos actualizados.",
+      "exportTranscript": "Exportar transcripción"
     },
     "search": {
       "title": "Buscar y corregir",
