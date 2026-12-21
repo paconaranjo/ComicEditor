@@ -308,6 +308,9 @@ pub(crate) fn type_layer(
         runs: &runs,
         fonts: &fonts,
         align: text.align,
+        // The layer's own language: the translation's is the target
+        // language, the hidden source's is the original's.
+        language: engine_data::photoshop_language(&layer.language.to_string()),
         rtl: text.rtl,
         leading: f64::from(text.line_height),
         vertical,
