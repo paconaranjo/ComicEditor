@@ -51,7 +51,7 @@ Además, postproceso anti-bucle y de espacios pegados para todos los reconocedor
 - **Orden de lectura occidental** seleccionable (izquierda a derecha), además del orden manga original.
 - **Numeración jerárquica viñeta.globo.texto** (por ejemplo `2.1.1`), visible en Capas, Guion, lienzo y PSD; al borrar o mover, renumera sola.
 - **Colores de estado** en el panel Guion: OCR rojo, Dudoso ámbar, Pendiente gris, Traducido azul cielo, Protegido morado y Aprobado verde (el único verde).
-- **Exportación PSD por capas** con carpetas numeradas `#2.1.1`, limpieza enmascarada, original oculto y traducción editable, con marcas de aprobado y bloqueado.
+- **Exportación PSD por capas** con carpetas numeradas `#2.1.1`, limpieza enmascarada, original oculto y traducción editable, con marcas de aprobado y bloqueado y el diccionario de Photoshop en el idioma de cada capa (la traducción, en el idioma destino).
 - Favoritos y recomendados por idioma en el selector de modelos, etiquetas ordenadas por flujo de trabajo y nombre personalizado del agente.
 - Modelos locales nuevos de Koharu 0.124–0.126: Sakura 14B v2.0 Beta 1 (**solo uso no comercial**; japonés → chino simplificado) para traducir, y Muse Glimmer 1.5 30B (también su variante sin censura) e Inkling 2 Mini como modelos generales.
 
