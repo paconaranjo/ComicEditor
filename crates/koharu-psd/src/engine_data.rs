@@ -227,8 +227,14 @@ pub(crate) fn encode(spec: &Type) -> Vec<u8> {
                 ),
             ]),
         ),
-        ("ResourceDict", resources(spec.fonts, spec.language)),
-        ("DocumentResources", resources(spec.fonts, spec.language)),
+        (
+            "ResourceDict",
+            resources(spec.fonts, spec.language, spec.rtl),
+        ),
+        (
+            "DocumentResources",
+            resources(spec.fonts, spec.language, spec.rtl),
+        ),
     ]);
     write(&root)
 }
@@ -269,6 +275,13 @@ fn paragraph(spec: &Type) -> Value {
         ("Burasagari", Bool(false)),
         ("KinsokuOrder", Int(0)),
         ("EveryLineComposer", Bool(false)),
+        // Photoshop's paragraph direction and composer engine: 0 is
+        // left-to-right in the Latin and East Asian layout, 1 right-to-left
+        // in the world-ready one. Without them Photoshop falls back to its
+        // international layout, which can move a Spanish ¿ or ¡ to the end
+        // of the line; western text must say Latin LTR out loud.
+        ("Direction", Int(i64::from(spec.rtl))),
+        ("ComposerEngine", Int(i64::from(spec.rtl))),
     ])
 }
 
@@ -337,7 +350,7 @@ pub(crate) fn photoshop_language(tag: &str) -> Option<i64> {
     })
 }
 
-fn resources(fonts: &[String], language: Option<i64>) -> Value {
+fn resources(fonts: &[String], language: Option<i64>, rtl: bool) -> Value {
     let font = |name: &str| {
         dict(vec![
             ("Name", string(name)),
@@ -376,7 +389,16 @@ fn resources(fonts: &[String], language: Option<i64>) -> Value {
                 ("DefaultStyleSheet", Int(0)),
                 (
                     "Properties",
-                    dict(vec![("Justification", Int(0)), ("AutoLeading", Real(1.2))]),
+                    dict(vec![
+                        ("Justification", Int(0)),
+                        ("AutoLeading", Real(1.2)),
+                        // The normal sheet carries the same direction and
+                        // composer as the paragraph runs, as Photoshop
+                        // writes them, so a paragraph that falls back to
+                        // the sheet keeps the Latin LTR layout too.
+                        ("Direction", Int(i64::from(rtl))),
+                        ("ComposerEngine", Int(i64::from(rtl))),
+                    ]),
                 ),
             ])]),
         ),

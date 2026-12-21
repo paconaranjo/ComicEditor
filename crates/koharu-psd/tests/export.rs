@@ -342,5 +342,11 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
             engine_data(translation_record).contains("/Language 12"),
             "{translation}"
         );
+        // Western text composes Latin left-to-right, not in Photoshop's
+        // international layout, which can move a ¿ or ¡ to the line's end.
+        let data = engine_data(translation_record);
+        assert!(data.contains("/Direction 0"), "{translation}");
+        assert!(data.contains("/ComposerEngine 0"), "{translation}");
+        assert!(!data.contains("/ComposerEngine 1"), "{translation}");
     }
 }
