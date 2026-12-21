@@ -1,6 +1,7 @@
 'use client'
 
 import { DndContext, PointerSensor, useDraggable, useSensor, useSensors } from '@dnd-kit/core'
+import type { TFunction } from 'i18next'
 import { History, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -104,7 +105,7 @@ function Window({ history, offset }: { history: Steps; offset: { x: number; y: n
 
 /** A pipeline step's label carries its page (`inpaint@3`), so History tells
  * one page's stage from another's; other steps are just their key. */
-function stepLabel(label: string, t: ReturnType<typeof useTranslation>['t']) {
+function stepLabel(label: string, t: TFunction) {
   const at = label.lastIndexOf('@')
   const page = at > 0 ? Number(label.slice(at + 1)) : NaN
   if (!Number.isInteger(page) || page < 1) {
