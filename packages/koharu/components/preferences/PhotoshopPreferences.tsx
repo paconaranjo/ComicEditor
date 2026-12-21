@@ -54,9 +54,7 @@ export function PhotoshopPreferences() {
           })}
         >
           <span className='text-[12px]'>
-            {bridge?.paired
-              ? t('settings.photoshop.paired')
-              : t('settings.photoshop.unpaired')}
+            {bridge?.paired ? t('settings.photoshop.paired') : t('settings.photoshop.unpaired')}
           </span>
         </PreferenceRow>
       </PreferenceSection>
