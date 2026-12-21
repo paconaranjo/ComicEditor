@@ -1,47 +1,47 @@
-name: Bug report
-description: Report something that is not working as expected
+name: Reporte de error
+description: Reporta algo que no funciona como se espera
 type: Bug
 
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for reporting an issue. Please search existing issues before submitting a new report.
+        Gracias por reportar un problema. Busca primero en los issues existentes para no duplicarlo.
 
   - type: textarea
     id: description
     attributes:
-      label: Description
-      description: Describe the actual and expected behavior.
+      label: Descripción
+      description: Describe lo que pasa y lo que esperabas que pasara.
     validations:
       required: true
 
   - type: textarea
     id: reproduction
     attributes:
-      label: Steps to reproduce
-      description: Provide steps or a sample that demonstrates the issue. For intermittent issues, describe the circumstances.
+      label: Pasos para reproducirlo
+      description: Indica los pasos o adjunta un ejemplo que muestre el problema. Si ocurre solo a veces, describe cuándo.
       placeholder: |
-        1. Open ...
-        2. Select ...
-        3. Observe ...
+        1. Abre ...
+        2. Selecciona ...
+        3. Observa ...
     validations:
       required: true
 
   - type: textarea
     id: environment
     attributes:
-      label: Environment
-      description: Include your Koharu version and operating system. Add GPU and driver details if relevant and available.
+      label: Entorno
+      description: Indica tu versión de ComicEditor y tu sistema operativo. Añade GPU y controlador si viene al caso.
       placeholder: |
-        Koharu:
-        OS:
-        GPU/runtime, if relevant:
+        ComicEditor:
+        Sistema operativo:
+        GPU/controlador, si viene al caso:
     validations:
       required: true
 
   - type: textarea
     id: context
     attributes:
-      label: Additional context
-      description: Add relevant screenshots, logs, or other details. Remove private information before sharing.
+      label: Contexto adicional
+      description: Añade capturas, registros u otros detalles. Quita la información privada antes de compartirlos.

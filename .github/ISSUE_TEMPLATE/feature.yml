@@ -1,25 +1,25 @@
-name: Feature request
-description: Suggest an improvement to Koharu
+name: Sugerencia de mejora
+description: Propón una mejora para ComicEditor
 type: Feature
 
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for suggesting an improvement. Please search existing issues before submitting a new request.
+        Gracias por proponer una mejora. Busca primero en los issues existentes para no duplicarla.
 
-        Please discuss substantial changes with maintainers before starting implementation.
+        Los cambios grandes conviene comentarlos antes de empezar a implementarlos.
 
   - type: textarea
     id: description
     attributes:
-      label: Description
-      description: Briefly describe the suggested improvement and the problem it would solve.
+      label: Descripción
+      description: Describe brevemente la mejora propuesta y el problema que resolvería.
     validations:
       required: true
 
   - type: textarea
     id: context
     attributes:
-      label: Additional context
-      description: Add examples, screenshots, or existing workarounds.
+      label: Contexto adicional
+      description: Añade ejemplos, capturas o alternativas que uses ahora.
