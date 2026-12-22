@@ -98,7 +98,7 @@ La [documentación de Koharu](https://koharu.rs/) describe estas funciones en de
 ## Requisitos
 
 - **Windows 10/11 de 64 bits** es la plataforma de desarrollo y prueba de este fork. El código heredado de Koharu también compila para macOS (Apple silicon) y Linux, pero las funciones del fork no están probadas ahí.
-- Una GPU ayuda mucho: CUDA, ROCm/HIP o Vulkan para los modelos heredados, y cualquier GPU DirectX 12 para la etapa Restaurar (DirectML). Sin GPU, todo funciona en CPU, más lento.
+- Una GPU ayuda mucho: CUDA, ROCm/HIP o Vulkan para los modelos heredados, y cualquier GPU DirectX 12 para la etapa Restaurar (DirectML). Sin GPU, todo funciona en CPU, más lento. Para CUDA basta una GPU Turing o posterior con controlador R580 o posterior (CUDA 13.0).
 - Espacio en disco para los modelos que descargues bajo demanda (OCR, traducción, restauración).
 
 ## Instalación
