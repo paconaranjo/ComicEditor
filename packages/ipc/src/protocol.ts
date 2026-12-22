@@ -577,6 +577,29 @@ export type Hash = string
  *  The session's steps, as Photoshop's History panel lists the states of the
  *  current session, older first, and dims the ones a jump back would lose.
  */
+/**
+ *  One volume, chapter, or issue found on a page the user added.
+ */
+export type CustomEntry = {
+  title: string
+  url: string
+  cover: string | null
+}
+
+/**
+ *  A page the user added to the gallery, interpreted as far as its own
+ * markup allows: title, cover, and the volumes or chapters it links to.
+ * A page of a built-in site is read through its extension instead and
+ * says so in `recognized`, so its chapters still open in the reader.
+ */
+export type CustomPage = {
+  url: string
+  title: string
+  cover: string | null
+  entries: CustomEntry[]
+  recognized: boolean
+}
+
 export type History = {
   /**  Every step's undo label, oldest first. */
   steps: string[]
@@ -1883,6 +1906,16 @@ export const commands = {
   /** Opens the chapter at `url` as the open project, and loads its pages into it, which `chapter` tells how far it went with; says how it reads. */
   readChapter: (url: string) =>
     runner('read_chapter', (options) => invoke<Reading>('read_chapter', { url }, options)),
+  /**
+   *  Interprets the page at `url`: a built-in site's series through its
+   * extension, any other page from its structured data, OpenGraph tags,
+   * and the volume or chapter links it carries, covers included. Only
+   * that page is read, and only when the user asks.
+   */
+  inspectCustomPage: (url: string) =>
+    runner('inspect_custom_page', (options) =>
+      invoke<CustomPage>('inspect_custom_page', { url }, options),
+    ),
   listFonts: () =>
     runner('list_fonts', (options) => invoke<FontFamily[]>('list_fonts', {}, options)),
   /** `family`'s name set in it, as WebP. */
