@@ -865,56 +865,56 @@ fn plan(
     // arriving to make one, there is nothing to put them on — a transform
     // would move the source instead.
     if has_translation || writes_text {
-        if categories.styles {
-            if let Some(style) = &current.style {
-                let mut chars = serde_json::Map::new();
-                for field in style_sent
-                    .iter()
-                    .filter(|field| style_apart.contains(field))
-                {
-                    match *field {
-                        "family" => {
-                            chars.insert("family".into(), json!(style.family));
-                        }
-                        "weight" => {
-                            chars.insert("weight".into(), json!(style.weight));
-                        }
-                        "italic" => {
-                            chars.insert("italic".into(), json!(style.italic));
-                        }
-                        "size" => {
-                            chars.insert("size".into(), json!(style.size));
-                        }
-                        "fill" => {
-                            let fill = style.fill.unwrap_or([0, 0, 0]);
-                            let part = |value: u8| f64::from(value) / 255.0;
-                            chars.insert(
-                                "fill".into(),
-                                json!([part(fill[0]), part(fill[1]), part(fill[2]), 1.0]),
-                            );
-                        }
-                        "tracking" => {
-                            chars.insert("tracking".into(), json!(style.tracking));
-                        }
-                        _ => {}
+        if categories.styles
+            && let Some(style) = &current.style
+        {
+            let mut chars = serde_json::Map::new();
+            for field in style_sent
+                .iter()
+                .filter(|field| style_apart.contains(field))
+            {
+                match *field {
+                    "family" => {
+                        chars.insert("family".into(), json!(style.family));
                     }
+                    "weight" => {
+                        chars.insert("weight".into(), json!(style.weight));
+                    }
+                    "italic" => {
+                        chars.insert("italic".into(), json!(style.italic));
+                    }
+                    "size" => {
+                        chars.insert("size".into(), json!(style.size));
+                    }
+                    "fill" => {
+                        let fill = style.fill.unwrap_or([0, 0, 0]);
+                        let part = |value: u8| f64::from(value) / 255.0;
+                        chars.insert(
+                            "fill".into(),
+                            json!([part(fill[0]), part(fill[1]), part(fill[2]), 1.0]),
+                        );
+                    }
+                    "tracking" => {
+                        chars.insert("tracking".into(), json!(style.tracking));
+                    }
+                    _ => {}
                 }
-                let mut style_patch = serde_json::Map::new();
-                if !chars.is_empty() {
-                    style_patch.insert("chars".into(), Value::Object(chars));
-                }
-                if style_sent.contains(&"align") && style_apart.contains(&"align") {
-                    style_patch.insert("align".into(), json!(style.align));
-                }
-                if style_sent.contains(&"lineHeight") && style_apart.contains(&"lineHeight") {
-                    style_patch.insert("line_height".into(), json!(style.line_height));
-                }
-                if !style_patch.is_empty() {
-                    ops.push(Op::UpdateLayer {
-                        layer: id.into(),
-                        patch: json!({ "translation": { "style": style_patch } }),
-                    });
-                }
+            }
+            let mut style_patch = serde_json::Map::new();
+            if !chars.is_empty() {
+                style_patch.insert("chars".into(), Value::Object(chars));
+            }
+            if style_sent.contains(&"align") && style_apart.contains(&"align") {
+                style_patch.insert("align".into(), json!(style.align));
+            }
+            if style_sent.contains(&"lineHeight") && style_apart.contains(&"lineHeight") {
+                style_patch.insert("line_height".into(), json!(style.line_height));
+            }
+            if !style_patch.is_empty() {
+                ops.push(Op::UpdateLayer {
+                    layer: id.into(),
+                    patch: json!({ "translation": { "style": style_patch } }),
+                });
             }
         }
         if categories.position && position_sent && !position_already {
