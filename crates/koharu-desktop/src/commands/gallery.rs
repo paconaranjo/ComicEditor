@@ -120,11 +120,11 @@ pub async fn get_cover(http: State<'_, reqwest::Client>, series: Url, url: Url) 
         .content_length()
         .is_some_and(|length| length > 10 * 1024 * 1024)
     {
-        anyhow::bail!("the cover is too large");
+        return Err(anyhow::anyhow!("the cover is too large").into());
     }
     let bytes = response.bytes().await?;
     if bytes.len() > 10 * 1024 * 1024 {
-        anyhow::bail!("the cover is too large");
+        return Err(anyhow::anyhow!("the cover is too large").into());
     }
     Ok(Bytes(bytes.to_vec()))
 }
@@ -236,18 +236,23 @@ pub async fn inspect_custom_page(http: State<'_, reqwest::Client>, url: Url) -> 
         // it as one when this says the site is recognized with no entries.
         return Ok(match extension.series(&http, &url).await {
             Ok(series) => CustomPage {
-                url,
                 title: series.title,
-                cover: series.cover,
+                cover: series
+                    .cover
+                    .as_deref()
+                    .and_then(|cover| resolve(&url, cover)),
                 entries: series
                     .chapters
                     .into_iter()
-                    .map(|chapter| CustomEntry {
-                        title: chapter.title,
-                        url: chapter.url,
-                        cover: None,
+                    .filter_map(|chapter| {
+                        Some(CustomEntry {
+                            title: chapter.title,
+                            url: resolve(&url, &chapter.url)?,
+                            cover: None,
+                        })
                     })
                     .collect(),
+                url,
                 recognized: true,
             },
             Err(_) => CustomPage {
@@ -277,18 +282,18 @@ pub async fn inspect_custom_page(http: State<'_, reqwest::Client>, url: Url) -> 
         .and_then(|value| value.to_str().ok())
         .is_some_and(|kind| !kind.contains("html"))
     {
-        anyhow::bail!("that address is not a web page");
+        return Err(anyhow::anyhow!("that address is not a web page").into());
     }
     if response
         .content_length()
         .is_some_and(|length| length > 5 * 1024 * 1024)
     {
-        anyhow::bail!("that page is too large to interpret");
+        return Err(anyhow::anyhow!("that page is too large to interpret").into());
     }
     let final_url = response.url().clone();
     let html = response.text().await?;
     if html.len() > 5 * 1024 * 1024 {
-        anyhow::bail!("that page is too large to interpret");
+        return Err(anyhow::anyhow!("that page is too large to interpret").into());
     }
     Ok(parse_custom_page(&final_url, &html))
 }
