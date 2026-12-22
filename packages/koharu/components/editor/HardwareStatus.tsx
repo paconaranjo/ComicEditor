@@ -65,7 +65,7 @@ export function HardwareStatus() {
                 key={index}
                 className='flex gap-2 border-border/70 not-first:border-t not-first:pt-2.5'
               >
-                {gpu.status.kind === 'running' ? (
+                {gpu.status.kind === 'running' || gpu.status.kind === 'usable' ? (
                   <GpuIcon className='mt-px size-3.5 shrink-0 text-muted-foreground' />
                 ) : (
                   <TriangleAlert className='mt-px size-3.5 shrink-0 text-yellow-500' />
@@ -75,7 +75,12 @@ export function HardwareStatus() {
                     <p className='font-medium break-words'>{gpu.device.description}</p>
                     <BackendBadge backend={gpu.device.backend} />
                   </div>
-                  {gpu.status.kind === 'running' ? (
+                  {gpu.status.kind === 'usable' ? (
+                    <p className='flex items-center gap-1.5 text-muted-foreground'>
+                      <LoaderCircle className='size-3 animate-spin' />
+                      {t('settings.hardware.preparing')}
+                    </p>
+                  ) : gpu.status.kind === 'running' ? (
                     <>
                       <p className='text-muted-foreground'>{t('settings.hardware.running')}</p>
                       <p className='text-muted-foreground tabular-nums'>
@@ -83,11 +88,9 @@ export function HardwareStatus() {
                       </p>
                     </>
                   ) : (
-                    gpu.status.kind !== 'usable' && (
-                      <p className='break-words text-muted-foreground'>
-                        {describeProblem(gpu.status, t)}
-                      </p>
-                    )
+                    <p className='break-words text-muted-foreground'>
+                      {describeProblem(gpu.status, t)}
+                    </p>
                   )}
                 </div>
               </div>

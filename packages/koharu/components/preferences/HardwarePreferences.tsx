@@ -78,23 +78,24 @@ function GpuRow({ gpu }: { gpu: Gpu }) {
             <p className='text-[12px] font-medium break-words'>{gpu.device.description}</p>
             <BackendBadge backend={gpu.device.backend} />
           </div>
-          {status.kind === 'running' ? (
-            <p className='mt-1 text-[11px] text-muted-foreground'>
-              {t('settings.hardware.running')}
+          {status.kind === 'running' || status.kind === 'usable' ? (
+            <p className='mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground'>
+              {status.kind === 'usable' && <LoaderCircle className='size-3 animate-spin' />}
+              {t(
+                status.kind === 'running'
+                  ? 'settings.hardware.running'
+                  : 'settings.hardware.preparing',
+              )}
             </p>
           ) : (
-            status.kind !== 'usable' && (
-              <p
-                className={cn(
-                  'mt-1 text-[11px] leading-4 break-words',
-                  status.kind === 'failed'
-                    ? 'text-destructive select-text'
-                    : 'text-muted-foreground',
-                )}
-              >
-                {describeProblem(status, t)}
-              </p>
-            )
+            <p
+              className={cn(
+                'mt-1 text-[11px] leading-4 break-words',
+                status.kind === 'failed' ? 'text-destructive select-text' : 'text-muted-foreground',
+              )}
+            >
+              {describeProblem(status, t)}
+            </p>
           )}
         </div>
         {status.kind === 'running' && (
