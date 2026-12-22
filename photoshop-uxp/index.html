@@ -118,14 +118,22 @@
       <div id="pages"></div>
       <h2>Globos de la página</h2>
       <div id="blocks"><p class="muted small">Abre una página para ver sus globos.</p></div>
-      <p>
-        <button id="bring" class="primary" type="button">Traer cambios de ComicEditor</button>
+      <p class="row">
+        <button id="bring" class="primary" type="button">Traer cambios</button>
+        <button id="send" class="primary" type="button">Enviar cambios</button>
       </p>
       <p class="muted small">
-        Aplica al PSD abierto los textos, estilos y posición cambiados en
-        ComicEditor, según las casillas de abajo. No crea ni borra capas, y no
-        toca la limpieza ni el fondo.
+        «Traer cambios» aplica al PSD abierto los textos, estilos y posición
+        cambiados en ComicEditor. «Enviar cambios» manda a ComicEditor lo que
+        edites aquí: el texto y las marcas ✓/🔒 del nombre de cada capa, su
+        estilo y cuánto se movió. Todo según las casillas de abajo. Un globo
+        cambiado en los dos lados se elige a mano; no se crean ni borran
+        capas ni globos, y no se toca la limpieza ni el fondo.
       </p>
+      <section id="conflictsSection" class="hidden">
+        <h2>Conflictos</h2>
+        <div id="conflicts"></div>
+      </section>
       <h2>Perfiles de estilo compartidos</h2>
       <div id="profiles">
         <p class="muted small">
@@ -140,10 +148,9 @@
         <span>Sincronizar automáticamente al guardar el PSD</span>
       </label>
       <p class="muted small">
-        Textos, posición y estilos se aplican al traer cambios. Limpieza, fondo,
-        globos nuevos/borrados y la sincronización al guardar llegan en fases
-        siguientes; el fondo nunca entrará en automático y los conflictos se
-        elegirán a mano.
+        Textos, posición y estilos se aplican al traer y al enviar cambios.
+        Limpieza, fondo, globos nuevos/borrados y la sincronización al guardar
+        llegan en fases siguientes; el fondo nunca entrará en automático.
       </p>
     </section>
 
