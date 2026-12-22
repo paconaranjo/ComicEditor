@@ -3,6 +3,7 @@ mod nn;
 mod torch;
 
 pub mod baberu_ocr;
+pub mod comic_layout;
 pub mod flux3_klein;
 pub mod hayai_ocr;
 pub mod ideogram4_6;

@@ -47,6 +47,10 @@ Además, postproceso anti-bucle y de espacios pegados para todos los reconocedor
 - **Corrector y revisión**: aprobación persistente por bloque, alternativas guardadas con intercambio, avisos de consistencia por página (mismo origen con otra traducción, glosario no aplicado, traducción igual al origen) y filtro por estado.
 - **Buscar y corregir**: buscar/reemplazar en OCR, traducción o ambas, en la página o en todo el proyecto, con vista previa y un solo paso deshacible; sugerencias ortográficas EN/ES/FR que nunca corrigen solas; correcciones persistentes «siempre» que se aplican tras el OCR y tras la traducción; y marcado manual de bloques dudosos.
 
+### Detección occidental en sombra (experimental)
+
+En Opciones → Etapas → Detector puedes elegir **Koharu + occidental en sombra (no comercial)**: Koharu Layout HighRes sigue detectando como siempre —texto incluido, así que OCR, limpieza, numeración y PSD no cambian— y el modelo RF-DETR Seg 2XL de meangrinch, entrenado también con cómic occidental, corre al lado solo para informar de los globos, cartelas de narración, onomatopeyas y viñetas que encuentra (resumen en Actividad y detalle en el registro). No tiene clase de texto, por eso todavía no sustituye al detector: primero se compara en páginas occidentales reales. Se descarga bajo demanda (unos 156 MB, ONNX verificado por SHA-256) y nunca viene incluido; sus pesos son **solo para uso académico y no comercial**.
+
 ### Organización pensada para cómics occidentales
 
 - **Orden de lectura occidental** seleccionable (izquierda a derecha), además del orden manga original.
@@ -140,6 +144,7 @@ ComicEditor no incluye los modelos: se descargan bajo demanda y cada uno conserv
 - **1xDeJPG** y **Bendel Halftone**: CC BY 4.0.
 - **MangaJaNai / IllustrationJaNai** (the-database; conversión ONNX de Lolle2000la): CC BY-NC 4.0 — **uso no comercial**, con atribución. El selector de Restaurar lo indica antes de descargarlos.
 - **Surya OCR 2.5**: licencia modificada OpenRAIL-M, con límites para uso comercial.
+- **RF-DETR Seg 2XL Comic Layout** (meangrinch, detector occidental en sombra): **solo uso académico y no comercial**. El selector de Detector lo indica antes de descargarlos; nunca se incluye en el instalador.
 - Los demás modelos (detección, OCR manga, relleno y LLM) se rigen por las licencias de sus autores; revisa la ficha de cada modelo antes de un uso comercial.
 
 ## Créditos

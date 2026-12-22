@@ -495,7 +495,7 @@ impl Restore {
 /// build). DirectML wants sequential execution and no memory pattern,
 /// and registration is made to error instead of failing silently, so
 /// the provider named is the provider running.
-fn session(path: &std::path::Path) -> Result<(ort::session::Session, &'static str)> {
+pub(crate) fn session(path: &std::path::Path) -> Result<(ort::session::Session, &'static str)> {
     #[cfg(any(windows, target_os = "macos"))]
     {
         #[cfg(windows)]
