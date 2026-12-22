@@ -151,6 +151,7 @@
   "history": {
     "close": "关闭历史记录",
     "opened": "打开时",
+    "stagePage": "{{stage}} · page {{page}}",
     "steps": {
       "add_layer": "新建图层",
       "add_text": "添加文字",

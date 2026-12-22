@@ -151,6 +151,7 @@
   "history": {
     "close": "關閉步驟記錄",
     "opened": "開啟時",
+    "stagePage": "{{stage}} · page {{page}}",
     "steps": {
       "add_layer": "新增圖層",
       "add_text": "新增文字",

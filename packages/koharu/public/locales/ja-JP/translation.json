@@ -151,6 +151,7 @@
   "history": {
     "close": "ヒストリーを閉じる",
     "opened": "開いた状態",
+    "stagePage": "{{stage}} · page {{page}}",
     "steps": {
       "add_layer": "新規レイヤー",
       "add_text": "テキストを追加",
