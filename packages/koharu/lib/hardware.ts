@@ -8,10 +8,12 @@ import i18n, { cldrLocales } from './i18n'
  * those it can't use. One it could use but passed over leaves nothing to do, as the runtime
  * takes the best. */
 export function listedGpus(gpus: Gpu[]): Gpu[] {
-  let preparing = true
+  // A usable GPU is only getting ready when no better one already started or
+  // failed to: the runtime starts on the best alone, so a usable GPU behind
+  // a running one (Vulkan behind CUDA, say) was passed over, not preparing.
+  let preparing = !gpus.some((gpu) => gpu.status.kind === 'running' || gpu.status.kind === 'failed')
   return gpus.filter((gpu) => {
     if (gpu.status.kind !== 'usable') return true
-    // Only the best usable GPU is listed: it is the one getting ready.
     const listed = preparing
     preparing = false
     return listed
