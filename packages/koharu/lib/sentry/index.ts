@@ -192,3 +192,17 @@ export async function reportsEnabled(): Promise<boolean> {
     return false
   }
 }
+
+/**
+ * Whether ComicEditor's own Sentry DSN was compiled in. Options shows
+ * the crash-report switch only then; anything else (no Tauri, command
+ * missing, error) hides it rather than offering a switch that cannot
+ * send anywhere.
+ */
+export async function reportsConfigured(): Promise<boolean> {
+  try {
+    return (await invoke<boolean>('plugin:sentry|configured')) === true
+  } catch {
+    return false
+  }
+}
