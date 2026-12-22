@@ -1,9 +1,11 @@
 'use strict'
 
-// Panel estrecho de ComicEditor para Photoshop (UXP), fase 1: solo lectura.
-// Habla con el puente local de ComicEditor en 127.0.0.1:7879, lista las
-// páginas del proyecto abierto con su estado y abre cada una como el PSD
-// editable que exporta ComicEditor. Nada se escribe de vuelta todavía.
+// Panel estrecho de ComicEditor para Photoshop (UXP). Habla con el puente
+// local de ComicEditor en 127.0.0.1:7879, lista las páginas del proyecto
+// abierto con su estado, abre cada una como el PSD editable que exporta
+// ComicEditor y trae a ese PSD los cambios hechos en ComicEditor (textos,
+// estilos y posición de cada globo). Nada se escribe de vuelta todavía:
+// guardar el PSD en Photoshop no cambia ComicEditor.
 
 const { entrypoints, storage } = require('uxp')
 const photoshop = require('photoshop')
@@ -21,7 +23,8 @@ const STATUS_LABEL = {
 }
 
 // Categorías de «Cambios por aplicar» y su defecto, como se aprobó en el
-// diseño. Se guardan en el panel para la fase de sincronización.
+// diseño. Textos, posición y estilos ya se aplican al traer cambios; el
+// resto queda guardado para sus fases.
 const CATEGORIES = [
   ['texts', 'Textos y estado', true],
   ['position', 'Posición, tamaño y orden', true],
@@ -31,13 +34,27 @@ const CATEGORIES = [
   ['newDeleted', 'Globos nuevos y borrados (borrar pide confirmación)', true],
 ]
 
-let settings = { token: null, syncOnSave: true, categories: {} }
+let settings = { token: null, syncOnSave: true, categories: {}, open: null }
 let openPageId = null
 
 const $ = (id) => document.getElementById(id)
 
 function say(text) {
   $('message').textContent = text || ''
+}
+
+function categoryOn(key) {
+  const found = CATEGORIES.find(([name]) => name === key)
+  return settings.categories[key] ?? (found ? found[2] : false)
+}
+
+// El nombre que la exportación pone a la capa de traducción de un globo:
+// su número y las marcas de revisión, como en el PSD.
+function layerName(block) {
+  let marks = ''
+  if (block.approved && block.translation) marks += ' ✓'
+  if (block.locked) marks += ' 🔒'
+  return `#${block.number || ''}${marks}`
 }
 
 async function loadSettings() {
@@ -234,9 +251,168 @@ async function openPage(page) {
       { commandName: 'Abrir página de ComicEditor' },
     )
     openPageId = page.id
-    say(`Página ${page.number} abierta. Guardarla aquí no cambia ComicEditor todavía.`)
+    // El emparejamiento globo → capa tal como quedó en el PSD, por id
+    // estable: si en ComicEditor se reordena y cambia el número, traer
+    // cambios sigue encontrando cada capa y la renombra al número nuevo.
+    settings.open = {
+      pageId: page.id,
+      document: name,
+      layers: Object.fromEntries(
+        detail.blocks.map((block) => [
+          block.id,
+          { name: layerName(block), frame: block.frame || null },
+        ]),
+      ),
+    }
+    await saveSettings()
+    say(
+      `Página ${page.number} abierta. Si cambias algo en ComicEditor, pulsa «Traer cambios». Guardar aquí no cambia ComicEditor todavía.`,
+    )
     await refresh()
     renderBlocks(detail.blocks)
+  } catch (error) {
+    say(error.message)
+  }
+}
+
+// Todas las capas de texto del documento, carpetas adentro.
+function textLayers(layers, found = []) {
+  for (const layer of layers) {
+    if (layer.layers && layer.layers.length) textLayers(layer.layers, found)
+    else if (layer.textItem) found.push(layer)
+  }
+  return found
+}
+
+// La cara instalada que corresponde a la familia (y peso/cursiva) que trae
+// ComicEditor; Photoshop pide el nombre PostScript. Sin cara, no se toca.
+function findFont(style) {
+  if (!style || !style.family) return null
+  const fonts = Array.from(photoshop.app.fonts || [])
+  const exact = fonts.find((font) => font.postScriptName === style.family)
+  if (exact) return exact.postScriptName
+  const family = fonts.filter(
+    (font) => font.family && font.family.toLowerCase() === style.family.toLowerCase(),
+  )
+  if (!family.length) return null
+  const wantsBold = (style.weight || 400) >= 600
+  const scored = family
+    .map((font) => {
+      const face = `${font.style || ''}`.toLowerCase()
+      let score = 0
+      if (wantsBold === /bold|black|heavy|semibold/.test(face)) score += 2
+      if (!!style.italic === /italic|oblique/.test(face)) score += 1
+      if (/regular|normal|book/.test(face) && !wantsBold && !style.italic) score += 1
+      return [score, font]
+    })
+    .sort((a, b) => b[0] - a[0])
+  return scored[0][1].postScriptName
+}
+
+function applyStyle(layer, style, report) {
+  if (!style) return
+  const chars = layer.textItem.characterStyle
+  const font = findFont(style)
+  if (style.family && font) chars.font = font
+  else if (style.family) report.fonts.push(style.family)
+  if (style.size) chars.size = style.size
+  if (style.tracking !== null && style.tracking !== undefined) chars.tracking = style.tracking
+  if (style.size && style.lineHeight) chars.leading = style.size * style.lineHeight
+  if (style.fill) {
+    const SolidColor = photoshop.app.SolidColor
+    const color = new SolidColor()
+    color.rgb.red = style.fill[0]
+    color.rgb.green = style.fill[1]
+    color.rgb.blue = style.fill[2]
+    chars.color = color
+  }
+  if (style.align && style.direction !== 'vertical') {
+    const justification = photoshop.constants.Justification
+    const map = {
+      start: justification.LEFT,
+      center: justification.CENTER,
+      end: justification.RIGHT,
+      justify: justification.FULLYJUSTIFIED,
+    }
+    if (map[style.align]) layer.textItem.paragraphStyle.justification = map[style.align]
+  }
+}
+
+// Trae al PSD abierto los cambios de ComicEditor en la página abierta,
+// según las casillas: textos y estado, estilos y posición. La limpieza y
+// el fondo no se tocan en esta fase, y un globo nuevo o borrado se avisa
+// sin crear ni borrar capas todavía.
+async function bringChanges() {
+  const open = settings.open
+  if (!open || !open.pageId) {
+    say('Abre primero una página desde el panel; así sé qué capa es cada globo.')
+    return
+  }
+  try {
+    const detail = await (await call(`/v1/pages/${open.pageId}`)).json()
+    const report = { updated: 0, missing: 0, fonts: [], errors: [] }
+    await photoshop.core.executeAsModal(
+      async () => {
+        const doc = photoshop.app.activeDocument
+        if (!doc) throw new Error('No hay ningún documento abierto en Photoshop.')
+        const layers = textLayers(doc.layers)
+        const taken = new Set()
+        for (const block of detail.blocks) {
+          const known = open.layers[block.id]
+          let layer = known
+            ? layers.find((held) => held.name === known.name && !taken.has(held))
+            : null
+          if (!layer) {
+            // Sin emparejamiento guardado (globo nuevo o PSD reabierto): por
+            // el número actual, sin la capa oculta del original («#2 · …»).
+            const prefix = `#${block.number}`
+            const matches = layers.filter(
+              (held) =>
+                !taken.has(held) &&
+                (held.name === prefix || held.name.startsWith(`${prefix} `)) &&
+                !held.name.includes('·'),
+            )
+            if (matches.length === 1) layer = matches[0]
+          }
+          if (!layer) {
+            report.missing += 1
+            continue
+          }
+          taken.add(layer)
+          try {
+            if (categoryOn('texts')) {
+              if (block.translation && block.translation.trim()) {
+                layer.textItem.contents = block.translation.replace(/\n/g, '\r')
+                layer.visible = true
+              } else {
+                layer.visible = false
+              }
+              layer.name = layerName(block)
+            }
+            if (categoryOn('styles')) applyStyle(layer, block.style, report)
+            if (categoryOn('position') && known && known.frame && block.frame) {
+              const dx = block.frame.x - known.frame.x
+              const dy = block.frame.y - known.frame.y
+              if (dx || dy) layer.translate(dx, dy)
+            }
+            open.layers[block.id] = { name: layer.name, frame: block.frame || null }
+            report.updated += 1
+          } catch (error) {
+            report.errors.push(`#${block.number}: ${error.message}`)
+          }
+        }
+      },
+      { commandName: 'Traer cambios de ComicEditor' },
+    )
+    await saveSettings()
+    renderBlocks(detail.blocks)
+    let message = `Cambios traídos: ${report.updated} globo(s) actualizado(s).`
+    if (report.missing)
+      message += ` ${report.missing} sin capa en el PSD (nuevo o renombrado): no se creó ni borró nada.`
+    if (report.fonts.length)
+      message += ` Fuente no instalada en Photoshop, sin cambiar: ${[...new Set(report.fonts)].join(', ')}.`
+    if (report.errors.length) message += ` Errores: ${report.errors.join('; ')}`
+    say(message)
   } catch (error) {
     say(error.message)
   }
@@ -272,7 +448,9 @@ entrypoints.setup({
       create() {
         $('pair').addEventListener('click', pair)
         $('refresh').addEventListener('click', refresh)
+        $('bring').addEventListener('click', bringChanges)
         loadSettings().then(() => {
+          if (settings.open) openPageId = settings.open.pageId
           renderCategories()
           refresh()
         })
