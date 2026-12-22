@@ -68,6 +68,10 @@ Nueva primera etapa de **Ejecutar** (Restaurar → Detectar → OCR → Traducir
 - Vista previa antes/después sobre el lienzo, con divisor arrastrable y zoom con la rueda del ratón; aplicar o descartar antes de detectar. El resultado queda como capa **Restaurada**; restaurar de nuevo parte siempre del original intacto.
 - **GPU con DirectML** en Windows (cualquier GPU DirectX 12, sin instalar CUDA ni cuDNN), con respaldo automático en CPU. La actividad muestra el proveedor y el progreso real por teselas.
 
+### Galería occidental y Mis páginas
+
+La Galería pone primero **Mis páginas**, después el cómic occidental y los catálogos y tiendas, y al final los sitios de manga y manhwa integrados. Con **Añadir página propia** puedes pegar la dirección de cualquier serie: ComicEditor lee solo esa página cuando se lo pides, busca sus tomos o capítulos y sus portadas en los datos estructurados, OpenGraph y enlaces de la página, y te deja corregir la lista antes de guardarla. Los tomos de una página propia se abren en su sitio; los capítulos de un sitio integrado siguen abriéndose en el lector. **Comprobar tomos nuevos** vuelve a leer la página solo cuando pulsas el botón.
+
 ### Identidad y datos propios
 
 - Logotipo Calcifer animado y **sin botón de donar** (el patrocinio del proyecto original sigue enlazado más abajo).

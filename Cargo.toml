@@ -151,6 +151,7 @@ rusqlite = { version = "0.41.1", features = ["bundled"] }
 safetensors = "0.8.0"
 sanitize-filename = "0.6.0"
 schemars = { version = "1.2.3", features = ["chrono04", "indexmap2", "uuid1"] }
+scraper = "0.29.0"
 secrecy = "0.10.3"
 semver = "1.0.28"
 # The defaults, with rustls in place of native-tls, which links the system's

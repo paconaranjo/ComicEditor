@@ -1,7 +1,19 @@
 'use client'
 
 import { useInfiniteQuery, useMutation, useQueries, useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ChevronRight, Library, LoaderCircle, Lock, Search, X } from 'lucide-react'
+import { openUrl } from '@tauri-apps/plugin-opener'
+import {
+  ArrowLeft,
+  ChevronRight,
+  ExternalLink,
+  Library,
+  LoaderCircle,
+  Lock,
+  Plus,
+  RefreshCw,
+  Search,
+  X,
+} from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -11,6 +23,7 @@ import { useKoharuStore } from '@/lib/store'
 import {
   commands,
   type Catalog,
+  type CustomPage,
   type Listing,
   type Opened,
   type SeriesLink,
@@ -28,11 +41,50 @@ import {
   AlertDialogTitle,
 } from '@koharu/ui/components/alert-dialog'
 import { Button } from '@koharu/ui/components/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@koharu/ui/components/dialog'
 import { Input } from '@koharu/ui/components/input'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
 import { cn } from '@koharu/ui/lib/utils'
 
 const sitesKey = ['sites'] as const
+
+/** Western sites shown before the built-in manga and manhwa sites. They are
+ * read with the same page interpreter as a page the user adds, so a site
+ * here is a starting point, not a promise that every page can be read. */
+const westernSites = [
+  { name: 'GlobalComix', url: 'https://globalcomix.com/' },
+  { name: 'Internet Archive', url: 'https://archive.org/details/comics' },
+  { name: 'Digital Comic Museum', url: 'https://digitalcomicmuseum.com/' },
+  { name: 'Comic Book Plus', url: 'https://comicbookplus.com/' },
+  { name: 'Gallica · BnF', url: 'https://gallica.bnf.fr/' },
+  { name: 'Europeana', url: 'https://www.europeana.eu/' },
+  { name: 'Hiveworks', url: 'https://www.thehiveworks.com/' },
+  { name: 'Keenspot', url: 'https://www.keenspot.com/' },
+  { name: 'ComicFury', url: 'https://comicfury.com/' },
+] as const
+
+/** Catalogs and stores: covers and volumes where the page shows them,
+ * reading on their own site when there is payment or DRM. */
+const catalogSites = [
+  { name: 'Izneo', url: 'https://www.izneo.com/' },
+  { name: 'Sequencity', url: 'https://www.sequencity.com/' },
+  { name: 'Europe Comics', url: 'https://www.europecomics.com/' },
+  { name: 'Humanoids', url: 'https://www.humanoids.com/' },
+  { name: 'Bonelli', url: 'https://www.sergiobonelli.it/' },
+  { name: 'Marvel', url: 'https://www.marvel.com/comics' },
+  { name: 'DC', url: 'https://www.dc.com/comics' },
+  { name: 'Image', url: 'https://imagecomics.com/comics' },
+  { name: 'Dark Horse', url: 'https://www.darkhorse.com/Comics' },
+  { name: 'Whakoom', url: 'https://www.whakoom.com/' },
+  { name: "BD Gest'", url: 'https://www.bedetheque.com/' },
+] as const
 /** A site's answers are kept a few minutes, so going back or searching again doesn't ask it
  * again. */
 const kept = { staleTime: 5 * 60_000, gcTime: 15 * 60_000 } as const
@@ -75,16 +127,23 @@ export function Gallery() {
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<Shown | null>(null)
   const [opened, setOpened] = useState<Opened | null>(null)
+  const [customOpened, setCustomOpened] = useState<CustomPage | null>(null)
+  const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<SeriesLink | null>(null)
+  const [removingCustom, setRemovingCustom] = useState<CustomPage | null>(null)
   const setReading = useKoharuStore((state) => state.setReading)
   const sites = useQuery({ queryKey: sitesKey, queryFn: () => commands.listSites() }).data ?? []
   const shelf = useGallery((state) => state.shelf)
   const keep = useGallery((state) => state.keep)
   const forget = useGallery((state) => state.forget)
   const remember = useGallery((state) => state.remember)
+  const customPages = useGallery((state) => state.customPages)
+  const saveCustom = useGallery((state) => state.saveCustom)
+  const forgetCustom = useGallery((state) => state.forgetCustom)
 
   // An opened series goes first on the shelf.
   const show = (opened: Opened) => {
+    setCustomOpened(null)
     setOpened(opened)
     keep({ title: opened.series.title, url: opened.url, cover: opened.series.cover })
   }
@@ -101,18 +160,44 @@ export function Gallery() {
       return refresh(projectKey, pageKey)
     },
   })
-  // A pasted address opens its series, or reads its chapter when it's no series'.
+  // A pasted address opens its series, interprets any other page, and
+  // reads a built-in site's chapter when it is no series'.
   const openAddress = useMutation({
     mutationFn: (url: string) => commands.openSeries(url).catch(() => null),
-    onSuccess: (series, url) => (series ? show(series) : read.mutate(url)),
+    onSuccess: (series, url) => {
+      if (series) show(series)
+      else inspect.mutate(url)
+    },
   })
-  const busy = openSeries.isPending || read.isPending || openAddress.isPending
+  const inspect = useMutation({
+    mutationFn: (url: string) => commands.inspectCustomPage(url),
+    onSuccess: (page) => {
+      if (page.recognized && page.entries.length === 0) {
+        read.mutate(page.url)
+        return
+      }
+      setOpened(null)
+      setExpanded(null)
+      setCustomOpened(page)
+    },
+    // A site that will not be interpreted still opens where it lives.
+    onError: (_error, url) => void openUrl(url),
+  })
+  const refreshCustom = useMutation({
+    mutationFn: (url: string) => commands.inspectCustomPage(url),
+    onSuccess: (page) => {
+      setCustomOpened(page)
+      if (customPages.some((kept) => kept.url === page.url)) saveCustom(page)
+    },
+  })
+  const busy = openSeries.isPending || read.isPending || openAddress.isPending || inspect.isPending
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const text = draft.trim()
     if (!text || busy) return
     setOpened(null)
+    setCustomOpened(null)
     setExpanded(null)
     if (/^https?:\/\//i.test(text) && URL.canParse(text)) openAddress.mutate(text)
     else setQuery(text)
@@ -120,6 +205,10 @@ export function Gallery() {
 
   const onShelf = new Set(shelf.map((kept) => kept.url))
   const open = (url: string) => openSeries.mutate(url)
+  const matches = (name: string) => name.toLowerCase().includes(query.toLowerCase())
+  const shownCustom = query ? customPages.filter((page) => matches(page.title)) : customPages
+  const shownWestern = query ? westernSites.filter((site) => matches(site.name)) : westernSites
+  const shownCatalogs = query ? catalogSites.filter((site) => matches(site.name)) : catalogSites
 
   return (
     <div className='mt-7 flex min-h-[390px] grow basis-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-[var(--surface-panel)]'>
@@ -142,12 +231,34 @@ export function Gallery() {
             className='h-8 bg-background pl-8 text-[11px]'
           />
         </div>
-        {(openAddress.isPending || (read.isPending && !opened)) && (
+        <Button
+          type='button'
+          size='sm'
+          variant='outline'
+          className='h-8 shrink-0 gap-1 px-2.5 text-[11px]'
+          onClick={() => setAdding(true)}
+        >
+          <Plus className='size-3.5' />
+          {t('gallery.addOwnPage')}
+        </Button>
+        {(openAddress.isPending || inspect.isPending || (read.isPending && !opened)) && (
           <LoaderCircle className='size-3.5 animate-spin' />
         )}
       </form>
 
-      {opened ? (
+      {customOpened ? (
+        <CustomView
+          page={customOpened}
+          saved={customPages.some((kept) => kept.url === customOpened.url)}
+          busy={busy || refreshCustom.isPending}
+          refreshing={refreshCustom.isPending}
+          reading={read.isPending ? read.variables : null}
+          onBack={() => setCustomOpened(null)}
+          onSave={() => saveCustom(customOpened)}
+          onRefresh={() => refreshCustom.mutate(customOpened.url)}
+          onRead={(url) => read.mutate(url)}
+        />
+      ) : opened ? (
         <SeriesView
           opened={opened}
           busy={busy}
@@ -167,6 +278,75 @@ export function Gallery() {
         />
       ) : (
         <ScrollArea className='min-h-0 flex-1' viewportClassName='pb-3'>
+          <Row title={t('gallery.myPages')}>
+            {shownCustom.map((page) => (
+              <Card
+                key={page.url}
+                series={page}
+                detail={t('gallery.entries', { count: page.entries.length })}
+                busy={busy}
+                onOpen={() => setCustomOpened(page)}
+                onRemove={() => setRemovingCustom(page)}
+              />
+            ))}
+            <li className='w-[104px] shrink-0'>
+              <button
+                type='button'
+                className='grid aspect-[3/4] w-full place-items-center rounded-md border border-dashed border-border text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
+                onClick={() => setAdding(true)}
+              >
+                <span className='grid place-items-center gap-1 px-2 text-center text-[10px] leading-[13px]'>
+                  <Plus className='size-4' />
+                  {t('gallery.addOwnPage')}
+                </span>
+              </button>
+              {customPages.length === 0 && (
+                <span className='mt-1.5 line-clamp-3 text-[10px] leading-[13px] text-muted-foreground'>
+                  {t('gallery.myPagesHint')}
+                </span>
+              )}
+            </li>
+          </Row>
+          {!query && shelf.length > 0 && (
+            <Row title={t('gallery.yourSeries')}>
+              {shelf.map((kept) => (
+                <Card
+                  key={kept.url}
+                  series={kept}
+                  busy={busy}
+                  onOpen={() => open(kept.url)}
+                  onRemove={() => setRemoving(kept)}
+                />
+              ))}
+            </Row>
+          )}
+          {shownWestern.length > 0 && (
+            <Row title={t('gallery.westernSites')}>
+              {shownWestern.map((site) => (
+                <SiteCard
+                  key={site.url}
+                  name={site.name}
+                  url={site.url}
+                  busy={busy}
+                  onOpen={() => inspect.mutate(site.url)}
+                />
+              ))}
+            </Row>
+          )}
+          {shownCatalogs.length > 0 && (
+            <Row title={t('gallery.catalogSites')}>
+              {shownCatalogs.map((site) => (
+                <SiteCard
+                  key={site.url}
+                  name={site.name}
+                  url={site.url}
+                  busy={busy}
+                  onOpen={() => inspect.mutate(site.url)}
+                />
+              ))}
+            </Row>
+          )}
+          <h3 className='px-5 pt-5 text-[12px] font-semibold'>{t('gallery.mangaSites')}</h3>
           {query ? (
             <Rows
               key={query}
@@ -176,36 +356,61 @@ export function Gallery() {
               busy={busy}
               onOpen={open}
               onSeeAll={setExpanded}
+              empty={
+                shownCustom.length === 0 && shownWestern.length === 0 && shownCatalogs.length === 0
+              }
             />
           ) : (
-            <>
-              {shelf.length > 0 && (
-                <Row title={t('gallery.yourSeries')}>
-                  {shelf.map((kept) => (
-                    <Card
-                      key={kept.url}
-                      series={kept}
-                      busy={busy}
-                      onOpen={() => open(kept.url)}
-                      onRemove={() => setRemoving(kept)}
-                    />
-                  ))}
-                </Row>
-              )}
-              <Rows
-                shown={sites.flatMap((site) => site.catalogs.map((catalog) => ({ site, catalog })))}
-                query=''
-                onShelf={onShelf}
-                busy={busy}
-                onOpen={open}
-                onSeeAll={setExpanded}
-                empty={shelf.length === 0}
-              />
-            </>
+            <Rows
+              shown={sites.flatMap((site) => site.catalogs.map((catalog) => ({ site, catalog })))}
+              query=''
+              onShelf={onShelf}
+              busy={busy}
+              onOpen={open}
+              onSeeAll={setExpanded}
+              empty={false}
+            />
           )}
         </ScrollArea>
       )}
 
+      <AddPageDialog
+        open={adding}
+        onOpenChange={setAdding}
+        onSave={(page) => {
+          saveCustom(page)
+          setAdding(false)
+          setCustomOpened(page)
+        }}
+      />
+      <AlertDialog
+        open={removingCustom !== null}
+        onOpenChange={(open) => !open && setRemovingCustom(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogMedia className='bg-destructive/10 text-destructive'>
+              <X className='size-5' />
+            </AlertDialogMedia>
+            <AlertDialogTitle>{t('gallery.removePageTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('gallery.removePageDescription', { title: removingCustom?.title })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant='destructive'
+              onClick={() => {
+                if (removingCustom) forgetCustom(removingCustom.url)
+                setRemovingCustom(null)
+              }}
+            >
+              {t('gallery.removePageAction')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -430,12 +635,14 @@ function FullList({
 /** A series' cover and title; opening it shows its chapters. */
 function Card({
   series,
+  detail,
   onShelf = false,
   busy,
   onOpen,
   onRemove,
 }: {
   series: SeriesLink
+  detail?: string
   onShelf?: boolean
   busy: boolean
   onOpen: () => void
@@ -452,6 +659,9 @@ function Card({
       >
         <Cover series={series.url} url={series.cover} className='aspect-[3/4] w-full rounded-md' />
         <span className='mt-1.5 line-clamp-2 text-[10px] leading-[13px]'>{series.title}</span>
+        {detail && (
+          <span className='mt-0.5 block truncate text-[9px] text-muted-foreground'>{detail}</span>
+        )}
       </button>
       {onShelf && (
         <span className='pointer-events-none absolute top-1 left-1 rounded bg-background/90 px-1 py-px text-[9px] text-foreground'>
@@ -538,6 +748,285 @@ function Empty({ title, description }: { title: string; description?: string }) 
         )}
       </div>
     </div>
+  )
+}
+
+/** A western or catalog site: its name as the cover until its page is
+ * interpreted, which is what opening it does. */
+function SiteCard({
+  name,
+  url,
+  busy,
+  onOpen,
+}: {
+  name: string
+  url: string
+  busy: boolean
+  onOpen: () => void
+}) {
+  return (
+    <li className='w-[104px] shrink-0'>
+      <button
+        type='button'
+        className='block w-full rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60'
+        disabled={busy}
+        onClick={onOpen}
+      >
+        <span className='grid aspect-[3/4] w-full place-items-center rounded-md bg-muted px-2 text-center text-[13px] font-semibold text-muted-foreground'>
+          {name}
+        </span>
+        <span className='mt-1.5 line-clamp-2 text-[10px] leading-[13px]'>{name}</span>
+        <span className='mt-0.5 block truncate text-[9px] text-muted-foreground'>
+          {new URL(url).hostname.replace(/^www\./, '')}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+/** Adding a page of one's own: paste its address, see what was found on
+ * it with covers, uncheck what is not part of it, and save it. */
+function AddPageDialog({
+  open,
+  onOpenChange,
+  onSave,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onSave: (page: CustomPage) => void
+}) {
+  const { t } = useTranslation()
+  const [url, setUrl] = useState('')
+  const [page, setPage] = useState<CustomPage | null>(null)
+  const [title, setTitle] = useState('')
+  const [kept, setKept] = useState<Set<string>>(new Set())
+  const inspect = useMutation({
+    mutationFn: (address: string) => commands.inspectCustomPage(address),
+    onSuccess: (found) => {
+      setPage(found)
+      setTitle(found.title)
+      setKept(new Set(found.entries.map((entry) => entry.url)))
+    },
+  })
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    const address = url.trim()
+    if (address && !inspect.isPending) inspect.mutate(address)
+  }
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          setPage(null)
+          inspect.reset()
+        }
+        onOpenChange(next)
+      }}
+    >
+      <DialogContent className='sm:max-w-lg'>
+        <DialogHeader>
+          <DialogTitle>{t('gallery.addOwnPage')}</DialogTitle>
+          <DialogDescription>{t('gallery.myPagesHint')}</DialogDescription>
+        </DialogHeader>
+        <form className='flex items-center gap-2' onSubmit={submit}>
+          <Input
+            value={url}
+            onChange={(event) => setUrl(event.target.value)}
+            placeholder='https://…'
+            aria-label={t('gallery.ownPageUrl')}
+            autoComplete='off'
+            spellCheck={false}
+            className='h-8 min-w-0 flex-1 text-[11px]'
+          />
+          <Button
+            type='submit'
+            size='sm'
+            className='h-8 shrink-0 text-[11px]'
+            disabled={inspect.isPending}
+          >
+            {inspect.isPending && <LoaderCircle className='size-3.5 animate-spin' />}
+            {inspect.isPending ? t('gallery.inspecting') : t('gallery.inspect')}
+          </Button>
+        </form>
+        {inspect.isError && <p className='text-[11px] text-destructive'>{String(inspect.error)}</p>}
+        {page && (
+          <>
+            <div className='flex items-center gap-3'>
+              <Cover series={page.url} url={page.cover} />
+              <div className='min-w-0 flex-1'>
+                <Input
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  aria-label={t('gallery.addOwnPage')}
+                  className='h-8 text-[12px]'
+                />
+                <p className='mt-1 truncate text-[10px] text-muted-foreground'>
+                  {new URL(page.url).hostname.replace(/^www\./, '')}
+                  {page.recognized && ` · ${t('gallery.recognized')}`}
+                </p>
+              </div>
+            </div>
+            <p className='text-[11px] text-muted-foreground'>
+              {page.entries.length > 0
+                ? t('gallery.foundEntries', { count: page.entries.length })
+                : t('gallery.noEntries')}
+            </p>
+            {page.entries.length > 0 && (
+              <ScrollArea className='max-h-64' viewportClassName='pr-2'>
+                <ul className='grid gap-1'>
+                  {page.entries.map((entry) => (
+                    <li key={entry.url}>
+                      <label className='flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-foreground/[0.045]'>
+                        <input
+                          type='checkbox'
+                          checked={kept.has(entry.url)}
+                          onChange={(event) =>
+                            setKept((before) => {
+                              const next = new Set(before)
+                              if (event.target.checked) next.add(entry.url)
+                              else next.delete(entry.url)
+                              return next
+                            })
+                          }
+                        />
+                        <Cover series={page.url} url={entry.cover} className='h-10 w-7 rounded' />
+                        <span className='min-w-0 flex-1 truncate text-[11px]'>{entry.title}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </ScrollArea>
+            )}
+          </>
+        )}
+        <DialogFooter>
+          <Button type='button' variant='outline' size='sm' onClick={() => onOpenChange(false)}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            type='button'
+            size='sm'
+            disabled={!page}
+            onClick={() =>
+              page &&
+              onSave({
+                ...page,
+                title: title.trim() || page.title,
+                entries: page.entries.filter((entry) => kept.has(entry.url)),
+              })
+            }
+          >
+            {t('gallery.savePage')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** A page the user added, or a western site just interpreted: its volumes
+ * or chapters with their covers. A recognized site's chapters open in
+ * the reader; any other entry opens on its own page. */
+function CustomView({
+  page,
+  saved,
+  busy,
+  refreshing,
+  reading,
+  onBack,
+  onSave,
+  onRefresh,
+  onRead,
+}: {
+  page: CustomPage
+  saved: boolean
+  busy: boolean
+  refreshing: boolean
+  reading: string | null
+  onBack: () => void
+  onSave: () => void
+  onRefresh: () => void
+  onRead: (url: string) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <header className='flex shrink-0 items-center gap-3 px-5 pt-4 pb-2'>
+        <Button
+          size='icon-sm'
+          variant='ghost'
+          className='size-7 shrink-0 text-muted-foreground hover:text-foreground'
+          aria-label={t('gallery.back')}
+          onClick={onBack}
+        >
+          <ArrowLeft className='size-3.5' />
+        </Button>
+        <Cover series={page.url} url={page.cover} />
+        <div className='min-w-0 flex-1'>
+          <h2 className='truncate text-[13px] font-semibold'>{page.title}</h2>
+          <p className='truncate text-[10px] text-muted-foreground'>
+            {new URL(page.url).hostname.replace(/^www\./, '')} ·{' '}
+            {t('gallery.entries', { count: page.entries.length })}
+            {page.recognized && ` · ${t('gallery.recognized')}`}
+          </p>
+        </div>
+        {!saved && (
+          <Button
+            size='sm'
+            variant='outline'
+            className='h-7 shrink-0 gap-1 px-2 text-[10px]'
+            onClick={onSave}
+          >
+            <Plus className='size-3' />
+            {t('gallery.savePage')}
+          </Button>
+        )}
+        <Button
+          size='sm'
+          variant='ghost'
+          className='h-7 shrink-0 gap-1 px-2 text-[10px] text-muted-foreground hover:text-foreground'
+          disabled={busy}
+          onClick={onRefresh}
+        >
+          <RefreshCw className={cn('size-3', refreshing && 'animate-spin')} />
+          {t('gallery.checkNew')}
+        </Button>
+        <Button
+          size='sm'
+          variant='ghost'
+          className='h-7 shrink-0 gap-1 px-2 text-[10px] text-muted-foreground hover:text-foreground'
+          onClick={() => void openUrl(page.url)}
+        >
+          <ExternalLink className='size-3' />
+          {t('gallery.openBrowser')}
+        </Button>
+      </header>
+      <ScrollArea className='min-h-0 flex-1' viewportClassName='px-5 pb-4'>
+        {page.entries.length === 0 ? (
+          <Empty title={t('gallery.noEntries')} />
+        ) : (
+          <ul
+            aria-label={page.title}
+            className='grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-4'
+          >
+            {page.entries.map((entry) => (
+              <Card
+                key={entry.url}
+                series={{ ...entry, cover: entry.cover ?? page.cover }}
+                busy={busy && page.recognized}
+                onOpen={() => (page.recognized ? onRead(entry.url) : void openUrl(entry.url))}
+              />
+            ))}
+          </ul>
+        )}
+        {reading && (
+          <p className='flex items-center gap-1.5 py-3 text-[10px] text-muted-foreground'>
+            <LoaderCircle className='size-3 animate-spin' /> {t('gallery.searching')}
+          </p>
+        )}
+      </ScrollArea>
+    </>
   )
 }
 

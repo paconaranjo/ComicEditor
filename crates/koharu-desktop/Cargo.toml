@@ -50,6 +50,7 @@ reqwest = { workspace = true }
 rig-agent = { workspace = true }
 rig-core = { workspace = true }
 sanitize-filename = { workspace = true }
+scraper = { workspace = true }
 schemars = { workspace = true }
 sentry = { workspace = true }
 serde = { workspace = true }
