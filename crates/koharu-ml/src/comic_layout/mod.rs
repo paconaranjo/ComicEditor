@@ -303,6 +303,13 @@ mod tests {
         set(&mut boxes, &mut labels, 2, 1, 2.0, [0.75, 0.1, 0.4, 0.1]);
         set(&mut boxes, &mut labels, 3, 4, 5.0, [0.5, 0.5, 0.9, 0.9]);
         set(&mut boxes, &mut labels, 4, 3, -1.0, [0.5, 0.5, 1.0, 1.0]);
+        // The checkpoint's id2label, in order: speech_bubble,
+        // narration_block, sfx_text, frame, then background.
+        assert_eq!(RegionKind::from_class(0), Some(RegionKind::Balloon));
+        assert_eq!(RegionKind::from_class(1), Some(RegionKind::Narration));
+        assert_eq!(RegionKind::from_class(2), Some(RegionKind::Onomatopoeia));
+        assert_eq!(RegionKind::from_class(3), Some(RegionKind::Panel));
+        assert_eq!(RegionKind::from_class(4), None);
         (boxes, labels, masks)
     }
 

@@ -262,6 +262,11 @@ mod tests {
             0.7,
             [200.0, 10.0, 300.0, 40.0],
         );
+        // ogkalu's id2label, in order: bubble, text_bubble, text_free.
+        assert_eq!(TextKind::from_class(0), Some(TextKind::Bubble));
+        assert_eq!(TextKind::from_class(1), Some(TextKind::TextBubble));
+        assert_eq!(TextKind::from_class(2), Some(TextKind::TextFree));
+        assert_eq!(TextKind::from_class(3), None);
         let found = boxes_kept(&labels, &boxes, &scores, 1000, 2000, 0.4);
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].kind, TextKind::TextBubble);
