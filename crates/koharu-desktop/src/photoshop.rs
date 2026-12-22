@@ -1,7 +1,9 @@
-//! The Photoshop bridge: a read-only local HTTP service the UXP panel in
-//! `photoshop-uxp/` talks to. It lists the open project's pages and hands
-//! one page out as the same editable PSD the export writes; nothing comes
-//! back yet, so no edit can arrive from Photoshop in this phase.
+//! The Photoshop bridge: a local HTTP service the UXP panel in
+//! `photoshop-uxp/` talks to. It lists the open project's pages, hands one
+//! page out as the same editable PSD the export writes, and serves each
+//! block's text, style, and frame so the panel can bring ComicEditor's
+//! changes into the PSD open in Photoshop. Nothing comes back yet, so no
+//! edit can arrive from Photoshop in this phase.
 //!
 //! It listens on 127.0.0.1 only. The panel pairs once per ComicEditor run
 //! with the six-digit code Options → Photoshop shows, and gets a session
@@ -19,7 +21,7 @@ use axum::{
     routing::{get, post},
 };
 use koharu_psd::Labels;
-use koharu_scene::{Block, PageId};
+use koharu_scene::{Align, Block, Direction, PageId, Text};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -341,6 +343,50 @@ async fn project(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     .into_response()
 }
 
+/// A translation's style as the panel applies it in Photoshop: the family
+/// by name (the panel finds the installed face), size in page pixels, fill
+/// as 0–255 RGB, and the paragraph values. Span-level marks stay in
+/// ComicEditor; this is the block's base style.
+fn style_json(text: &Text) -> Value {
+    let chars = &text.style.chars;
+    json!({
+        "family": chars.family,
+        "weight": chars.weight,
+        "italic": chars.italic,
+        "size": chars.size,
+        "fill": chars.fill.map(|fill| {
+            fill.0[..3].iter().map(|part| (part.clamp(0.0, 1.0) * 255.0).round() as u8).collect::<Vec<_>>()
+        }),
+        "tracking": chars.tracking,
+        "align": match text.style.align {
+            Some(Align::Start) => Some("start"),
+            Some(Align::Center) => Some("center"),
+            Some(Align::End) => Some("end"),
+            Some(Align::Justify) => Some("justify"),
+            None => None,
+        },
+        "lineHeight": text.style.line_height,
+        "direction": match text.direction {
+            Direction::Horizontal => "horizontal",
+            Direction::Vertical => "vertical",
+        },
+    })
+}
+
+/// Where a translation's frame lies on the page, for the panel to move its
+/// layer by the change since the PSD was opened. Point text has no frame.
+fn frame_json(text: &Text) -> Value {
+    match text.bounds() {
+        Some(bounds) => json!({
+            "x": bounds.x0,
+            "y": bounds.y0,
+            "width": bounds.width(),
+            "height": bounds.height(),
+        }),
+        None => Value::Null,
+    }
+}
+
 fn page_id(raw: &str) -> std::result::Result<PageId, Response> {
     PageId::from_str(raw).map_err(|_| fail(StatusCode::BAD_REQUEST, "página no válida"))
 }
@@ -372,18 +418,24 @@ async fn page(
     let blocks: Vec<Value> = blocks
         .iter()
         .map(|(id, block)| {
+            let locked = project
+                .layer(*id)
+                .map(|layer| layer.locked)
+                .unwrap_or(false);
             json!({
                 "id": id.to_string(),
                 "number": numbering.get(id),
-                "status": status(
-                    block,
-                    project.layer(*id).map(|layer| layer.locked).unwrap_or(false),
-                ),
+                "status": status(block, locked),
+                "approved": block.approved,
+                "doubtful": block.doubtful,
+                "locked": locked,
                 "source": block.source.content.text(),
                 "translation": block
                     .translation
                     .as_ref()
                     .map(|text| text.content.text().to_owned()),
+                "style": block.translation.as_ref().map(style_json),
+                "frame": block.translation.as_ref().map(frame_json),
             })
         })
         .collect();
@@ -411,7 +463,8 @@ async fn thumbnail(
 }
 
 /// The page as the editable PSD the export writes, for the panel to open
-/// in Photoshop. Read-only: saving it there changes nothing here yet.
+/// in Photoshop. Saving it there changes nothing here yet; bringing changes
+/// the other way is the panel applying the page detail to its layers.
 async fn psd(State(app): State<Arc<App>>, headers: HeaderMap, Path(raw): Path<String>) -> Response {
     if let Err(response) = authorized(&app, &headers) {
         return response;
@@ -455,6 +508,22 @@ mod tests {
         assert!(bridge.pair(&code).is_some());
         assert!(bridge.info().paired);
         assert!(bridge.pair(&code).is_none(), "the shown code is spent");
+    }
+
+    #[test]
+    fn a_style_carries_what_photoshop_applies() {
+        let mut text = Text::default();
+        text.style.chars.family = Some("Anime Ace".to_owned());
+        text.style.chars.size = Some(24.0);
+        text.style.chars.fill = Some(koharu_scene::Rgba([1.0, 0.5, 0.0, 1.0]));
+        text.style.align = Some(Align::Center);
+        let style = style_json(&text);
+        assert_eq!(style["family"], "Anime Ace");
+        assert_eq!(style["size"], 24.0);
+        assert_eq!(style["fill"], json!([255, 128, 0]));
+        assert_eq!(style["align"], "center");
+        assert_eq!(style["direction"], "horizontal");
+        assert_eq!(frame_json(&text), Value::Null, "point text has no frame");
     }
 
     #[test]
