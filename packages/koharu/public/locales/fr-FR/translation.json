@@ -466,7 +466,20 @@
       "dataFolderPlaceholder": "Default",
       "privacy": "Confidentialité",
       "crashReports": "Envoyer les rapports d'erreur",
-      "crashReportsDescription": "Désactivé par défaut. Une fois activé, des rapports d'erreur épurés (sans captures d'écran, contenu des pages ni chemins de fichiers) sont envoyés au projet Sentry propre à ComicEditor. L'activation s'applique au redémarrage ; la désactivation arrête l'envoi immédiatement."
+      "crashReportsDescription": "Désactivé par défaut. Une fois activé, des rapports d'erreur épurés (sans captures d'écran, contenu des pages ni chemins de fichiers) sont envoyés au projet Sentry propre à ComicEditor. L'activation s'applique au redémarrage ; la désactivation arrête l'envoi immédiatement.",
+      "labels": {
+        "title": "Visible labels",
+        "description": "Hiding a label only stops it being drawn: its state, filter and search keep working. It is saved in your profile, not in the project.",
+        "numbering": "Numbering 2.1.1",
+        "kind": "Text type (SFX…)",
+        "reset": "Reset labels",
+        "groups": {
+          "status": "Status",
+          "numbering": "Numbering",
+          "kind": "Text type",
+          "warnings": "Warnings"
+        }
+      }
     },
     "backToEditor": "Retour à l’éditeur",
     "canvas": {
@@ -947,5 +960,12 @@
     "later": "Later",
     "open": "Open download",
     "title": "Updates"
+  },
+  "labels": {
+    "hide": "Hide the {{name}} label",
+    "show": "Show the {{name}} label",
+    "hidden": "hidden",
+    "hiddenCount": "Hidden labels ({{count}})",
+    "showAll": "Show all"
   }
 }

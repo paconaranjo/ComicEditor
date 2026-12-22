@@ -466,7 +466,20 @@
       "dataFolderPlaceholder": "Por defecto",
       "privacy": "Privacidad",
       "crashReports": "Enviar informes de errores",
-      "crashReportsDescription": "Desactivado por defecto. Al activarlo se envían informes de error depurados (sin capturas, contenido de páginas ni rutas de archivos) al proyecto de Sentry propio de ComicEditor. Activarlo se aplica al reiniciar; desactivarlo detiene el envío de inmediato."
+      "crashReportsDescription": "Desactivado por defecto. Al activarlo se envían informes de error depurados (sin capturas, contenido de páginas ni rutas de archivos) al proyecto de Sentry propio de ComicEditor. Activarlo se aplica al reiniciar; desactivarlo detiene el envío de inmediato.",
+      "labels": {
+        "title": "Etiquetas visibles",
+        "description": "Ocultar una etiqueta solo deja de dibujarla: su estado, el filtro y la búsqueda siguen funcionando. Se guarda en tu perfil, no en el proyecto.",
+        "numbering": "Numeración 2.1.1",
+        "kind": "Tipo de texto (SFX…)",
+        "reset": "Restablecer etiquetas",
+        "groups": {
+          "status": "Estado",
+          "numbering": "Numeración",
+          "kind": "Tipo de texto",
+          "warnings": "Avisos"
+        }
+      }
     },
     "backToEditor": "Volver al editor",
     "canvas": {
@@ -947,5 +960,12 @@
     "later": "Ahora no",
     "open": "Abrir descarga",
     "title": "Actualizaciones"
+  },
+  "labels": {
+    "hide": "Ocultar la etiqueta {{name}}",
+    "show": "Mostrar la etiqueta {{name}}",
+    "hidden": "oculta",
+    "hiddenCount": "Etiquetas ocultas ({{count}})",
+    "showAll": "Mostrar todas"
   }
 }

@@ -466,7 +466,20 @@
       "dataFolderPlaceholder": "Default",
       "privacy": "隱私",
       "crashReports": "傳送錯誤報告",
-      "crashReportsDescription": "預設關閉。開啟後，經過清理的錯誤報告（不含截圖、頁面內容或檔案路徑）會傳送到 ComicEditor 自己的 Sentry 專案。開啟於重新啟動後生效；關閉會立即停止傳送。"
+      "crashReportsDescription": "預設關閉。開啟後，經過清理的錯誤報告（不含截圖、頁面內容或檔案路徑）會傳送到 ComicEditor 自己的 Sentry 專案。開啟於重新啟動後生效；關閉會立即停止傳送。",
+      "labels": {
+        "title": "Visible labels",
+        "description": "Hiding a label only stops it being drawn: its state, filter and search keep working. It is saved in your profile, not in the project.",
+        "numbering": "Numbering 2.1.1",
+        "kind": "Text type (SFX…)",
+        "reset": "Reset labels",
+        "groups": {
+          "status": "Status",
+          "numbering": "Numbering",
+          "kind": "Text type",
+          "warnings": "Warnings"
+        }
+      }
     },
     "backToEditor": "返回編輯器",
     "canvas": {
@@ -947,5 +960,12 @@
     "later": "Later",
     "open": "Open download",
     "title": "Updates"
+  },
+  "labels": {
+    "hide": "Hide the {{name}} label",
+    "show": "Show the {{name}} label",
+    "hidden": "hidden",
+    "hiddenCount": "Hidden labels ({{count}})",
+    "showAll": "Show all"
   }
 }

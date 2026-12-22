@@ -78,7 +78,11 @@ export function LayersPanel() {
   }, [selected])
 
   const rows = useMemo(() => (page ? layerRows(page.layers) : []), [page])
-  const labels = useMemo(() => (page ? numbering(page.layers) : new Map<LayerId, string>()), [page])
+  const numberingHidden = useKoharuStore((state) => state.hiddenLabels.includes('numbering'))
+  const labels = useMemo(
+    () => (page && !numberingHidden ? numbering(page.layers) : new Map<LayerId, string>()),
+    [page, numberingHidden],
+  )
   const pickedPart = (layer: Layer) =>
     isBlockLayer(layer)
       ? (['cleanup', 'mask'] as const).find((part) => selected.includes(layer[part]?.id ?? ''))

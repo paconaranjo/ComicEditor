@@ -2,7 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query'
 import { defaultRangeExtractor, observeElementRect, useVirtualizer } from '@tanstack/react-virtual'
-import { Check, Languages, MoreHorizontal, Plus, X } from 'lucide-react'
+import { Check, Eye, EyeOff, Languages, MoreHorizontal, Plus, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -24,6 +24,7 @@ import {
   type BlockStatus,
   type TextLayer,
 } from '@/lib/document'
+import { labelDefs, type LabelId } from '@/lib/labels'
 import { pageStoryQuery, queryClient, send, usePageStory, useProject } from '@/lib/queries'
 import {
   deleteLayers,
@@ -203,20 +204,7 @@ export function StoryPanel() {
       <SearchPanel pages={pages} shown={shown} seed={seed} />
       <GlossaryPanel />
       <MemoryPanel pages={pages} />
-      <div className='flex flex-wrap gap-1 px-2 pt-2' aria-label={t('story.title')}>
-        {statusOrder.map((status) => (
-          <button
-            key={status}
-            type='button'
-            aria-pressed={filter === status}
-            title={t('story.review.filter')}
-            className={filter && filter !== status ? 'opacity-40' : undefined}
-            onClick={() => setFilter(filter === status ? null : status)}
-          >
-            <StatusChip status={status} />
-          </button>
-        ))}
-      </div>
+      <StatusLegend filter={filter} onFilter={setFilter} />
       <ScrollArea
         className='min-h-0 flex-1'
         viewportClassName='p-1'
@@ -270,6 +258,91 @@ function useShowPage() {
       return commands.show(page, null)
     },
   })
+}
+
+/** The status legend and filter. Each label carries an eye in the app's icon
+ * style to hide it here, in the rows and wherever it shows; a hidden label
+ * whose filter is active still shows, marked hidden, so the filter is never
+ * a mystery. Hidden labels are recovered from the discreet button beside. */
+function StatusLegend({
+  filter,
+  onFilter,
+}: {
+  filter: BlockStatus | null
+  onFilter: (filter: BlockStatus | null) => void
+}) {
+  const { t } = useTranslation()
+  const hidden = useKoharuStore((state) => state.hiddenLabels)
+  const toggle = useKoharuStore((state) => state.toggleLabel)
+  const showAll = useKoharuStore((state) => state.showAllLabels)
+  const hiddenDefs = labelDefs.filter((def) => hidden.includes(def.id))
+  return (
+    <div className='flex flex-wrap items-center gap-1 px-2 pt-2' aria-label={t('story.title')}>
+      {statusOrder
+        .filter((status) => !hidden.includes(`status.${status}`) || filter === status)
+        .map((status) => {
+          const id: LabelId = `status.${status}`
+          const isHidden = hidden.includes(id)
+          return (
+            <span key={status} className='inline-flex items-center gap-0.5'>
+              <button
+                type='button'
+                aria-pressed={filter === status}
+                title={t('story.review.filter')}
+                className={filter && filter !== status ? 'opacity-40' : undefined}
+                onClick={() => onFilter(filter === status ? null : status)}
+              >
+                <StatusChip status={status} />
+              </button>
+              {isHidden && (
+                <span className='text-[8px] text-muted-foreground uppercase'>
+                  {t('labels.hidden')}
+                </span>
+              )}
+              <button
+                type='button'
+                aria-label={t(isHidden ? 'labels.show' : 'labels.hide', {
+                  name: t(`story.status.${status}`),
+                })}
+                title={t(isHidden ? 'labels.show' : 'labels.hide', {
+                  name: t(`story.status.${status}`),
+                })}
+                className='rounded-full p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground'
+                onClick={() => toggle(id)}
+              >
+                {isHidden ? <EyeOff className='size-3' /> : <Eye className='size-3' />}
+              </button>
+            </span>
+          )
+        })}
+      {hiddenDefs.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                type='button'
+                variant='ghost'
+                size='xs'
+                className='h-5 px-1.5 text-[9px] text-muted-foreground'
+              />
+            }
+          >
+            <EyeOff className='size-3' />
+            {t('labels.hiddenCount', { count: hiddenDefs.length })}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='start' className='w-auto min-w-36'>
+            {hiddenDefs.map((def) => (
+              <DropdownMenuItem key={def.id} onClick={() => toggle(def.id)}>
+                <EyeOff className='size-3 text-muted-foreground' />
+                <span className='text-muted-foreground'>{t(def.nameKey)}</span>
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuItem onClick={showAll}>{t('labels.showAll')}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  )
 }
 
 /** A page's heading, which shows the page, and its texts, read when the list first reaches it. */
@@ -451,6 +524,7 @@ function StoryText({
     state.selectedLayers.some((selected) => ids.includes(selected)),
   )
   const setStoryHover = useKoharuStore((state) => state.setStoryHover)
+  const hiddenLabels = useKoharuStore((state) => state.hiddenLabels)
   const show = useShowPage()
 
   const focus = () => {
@@ -495,7 +569,11 @@ function StoryText({
       onPointerLeave={() => setStoryHover(null)}
     >
       <div className='flex flex-col items-center gap-1'>
-        <ReadingNumber number={number} sfx={isBlockLayer(layer) && layer.role === 'sfx'} />
+        {hiddenLabels.includes('numbering') ? (
+          <span aria-hidden className='h-4 min-w-4' />
+        ) : (
+          <ReadingNumber number={number} sfx={isBlockLayer(layer) && layer.role === 'sfx'} />
+        )}
         {isBlockLayer(layer) && (
           <Tooltip>
             <TooltipTrigger
@@ -557,8 +635,10 @@ function StoryText({
         {isBlockLayer(layer) ? (
           <>
             <div className='flex flex-wrap items-center gap-1 px-0.5'>
-              <StatusChip status={blockStatus(layer, locked)} />
-              {kind && (
+              {!hiddenLabels.includes(`status.${blockStatus(layer, locked)}`) && (
+                <StatusChip status={blockStatus(layer, locked)} />
+              )}
+              {kind && !hiddenLabels.includes('kind') && (
                 <span className='text-[8px] font-medium tracking-[0.06em] text-muted-foreground uppercase'>
                   {kind}
                 </span>
@@ -610,17 +690,19 @@ function StoryText({
               >
                 {t('story.status.doubtful')}
               </Button>
-              {issues.map((issue) => (
-                <button
-                  key={issue}
-                  type='button'
-                  title={t('story.search.title')}
-                  className='inline-flex items-center rounded-full border border-amber-500/50 bg-amber-500/10 px-1.5 py-px text-[9px] leading-3 font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-200'
-                  onClick={() => onIssue(plainText(layer.source))}
-                >
-                  {t(`story.review.issue.${issue}`)}
-                </button>
-              ))}
+              {issues
+                .filter((issue) => !hiddenLabels.includes(`issue.${issue}`))
+                .map((issue) => (
+                  <button
+                    key={issue}
+                    type='button'
+                    title={t('story.search.title')}
+                    className='inline-flex items-center rounded-full border border-amber-500/50 bg-amber-500/10 px-1.5 py-px text-[9px] leading-3 font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-200'
+                    onClick={() => onIssue(plainText(layer.source))}
+                  >
+                    {t(`story.review.issue.${issue}`)}
+                  </button>
+                ))}
               <Button
                 type='button'
                 variant='ghost'

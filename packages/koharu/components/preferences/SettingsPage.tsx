@@ -38,6 +38,7 @@ import {
 import { ProviderPreferences } from '@/components/preferences/ProviderPreferences'
 import { TypesettingPreferences } from '@/components/preferences/TypesettingPreferences'
 import { nativeNames } from '@/lib/i18n'
+import { labelDefs, labelGroups } from '@/lib/labels'
 import {
   modelsKey,
   preferencesKey,
@@ -295,6 +296,7 @@ function AppearancePreferences({
           />
         </PreferenceRow>
       </PreferenceSection>
+      <VisibleLabelsPreferences />
       {crashReportsConfigured && (
         <PreferenceSection title={t('settings.appearance.privacy')}>
           <PreferenceRow
@@ -310,6 +312,57 @@ function AppearancePreferences({
         </PreferenceSection>
       )}
     </PreferencePage>
+  )
+}
+
+/** Every hideable label by group, with a switch per label and per group.
+ * Hiding only stops the label being drawn; its state, filter and search keep
+ * working, and the choice is this profile's, never the project's. */
+function VisibleLabelsPreferences() {
+  const { t } = useTranslation()
+  const hidden = useKoharuStore((state) => state.hiddenLabels)
+  const toggle = useKoharuStore((state) => state.toggleLabel)
+  const showAll = useKoharuStore((state) => state.showAllLabels)
+  return (
+    <PreferenceSection
+      title={t('settings.appearance.labels.title')}
+      description={t('settings.appearance.labels.description')}
+    >
+      {labelGroups.map((group) => {
+        const defs = labelDefs.filter((def) => def.group === group)
+        const allVisible = defs.every((def) => !hidden.includes(def.id))
+        return (
+          <div key={group} className='grid gap-1'>
+            <PreferenceRow title={t(`settings.appearance.labels.groups.${group}`)}>
+              <Switch
+                aria-label={t(`settings.appearance.labels.groups.${group}`)}
+                checked={allVisible}
+                onCheckedChange={(visible) => {
+                  for (const def of defs) {
+                    if (hidden.includes(def.id) === visible) toggle(def.id)
+                  }
+                }}
+              />
+            </PreferenceRow>
+            {defs.length > 1 &&
+              defs.map((def) => (
+                <PreferenceRow key={def.id} title={t(def.nameKey)}>
+                  <Switch
+                    aria-label={t(def.nameKey)}
+                    checked={!hidden.includes(def.id)}
+                    onCheckedChange={() => toggle(def.id)}
+                  />
+                </PreferenceRow>
+              ))}
+          </div>
+        )
+      })}
+      <PreferenceRow title={t('settings.appearance.labels.reset')}>
+        <Button type='button' variant='outline' size='xs' onClick={showAll}>
+          {t('settings.appearance.labels.reset')}
+        </Button>
+      </PreferenceRow>
+    </PreferenceSection>
   )
 }
 

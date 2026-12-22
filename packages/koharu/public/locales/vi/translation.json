@@ -466,7 +466,20 @@
       "dataFolderPlaceholder": "Default",
       "privacy": "Quyền riêng tư",
       "crashReports": "Gửi báo cáo lỗi",
-      "crashReportsDescription": "Tắt theo mặc định. Khi bật, báo cáo lỗi đã lọc (không ảnh chụp màn hình, nội dung trang hay đường dẫn tệp) được gửi tới dự án Sentry riêng của ComicEditor. Bật có hiệu lực khi khởi động lại; tắt sẽ dừng gửi ngay lập tức."
+      "crashReportsDescription": "Tắt theo mặc định. Khi bật, báo cáo lỗi đã lọc (không ảnh chụp màn hình, nội dung trang hay đường dẫn tệp) được gửi tới dự án Sentry riêng của ComicEditor. Bật có hiệu lực khi khởi động lại; tắt sẽ dừng gửi ngay lập tức.",
+      "labels": {
+        "title": "Visible labels",
+        "description": "Hiding a label only stops it being drawn: its state, filter and search keep working. It is saved in your profile, not in the project.",
+        "numbering": "Numbering 2.1.1",
+        "kind": "Text type (SFX…)",
+        "reset": "Reset labels",
+        "groups": {
+          "status": "Status",
+          "numbering": "Numbering",
+          "kind": "Text type",
+          "warnings": "Warnings"
+        }
+      }
     },
     "backToEditor": "Về trình biên tập",
     "canvas": {
@@ -947,5 +960,12 @@
     "later": "Later",
     "open": "Open download",
     "title": "Updates"
+  },
+  "labels": {
+    "hide": "Hide the {{name}} label",
+    "show": "Show the {{name}} label",
+    "hidden": "hidden",
+    "hiddenCount": "Hidden labels ({{count}})",
+    "showAll": "Show all"
   }
 }
