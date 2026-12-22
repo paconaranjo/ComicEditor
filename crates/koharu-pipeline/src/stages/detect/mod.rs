@@ -8,10 +8,11 @@ mod tree;
 
 use std::collections::BTreeMap;
 
-use koharu_ml::comic_layout::RegionKind;
+use koharu_ml::comic_layout::{RegionKind, overlap};
 use koharu_ml::koharu_layout_highres::{
     Layout, Options, ReadingOrder as LayoutReadingOrder, Typography,
 };
+use koharu_ml::ogkalu::TextKind;
 use koharu_ml::yuzumarker_font_detection::Kernel;
 use koharu_scene::{Content, Layer, Op, PageId, Project, locked_inside};
 use kurbo::Rect;
@@ -130,7 +131,7 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
     let (run, shown) = (member.run, member.page);
     let (scan, detected) = task
         .inference(&[member], move |models| {
-            let (detector, shadow, _) = models.get(&loading, |device| {
+            let (detector, shadow, text, _) = models.get(&loading, |device| {
                 model::load(config.model, config.style, device)
             })?;
             let detected = detector.inference(&scan, &options)?;
@@ -140,7 +141,7 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
             if let Some(shadow) = shadow {
                 let regions = shadow.inference(&scan)?;
                 let count = |kind| regions.iter().filter(|region| region.kind == kind).count();
-                let summary = format!(
+                let mut summary = format!(
                     "occidental en sombra · {} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas",
                     shadow.provider(),
                     count(RegionKind::Balloon),
@@ -148,6 +149,65 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
                     count(RegionKind::Onomatopoeia),
                     count(RegionKind::Panel),
                 );
+                // Occidental Completo: ogkalu adds the text, and the
+                // summary says how the two western models agree —
+                // bubbles both found, and texts sitting in a balloon
+                // or narration block of the layout model.
+                if let Some(text) = text {
+                    let boxes = text.inference(&scan)?;
+                    let texts = |kind| boxes.iter().filter(|found| found.kind == kind).count();
+                    let containers: Vec<_> = regions
+                        .iter()
+                        .filter(|region| {
+                            matches!(region.kind, RegionKind::Balloon | RegionKind::Narration)
+                        })
+                        .collect();
+                    let agreed = boxes
+                        .iter()
+                        .filter(|found| found.kind == TextKind::Bubble)
+                        .filter(|found| {
+                            containers
+                                .iter()
+                                .any(|region| overlap(region.bbox, found.bbox) > 0.5)
+                        })
+                        .count();
+                    let inside = boxes
+                        .iter()
+                        .filter(|found| found.kind != TextKind::Bubble)
+                        .filter(|found| {
+                            let center = [
+                                (found.bbox[0] + found.bbox[2]) / 2.0,
+                                (found.bbox[1] + found.bbox[3]) / 2.0,
+                            ];
+                            containers.iter().any(|region| {
+                                center[0] >= region.bbox[0]
+                                    && center[0] <= region.bbox[2]
+                                    && center[1] >= region.bbox[1]
+                                    && center[1] <= region.bbox[3]
+                            })
+                        })
+                        .count();
+                    summary = format!(
+                        "Occidental Completo en sombra · {} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas · {} textos en globo · {} textos libres · {} globos de acuerdo · {} textos dentro",
+                        shadow.provider(),
+                        count(RegionKind::Balloon),
+                        count(RegionKind::Narration),
+                        count(RegionKind::Onomatopoeia),
+                        count(RegionKind::Panel),
+                        texts(TextKind::TextBubble),
+                        texts(TextKind::TextFree),
+                        agreed,
+                        inside,
+                    );
+                    for found in &boxes {
+                        tracing::info!(
+                            kind = found.kind.label(),
+                            score = found.score,
+                            bbox = ?found.bbox,
+                            "shadow text"
+                        );
+                    }
+                }
                 tracing::info!("{summary}");
                 for region in &regions {
                     tracing::info!(
@@ -195,7 +255,7 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
         None => vec![None; letterings],
         Some(crops) => {
             task.inference(&[member], move |models| {
-                let (_, _, fonts) = models.get(&key, |device| {
+                let (_, _, _, fonts) = models.get(&key, |device| {
                     model::load(config.model, config.style, device)
                 })?;
                 let fonts = fonts.as_ref().expect("reading fonts loads the font model");

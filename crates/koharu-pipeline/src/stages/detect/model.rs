@@ -1,5 +1,6 @@
 use koharu_ml::comic_layout::ComicLayout;
 use koharu_ml::koharu_layout_highres::KoharuLayoutHighres;
+use koharu_ml::ogkalu::Ogkalu;
 use koharu_ml::yuzumarker_font_detection::YuzuMarkerFontDetection;
 use koharu_runtime::Device;
 use serde::{Deserialize, Serialize};
@@ -22,12 +23,26 @@ pub enum Detector {
     /// academic and non-commercial only, which the selector says.
     #[strum(to_string = "Koharu + occidental en sombra (no comercial)")]
     KoharuWesternShadow,
+    /// The western layout model plus ogkalu's text boxes — together
+    /// they cover balloons, narration, sound effects, panels, and
+    /// text — still in shadow beside Koharu while the fusion is
+    /// compared on western pages. The layout model's weights are
+    /// academic and non-commercial only, which the selector says;
+    /// ogkalu's are Apache-2.0.
+    #[strum(to_string = "Occidental Completo (sombra, no comercial)")]
+    OccidentalCompleto,
 }
 
 impl Detector {
     /// Whether the western layout model also runs, in shadow.
     pub(super) fn shadow(self) -> bool {
-        matches!(self, Self::KoharuWesternShadow)
+        matches!(self, Self::KoharuWesternShadow | Self::OccidentalCompleto)
+    }
+
+    /// Whether ogkalu also runs, completing the western layout with
+    /// the text it cannot see.
+    pub(super) fn complete(self) -> bool {
+        matches!(self, Self::OccidentalCompleto)
     }
 }
 
@@ -41,6 +56,7 @@ pub(super) async fn load(
 ) -> anyhow::Result<(
     KoharuLayoutHighres,
     Option<ComicLayout>,
+    Option<Ogkalu>,
     Option<YuzuMarkerFontDetection>,
 )> {
     let layout = KoharuLayoutHighres::load(device).await?;
@@ -48,9 +64,13 @@ pub(super) async fn load(
         true => Some(ComicLayout::load().await?),
         false => None,
     };
+    let text = match model.complete() {
+        true => Some(Ogkalu::load().await?),
+        false => None,
+    };
     let fonts = match style {
         true => Some(YuzuMarkerFontDetection::load(device).await?),
         false => None,
     };
-    Ok((layout, shadow, fonts))
+    Ok((layout, shadow, text, fonts))
 }

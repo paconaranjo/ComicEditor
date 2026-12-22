@@ -94,13 +94,13 @@ impl ComicLayout {
             .resolve([FILE])
             .await
             .context("failed to resolve the western layout model's file")?;
-        if !verified(&path)? {
+        if !verified(&path, SHA256)? {
             // A corrupt store file is fetched once more; a second
             // mismatch fails closed instead of running unknown weights.
             fs_err::remove_file(&path)?;
             let [path] = REPOSITORY.resolve([FILE]).await?;
             ensure!(
-                verified(&path)?,
+                verified(&path, SHA256)?,
                 "the western layout model doesn't match its pinned SHA-256"
             );
             return Self::open(&path);
@@ -170,9 +170,9 @@ impl ComicLayout {
             .try_extract_tensor::<f32>()
             .map_err(|error| anyhow::anyhow!("{error}"))?;
         ensure!(
-            boxes_shape == [1, QUERIES as i64, 4]
-                && labels_shape == [1, QUERIES as i64, CLASSES as i64]
-                && masks_shape == [1, QUERIES as i64, MASK as i64, MASK as i64],
+            **boxes_shape == [1, QUERIES as i64, 4]
+                && **labels_shape == [1, QUERIES as i64, CLASSES as i64]
+                && **masks_shape == [1, QUERIES as i64, MASK as i64, MASK as i64],
             "unexpected western layout output shapes {boxes_shape:?} {labels_shape:?} {masks_shape:?}"
         );
         Ok(regions(
@@ -186,7 +186,7 @@ impl ComicLayout {
     }
 }
 
-fn verified(path: &std::path::Path) -> Result<bool> {
+pub(crate) fn verified(path: &std::path::Path, expected: &str) -> Result<bool> {
     let mut file = fs_err::File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buffer = [0u8; 64 * 1024];
@@ -197,7 +197,7 @@ fn verified(path: &std::path::Path) -> Result<bool> {
         }
         hasher.update(&buffer[..read]);
     }
-    Ok(format!("{:x}", hasher.finalize()) == SHA256)
+    Ok(format!("{:x}", hasher.finalize()) == expected)
 }
 
 /// The kept regions of one inference: each query's best class over the
@@ -266,7 +266,7 @@ fn regions(
 }
 
 /// Intersection over union of two boxes.
-fn overlap(left: [f32; 4], right: [f32; 4]) -> f32 {
+pub fn overlap(left: [f32; 4], right: [f32; 4]) -> f32 {
     let x = (left[2].min(right[2]) - left[0].max(right[0])).max(0.0);
     let y = (left[3].min(right[3]) - left[1].max(right[1])).max(0.0);
     let intersection = x * y;
@@ -289,7 +289,12 @@ mod tests {
         let masks = vec![0.0; QUERIES * MASK * MASK];
         // A balloon, its near-duplicate, a narration block, and a
         // background winner that must not appear.
-        let set = |boxes: &mut [f32], labels: &mut [f32], query, class, logit, bbox| {
+        let set = |boxes: &mut [f32],
+                   labels: &mut [f32],
+                   query: usize,
+                   class: usize,
+                   logit: f32,
+                   bbox: [f32; 4]| {
             boxes[query * 4..query * 4 + 4].copy_from_slice(&bbox);
             labels[query * CLASSES + class] = logit;
         };

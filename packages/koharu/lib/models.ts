@@ -4,6 +4,7 @@ import type { Detector, Inpainter, Model, Recognizer } from '@koharu/ipc/protoco
 export const detectors: Record<Detector, string> = {
   'koharu-layout-highres': 'Koharu Layout HighRes',
   'koharu-western-shadow': 'Koharu + occidental en sombra (no comercial)',
+  'occidental-completo': 'Occidental Completo (sombra, no comercial)',
 }
 
 export const recognizers: Record<Recognizer, string> = {

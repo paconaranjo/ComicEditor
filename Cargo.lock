@@ -5475,7 +5475,6 @@ dependencies = [
  "rig-core",
  "sanitize-filename",
  "schemars",
- "scraper",
  "sentry",
  "serde",
  "serde_json",
