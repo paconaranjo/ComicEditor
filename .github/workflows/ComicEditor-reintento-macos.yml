@@ -1,0 +1,113 @@
+name: Reintento macOS (cola)
+
+# Reintenta SOLO el job de macOS de «Build» cuando GitHub lo cancela en
+# cola sin asignarle runner (anotación «The job was not acquired by Runner
+# of type hosted even after multiple attempts»). Nunca reintenta fallos de
+# código, cancelaciones manuales ni commits ya sustituidos, y como máximo
+# dos veces por corrida. No repite los builds de Windows/Ubuntu.
+on:
+  workflow_run:
+    workflows: ['Build']
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reintento-macos-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  reintentar:
+    name: Reintentar macOS si no tuvo runner
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' ||
+      github.event.workflow_run.conclusion == 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      RUN_EVENT: ${{ github.event.workflow_run.event }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: Comprobar la causa y reintentar solo macOS
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Máximo dos reintentos automáticos: intento 1 -> 2 -> 3.
+          if [ "$RUN_ATTEMPT" -ge 3 ]; then
+            echo "Corrida $RUN_ID, intento $RUN_ATTEMPT: límite alcanzado, no se reintenta."
+            exit 0
+          fi
+
+          jobs_json="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100")"
+
+          # El job de macOS de Build (matriz macos-latest).
+          mac_job="$(jq -c '[.jobs[] | select(.labels | index("macos-latest"))] | first // empty' <<<"$jobs_json")"
+          if [ -z "$mac_job" ]; then
+            echo "La corrida no tiene job macos-latest; no se reintenta."
+            exit 0
+          fi
+
+          # Si cualquier otro job no pasó, es un fallo real: no ocultar nada.
+          otros_malos="$(jq '[.jobs[] | select((.labels | index("macos-latest")) | not)
+            | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")] | length' <<<"$jobs_json")"
+          if [ "$otros_malos" -ne 0 ]; then
+            echo "Hay $otros_malos job(s) no-macOS sin pasar; no se reintenta."
+            exit 0
+          fi
+
+          # Firma del runner no adquirido: cancelado, sin runner y sin pasos.
+          if ! jq -e '.conclusion == "cancelled" and .runner_id == 0 and (.steps | length) == 0' <<<"$mac_job" >/dev/null; then
+            echo "El job macOS no tiene la firma de runner no adquirido; no se reintenta."
+            jq -c '{name, conclusion, runner_id, steps: (.steps | length)}' <<<"$mac_job"
+            exit 0
+          fi
+
+          # Y la anotación exacta de GitHub en su check run. Sin ella podría
+          # ser una cancelación manual o por concurrencia: no se reintenta.
+          check_run_id="$(jq -r '.check_run_url | split("/") | last' <<<"$mac_job")"
+          if ! gh api "repos/$REPO/check-runs/$check_run_id/annotations" \
+              | jq -e 'any(.[]; .message | contains("The job was not acquired by Runner of type hosted even after multiple attempts"))' >/dev/null; then
+            echo "Sin la anotación de runner no adquirido; no se reintenta."
+            exit 0
+          fi
+
+          # No reintentar commits obsoletos: el PR debe seguir abierto con
+          # este mismo head, o la rama debe seguir apuntando a este commit.
+          sigue_vigente() {
+            if [ "$RUN_EVENT" = "pull_request" ]; then
+              gh api "repos/$REPO/commits/$HEAD_SHA/pulls" \
+                | jq -e --arg sha "$HEAD_SHA" 'any(.[]; .state == "open" and .head.sha == $sha)' >/dev/null
+            else
+              [ "$(gh api "repos/$REPO/branches/$HEAD_BRANCH" --jq '.commit.sha')" = "$HEAD_SHA" ]
+            fi
+          }
+          if ! sigue_vigente; then
+            echo "El commit $HEAD_SHA ya no es el vigente; no se reintenta."
+            exit 0
+          fi
+
+          job_id="$(jq -r '.id' <<<"$mac_job")"
+          echo "macOS cancelado en cola sin runner (corrida $RUN_ID, intento $RUN_ATTEMPT)."
+          echo "Esperando 5 minutos para dar aire a la cola de macOS…"
+          sleep 300
+
+          if ! sigue_vigente; then
+            echo "El commit dejó de ser el vigente durante la espera; no se reintenta."
+            exit 0
+          fi
+
+          # Re-ejecuta solo ese job (y sus dependientes, si los hubiera).
+          gh api --method POST "repos/$REPO/actions/jobs/$job_id/rerun"
+          echo "Reintento lanzado: job macOS $job_id de la corrida $RUN_ID."
