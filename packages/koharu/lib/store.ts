@@ -3,6 +3,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+import type { LabelId } from '@/lib/labels'
+import { toggleLabel } from '@/lib/labels'
 import type { Keys } from '@/lib/shortcuts'
 import type {
   Bounds,
@@ -143,6 +145,9 @@ interface KoharuStore {
   galleryOpen: boolean
   /** The agent's custom name, as Settings → Appearance sets it; empty keeps the default. */
   agentName: string
+  /** Interface labels the user hid (status chips, numbering, warnings); a view
+   * preference of this profile, never part of the project. */
+  hiddenLabels: LabelId[]
   /** Whether the main window reads the open project, not edits it. */
   reading: boolean
   /** How far an extension's chapter loading into the open project went. */
@@ -164,6 +169,8 @@ interface KoharuStore {
   setHistoryOpen: (open: boolean) => void
   setGalleryOpen: (open: boolean) => void
   setAgentName: (name: string) => void
+  toggleLabel: (id: LabelId) => void
+  showAllLabels: () => void
   setReading: (reading: boolean) => void
   selectLayers: (layers: LayerId[]) => void
   setTool: (tool: CanvasTool) => void
@@ -211,6 +218,7 @@ export const useKoharuStore = create<KoharuStore>()(
       historyOpen: false,
       galleryOpen: false,
       agentName: '',
+      hiddenLabels: [],
       reading: false,
       loading: null,
       selectPages: (selectedPages) => set({ selectedPages: [...new Set(selectedPages)] }),
@@ -231,6 +239,8 @@ export const useKoharuStore = create<KoharuStore>()(
       setHistoryOpen: (historyOpen) => set({ historyOpen }),
       setGalleryOpen: (galleryOpen) => set({ galleryOpen }),
       setAgentName: (agentName) => set({ agentName }),
+      toggleLabel: (id) => set((state) => ({ hiddenLabels: toggleLabel(state.hiddenLabels, id) })),
+      showAllLabels: () => set({ hiddenLabels: [] }),
       setReading: (reading) => set({ reading }),
       selectLayers: (selectedLayers) => set({ selectedLayers: [...new Set(selectedLayers)] }),
       setTool: (tool) => set({ tool }),
@@ -270,6 +280,7 @@ export const useKoharuStore = create<KoharuStore>()(
         processingStages,
         galleryOpen,
         agentName,
+        hiddenLabels,
       }) => ({
         tool,
         brush,
@@ -285,6 +296,7 @@ export const useKoharuStore = create<KoharuStore>()(
         processingStages,
         galleryOpen,
         agentName,
+        hiddenLabels,
       }),
     },
   ),
