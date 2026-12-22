@@ -1,6 +1,7 @@
 'use client'
 
 import { DndContext, PointerSensor, useDraggable, useSensor, useSensors } from '@dnd-kit/core'
+import type { TFunction } from 'i18next'
 import { History, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -92,9 +93,7 @@ function Window({ history, offset }: { history: Steps; offset: { x: number; y: n
                 className='w-full truncate rounded-md px-2 py-1 text-left text-[11px] hover:bg-foreground/[0.05] data-[current=true]:bg-accent data-[current=true]:font-medium data-[undone=true]:text-muted-foreground'
                 onClick={() => step !== history.current && send(commands.goTo, step)}
               >
-                {step === 0
-                  ? t('history.opened')
-                  : t(`history.steps.${label}`, { defaultValue: label })}
+                {step === 0 ? t('history.opened') : stepLabel(label, t)}
               </button>
             </li>
           ))}
@@ -102,4 +101,20 @@ function Window({ history, offset }: { history: Steps; offset: { x: number; y: n
       </ScrollArea>
     </section>
   )
+}
+
+/** A pipeline step's label carries its page (`inpaint@3`), so History tells
+ * one page's stage from another's; other steps are just their key. */
+function stepLabel(label: string, t: TFunction) {
+  const at = label.lastIndexOf('@')
+  const page = at > 0 ? Number(label.slice(at + 1)) : NaN
+  if (!Number.isInteger(page) || page < 1) {
+    return t(`history.steps.${label}`, { defaultValue: label })
+  }
+  const stage = label.slice(0, at)
+  return t('history.stagePage', {
+    stage: t(`history.steps.${stage}`, { defaultValue: stage }),
+    page,
+    defaultValue: `${stage} · ${page}`,
+  })
 }

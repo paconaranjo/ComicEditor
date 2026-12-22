@@ -151,6 +151,7 @@
   "history": {
     "close": "작업 내역 닫기",
     "opened": "열었을 때",
+    "stagePage": "{{stage}} · page {{page}}",
     "steps": {
       "add_layer": "새 레이어",
       "add_text": "텍스트 추가",

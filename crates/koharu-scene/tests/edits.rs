@@ -371,16 +371,16 @@ fn going_to_a_step_moves_through_every_step_between() {
 fn history_keeps_the_most_recent_steps() {
     let (_dir, mut session, page) = session();
     let group = add(&mut session, page, None, json!({"kind": "group"}));
-    for index in 0..30 {
+    for index in 0..130 {
         update(&mut session, group, json!({"name": index.to_string()})).expect("a rename");
     }
     let history = session.history();
-    assert_eq!((history.steps.len(), history.current), (20, 20));
+    assert_eq!((history.steps.len(), history.current), (100, 100));
     session.go_to(0).expect("a jump");
     assert_eq!(
         layer(&session, group).name,
-        "9",
-        "the oldest kept step renamed it to 10"
+        "29",
+        "the oldest kept step renamed it to 30"
     );
 }
 
