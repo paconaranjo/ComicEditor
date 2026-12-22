@@ -192,6 +192,7 @@
       "move_page": "Mover página",
       "paint": "Pintar",
       "perspective": "Perspectiva",
+      "photoshop_send": "Enviar desde Photoshop",
       "recognize": "OCR",
       "resize": "Cambiar tamaño",
       "restore": "Restaurar",
@@ -716,7 +717,7 @@
     },
     "photoshop": {
       "title": "Photoshop",
-      "description": "El panel de ComicEditor dentro de Photoshop: lista las páginas del proyecto abierto y abre cada una como PSD editable. Todo ocurre en este equipo, sin nube.",
+      "description": "El panel de ComicEditor dentro de Photoshop: lista las páginas del proyecto abierto, abre cada una como PSD editable y trae y envía los cambios de textos, estilos y posición. Todo ocurre en este equipo, sin nube.",
       "bridge": "Puente local",
       "code": "Código de emparejamiento",
       "codeDescription": "Escribe este código en el panel de Photoshop la primera vez. Cambia en cuanto un panel se empareja y en cada arranque de ComicEditor.",
