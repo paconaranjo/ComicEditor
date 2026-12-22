@@ -26,29 +26,32 @@ const WEBP_WIDEST: u32 = 16_383;
 #[specta::specta]
 pub async fn get_page_thumbnail(app: State<'_, Arc<App>>, page: PageId) -> Result<Bytes> {
     let app = Arc::clone(&app);
-    Ok(tokio::task::spawn_blocking(move || {
-        let session = app.session()?;
-        let frame = app.renderer.passing().render(&session.lock(), page)?;
-        let area = frame.area();
-        ensure!(!area.is_zero_area(), "the page is empty");
-        // A page wider than `WEBP_WIDEST` at `HEIGHT` shrinks to fit it, as
-        // libwebp can't encode past it. Any other page keeps `HEIGHT` exactly,
-        // which scaling its height by `HEIGHT / height` can round down from.
-        let width = area.width() * f64::from(HEIGHT) / area.height();
-        let shrink = (f64::from(WEBP_WIDEST) / width).min(1.0);
-        let (width, height) = (
-            (width * shrink).max(1.0) as u32,
-            (f64::from(HEIGHT) * shrink).max(1.0) as u32,
-        );
-        let drawn = frame.rasterize_scaled(width * 2, height * 2)?;
-        let image = image::imageops::thumbnail(&drawn, width, height);
-        let encoder = webp::Encoder::from_rgba(image.as_raw(), image.width(), image.height());
-        let encoded = encoder
-            .encode_simple(false, 80.0)
-            .map_err(|error| anyhow!("libwebp failed with {error:?}"))?;
-        Ok(Bytes(encoded.to_vec()))
-    })
-    .await??)
+    Ok(tokio::task::spawn_blocking(move || thumbnail(&app, page).map(Bytes)).await??)
+}
+
+/// The page's thumbnail as WebP, for the pages rail and the Photoshop
+/// panel alike. Drawn on the caller's blocking thread.
+pub(crate) fn thumbnail(app: &App, page: PageId) -> anyhow::Result<Vec<u8>> {
+    let session = app.session()?;
+    let frame = app.renderer.passing().render(&session.lock(), page)?;
+    let area = frame.area();
+    ensure!(!area.is_zero_area(), "the page is empty");
+    // A page wider than `WEBP_WIDEST` at `HEIGHT` shrinks to fit it, as
+    // libwebp can't encode past it. Any other page keeps `HEIGHT` exactly,
+    // which scaling its height by `HEIGHT / height` can round down from.
+    let width = area.width() * f64::from(HEIGHT) / area.height();
+    let shrink = (f64::from(WEBP_WIDEST) / width).min(1.0);
+    let (width, height) = (
+        (width * shrink).max(1.0) as u32,
+        (f64::from(HEIGHT) * shrink).max(1.0) as u32,
+    );
+    let drawn = frame.rasterize_scaled(width * 2, height * 2)?;
+    let image = image::imageops::thumbnail(&drawn, width, height);
+    let encoder = webp::Encoder::from_rgba(image.as_raw(), image.width(), image.height());
+    let encoded = encoder
+        .encode_simple(false, 80.0)
+        .map_err(|error| anyhow!("libwebp failed with {error:?}"))?;
+    Ok(encoded.to_vec())
 }
 
 /// How tall the restoration preview is at most, in pixels: near the page's

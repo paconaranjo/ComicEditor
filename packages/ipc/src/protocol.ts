@@ -104,6 +104,13 @@ export type Balloon = {
   outline: Path
 }
 
+/** What Options → Photoshop shows: where the panel connects, the code it pairs with this run, and whether it already has. */
+export type BridgeInfo = {
+  port: number
+  code: string
+  paired: boolean
+}
+
 export type Blend =
   | 'normal'
   | 'multiply'
@@ -1921,6 +1928,11 @@ export const commands = {
   /** Every GPU the runtime found, best first, once it started on the best, which it does as Koharu launches, or failed to. */
   getHardware: () =>
     runner('get_hardware', (options) => invoke<Gpu[]>('get_hardware', {}, options)),
+  /** Where the Photoshop panel connects and the code it pairs with. */
+  getPhotoshopBridge: () =>
+    runner('get_photoshop_bridge', (options) =>
+      invoke<BridgeInfo>('get_photoshop_bridge', {}, options),
+    ),
   /** The canvas element's rectangle, or none while the interface lays out no canvas element. */
   setViewport: (viewport: Viewport | null) =>
     runner('set_viewport', (options) => invoke<null>('set_viewport', { viewport }, options)),

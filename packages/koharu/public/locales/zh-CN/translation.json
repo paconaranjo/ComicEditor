@@ -624,7 +624,8 @@
       "providers": "提供商",
       "typesetting": "渲染器",
       "fonts": "Fonts",
-      "models": "Models"
+      "models": "Models",
+      "photoshop": "Photoshop"
     },
     "title": "设置",
     "typesetting": {
@@ -676,6 +677,18 @@
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {{name}}? It will download again when needed.",
       "empty": "No model packages downloaded yet."
+    },
+    "photoshop": {
+      "title": "Photoshop",
+      "description": "The ComicEditor panel inside Photoshop: it lists the open project's pages and opens each one as an editable PSD. Everything stays on this machine, with no cloud.",
+      "bridge": "Local bridge",
+      "code": "Pairing code",
+      "codeDescription": "Type this code into the Photoshop panel the first time. It changes as soon as a panel pairs and on every ComicEditor start.",
+      "refresh": "Refresh",
+      "state": "State",
+      "stateDescription": "The panel connects to 127.0.0.1:{{port}}, on this machine only.",
+      "paired": "Panel paired",
+      "unpaired": "Not paired yet"
     }
   },
   "start": {

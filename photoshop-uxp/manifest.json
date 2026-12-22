@@ -1,0 +1,44 @@
+{
+    "entrypoints": [
+        {
+            "id": "comiceditorPanel",
+            "label": {
+                "default": "ComicEditor"
+            },
+            "maximumSize": {
+                "height": 2000,
+                "width": 560
+            },
+            "minimumSize": {
+                "height": 420,
+                "width": 260
+            },
+            "preferredDockedSize": {
+                "height": 640,
+                "width": 320
+            },
+            "preferredFloatingSize": {
+                "height": 680,
+                "width": 340
+            },
+            "type": "panel"
+        }
+    ],
+    "host": {
+        "app": "PS",
+        "minVersion": "23.3.0"
+    },
+    "id": "com.paconaranjo.comiceditor.photoshop",
+    "main": "index.html",
+    "manifestVersion": 5,
+    "name": "ComicEditor",
+    "requiredPermissions": {
+        "localFileSystem": "plugin",
+        "network": {
+            "domains": [
+                "http://127.0.0.1:7879"
+            ]
+        }
+    },
+    "version": "0.1.0"
+}

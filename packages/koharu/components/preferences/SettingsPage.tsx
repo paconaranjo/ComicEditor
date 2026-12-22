@@ -11,6 +11,7 @@ import {
   Monitor,
   Moon,
   Palette,
+  PanelsTopLeft,
   Pencil,
   Sun,
   Type,
@@ -26,6 +27,7 @@ import { GalleryPreferences } from '@/components/preferences/GalleryPreferences'
 import { HardwarePreferences } from '@/components/preferences/HardwarePreferences'
 import { KeyboardPreferences } from '@/components/preferences/KeyboardPreferences'
 import { ModelsPreferences } from '@/components/preferences/ModelsPreferences'
+import { PhotoshopPreferences } from '@/components/preferences/PhotoshopPreferences'
 import { PipelinePreferences } from '@/components/preferences/PipelinePreferences'
 import {
   NumberField,
@@ -64,6 +66,7 @@ const tabs = [
   ['fonts', Type],
   ['models', Boxes],
   ['gallery', Library],
+  ['photoshop', PanelsTopLeft],
 ] as const
 
 export function SettingsPage() {
@@ -176,6 +179,9 @@ export function SettingsPage() {
             </TabsContent>
             <TabsContent value='gallery'>
               <GalleryPreferences />
+            </TabsContent>
+            <TabsContent value='photoshop'>
+              <PhotoshopPreferences />
             </TabsContent>
             <TabsContent value='typesetting'>
               {preferences ? (
