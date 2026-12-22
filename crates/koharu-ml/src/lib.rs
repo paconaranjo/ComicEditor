@@ -3,12 +3,14 @@ mod nn;
 mod torch;
 
 pub mod baberu_ocr;
+pub mod comic_layout;
 pub mod flux3_klein;
 pub mod hayai_ocr;
 pub mod ideogram4_6;
 pub mod koharu_layout_highres;
 pub mod lama;
 pub mod manga_ocr_ar;
+pub mod ogkalu;
 pub mod qwen_image;
 pub mod qwen_image_uncensored;
 pub mod restore;

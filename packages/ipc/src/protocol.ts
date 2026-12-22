@@ -329,7 +329,7 @@ export type Created =
   | { kind: 'layer'; id: LayerId; label: string | null }
 
 /**  The detectors, by id in the section and by name. */
-export type Detector = 'koharu-layout-highres'
+export type Detector = 'koharu-layout-highres' | 'koharu-western-shadow' | 'occidental-completo'
 
 export type DetectorConfig = {
   model?: Detector
