@@ -135,28 +135,28 @@ export function TitleBar() {
 
   /** Opens a prefilled GitHub issue in the ComicEditor repository. */
   const sendFeedback = async () => {
-    const version = await getVersion().catch(() => 'unknown')
+    const version = await getVersion().catch(() => 'desconocida')
     const nav = navigator as Navigator & { userAgentData?: { platform?: string } }
-    const os = nav.userAgentData?.platform ?? navigator.platform ?? 'unknown'
-    const title = '[Feedback] '
+    const os = nav.userAgentData?.platform ?? navigator.platform ?? 'desconocido'
+    const title = '[Comentarios] '
     const body = [
-      '## What happened?',
+      '## ¿Qué pasó?',
       '',
-      '<!-- Describe the problem or suggestion. -->',
+      '<!-- Describe el problema o la sugerencia. -->',
       '',
-      '## Steps to reproduce',
+      '## Pasos para reproducirlo',
       '',
       '1. ',
       '',
-      '## Expected behavior',
+      '## Comportamiento esperado',
       '',
       '',
-      '## Environment',
+      '## Entorno',
       '',
       `- ComicEditor: ${version}`,
-      `- OS: ${os}`,
-      `- User agent: ${navigator.userAgent}`,
-      `- Interface language: ${navigator.language}`,
+      `- Sistema operativo: ${os}`,
+      `- Agente de usuario: ${navigator.userAgent}`,
+      `- Idioma de la interfaz: ${navigator.language}`,
     ].join('\n')
     const params = new URLSearchParams({ title, body })
     await openUrl(`https://github.com/paconaranjo/ComicEditor/issues/new?${params}`)

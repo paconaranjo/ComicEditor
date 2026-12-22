@@ -1,23 +1,23 @@
-name: Task
-description: Track a specific piece of work for Koharu
+name: Tarea
+description: Registra un trabajo concreto para ComicEditor
 type: Task
 
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for contributing. Please search existing issues before submitting a new task.
+        Gracias por contribuir. Busca primero en los issues existentes para no duplicar la tarea.
 
   - type: textarea
     id: description
     attributes:
-      label: Description
-      description: Briefly describe the work and its purpose.
+      label: Descripción
+      description: Describe brevemente el trabajo y su objetivo.
     validations:
       required: true
 
   - type: textarea
     id: context
     attributes:
-      label: Additional context
-      description: Add related issues, references, or other relevant details.
+      label: Contexto adicional
+      description: Añade issues relacionados, referencias u otros detalles.
