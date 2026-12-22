@@ -53,7 +53,7 @@ Además, postproceso anti-bucle y de espacios pegados para todos los reconocedor
 - **Numeración jerárquica viñeta.globo.texto** (por ejemplo `2.1.1`), visible en Capas, Guion, lienzo y PSD; al borrar o mover, renumera sola.
 - **Historia por etapa y página**: cada resultado automático (Restaurar, Detectar, OCR, Traducir, Rellenar) es un paso propio en **Ver → Historia**, nombrado con su página —por ejemplo «Relleno · página 3»—, así un relleno fallido se revierte sin perder la traducción de esa página. Historia guarda los 100 pasos más recientes de la sesión.
 - **Colores de estado** en el panel Guion: OCR rojo, Dudoso ámbar, Pendiente gris, Traducido azul cielo, Protegido morado y Aprobado verde (el único verde).
-- **Exportación PSD por capas** con carpetas numeradas `#2.1.1`, limpieza enmascarada, original oculto y traducción editable, con marcas de aprobado y bloqueado y el diccionario de Photoshop en el idioma de cada capa (la traducción, en el idioma destino).
+- **Exportación PSD por capas** con carpetas numeradas `#2.1.1`, limpieza enmascarada, original oculto y traducción editable, con marcas de aprobado y bloqueado y el diccionario de Photoshop en el idioma de cada capa (la traducción, en el idioma destino), con composición latina de izquierda a derecha para el texto occidental.
 - Favoritos y recomendados por idioma en el selector de modelos, etiquetas ordenadas por flujo de trabajo y nombre personalizado del agente.
 - Modelos locales nuevos de Koharu 0.124–0.126: Sakura 14B v2.0 Beta 1 (**solo uso no comercial**; japonés → chino simplificado) para traducir, y Muse Glimmer 1.5 30B (también su variante sin censura) e Inkling 2 Mini como modelos generales.
 
