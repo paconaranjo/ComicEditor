@@ -65,7 +65,7 @@ export function HardwareStatus() {
                 key={index}
                 className='flex gap-2 border-border/70 not-first:border-t not-first:pt-2.5'
               >
-                {gpu.status.kind === 'running' ? (
+                {gpu.status.kind === 'running' || gpu.status.kind === 'usable' ? (
                   <GpuIcon className='mt-px size-3.5 shrink-0 text-muted-foreground' />
                 ) : (
                   <TriangleAlert className='mt-px size-3.5 shrink-0 text-yellow-500' />
@@ -88,11 +88,9 @@ export function HardwareStatus() {
                       </p>
                     </>
                   ) : (
-                    gpu.status.kind !== 'usable' && (
-                      <p className='break-words text-muted-foreground'>
-                        {describeProblem(gpu.status, t)}
-                      </p>
-                    )
+                    <p className='break-words text-muted-foreground'>
+                      {describeProblem(gpu.status, t)}
+                    </p>
                   )}
                 </div>
               </div>
