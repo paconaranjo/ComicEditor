@@ -7,6 +7,7 @@ mod decoders;
 mod events;
 mod gallery;
 mod library;
+mod photoshop;
 mod profile;
 mod screen;
 mod strip;
@@ -83,6 +84,14 @@ pub fn run(context: tauri::Context<CefRuntime>, files: Vec<PathBuf>) -> Result<(
     // One Tokio runtime: async commands run on the one the pipeline's
     // scheduler runs on.
     tauri::async_runtime::set(tokio::runtime::Handle::current());
+
+    // Beside the launch, as loading the driver's profiles takes a while.
+    #[cfg(windows)]
+    tokio::task::spawn_blocking(|| {
+        if let Err(error) = screen::gsync() {
+            tracing::warn!("failed to turn G-SYNC off for ComicEditor: {error:#}");
+        }
+    });
 
     // Beside the store in Koharu's root, and in the app's local data folder
     // otherwise, which is a per-user install's folder too. That is Tauri's

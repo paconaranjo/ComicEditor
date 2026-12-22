@@ -1,0 +1,469 @@
+//! The Photoshop bridge: a read-only local HTTP service the UXP panel in
+//! `photoshop-uxp/` talks to. It lists the open project's pages and hands
+//! one page out as the same editable PSD the export writes; nothing comes
+//! back yet, so no edit can arrive from Photoshop in this phase.
+//!
+//! It listens on 127.0.0.1 only. The panel pairs once per ComicEditor run
+//! with the six-digit code Options → Photoshop shows, and gets a session
+//! token it sends from then on. Every request must also carry the panel's
+//! own header, which a web page cannot add without a CORS preflight this
+//! service never answers, and a loopback `Host`, as the MCP server asks.
+
+use std::{net::Ipv4Addr, str::FromStr as _, sync::Arc};
+
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use koharu_psd::Labels;
+use koharu_scene::{Block, PageId};
+use parking_lot::Mutex;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use specta::Type;
+use tauri::State as TauriState;
+use uuid::Uuid;
+
+use crate::{app::App, commands};
+
+/// The bridge's port, fixed so the panel's manifest can name the one
+/// address it may reach. The MCP server's is 7878.
+pub const PORT: u16 = 7879;
+
+/// Wrong codes allowed before the code changes under the guesser.
+const MAX_FAILURES: u8 = 5;
+
+/// What Options → Photoshop shows: where the panel connects, the code it
+/// pairs with this run, and whether it already has.
+#[derive(Clone, Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BridgeInfo {
+    pub port: u16,
+    pub code: String,
+    pub paired: bool,
+}
+
+/// The bridge's pairing state for this run.
+#[derive(Default)]
+pub struct Bridge {
+    inner: Mutex<Inner>,
+}
+
+struct Inner {
+    code: String,
+    token: Option<String>,
+    failures: u8,
+}
+
+impl Default for Inner {
+    fn default() -> Self {
+        Self {
+            code: new_code(),
+            token: None,
+            failures: 0,
+        }
+    }
+}
+
+impl Bridge {
+    pub fn info(&self) -> BridgeInfo {
+        let inner = self.inner.lock();
+        BridgeInfo {
+            port: PORT,
+            code: inner.code.clone(),
+            paired: inner.token.is_some(),
+        }
+    }
+
+    /// The session token for the panel that knows `code`, or none. A right
+    /// code changes at once, so the one shown pairs one panel; five wrong
+    /// ones change it too.
+    fn pair(&self, code: &str) -> Option<String> {
+        let mut inner = self.inner.lock();
+        if code == inner.code {
+            let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+            inner.token = Some(token.clone());
+            inner.code = new_code();
+            inner.failures = 0;
+            return Some(token);
+        }
+        inner.failures += 1;
+        if inner.failures >= MAX_FAILURES {
+            inner.code = new_code();
+            inner.failures = 0;
+        }
+        None
+    }
+
+    fn accepts(&self, token: &str) -> bool {
+        self.inner
+            .lock()
+            .token
+            .as_deref()
+            .is_some_and(|held| held == token)
+    }
+}
+
+fn new_code() -> String {
+    let bytes = Uuid::new_v4().into_bytes();
+    let number = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) % 1_000_000;
+    format!("{number:06}")
+}
+
+/// Where the Photoshop panel connects and the code it pairs with.
+#[tauri::command]
+#[specta::specta]
+pub fn get_photoshop_bridge(app: TauriState<'_, Arc<App>>) -> BridgeInfo {
+    app.photoshop.info()
+}
+
+/// Serves the bridge until the app ends. A port already taken is only
+/// logged: the editor works without Photoshop, and Options still shows
+/// the code for the next run.
+pub fn serve(app: Arc<App>) {
+    tauri::async_runtime::spawn(async move {
+        let listener = match tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, PORT)).await {
+            Ok(listener) => listener,
+            Err(error) => {
+                tracing::warn!("couldn't serve the Photoshop bridge on port {PORT}: {error}");
+                return;
+            }
+        };
+        let router = Router::new()
+            .route("/v1/health", get(health))
+            .route("/v1/pair", post(pair))
+            .route("/v1/project", get(project))
+            .route("/v1/pages/{page}", get(page))
+            .route("/v1/pages/{page}/thumbnail", get(thumbnail))
+            .route("/v1/pages/{page}/psd", get(psd))
+            .with_state(app);
+        if let Err(error) = axum::serve(listener, router).await {
+            tracing::warn!("the Photoshop bridge stopped: {error}");
+        }
+    });
+}
+
+type Answer = std::result::Result<Response, Response>;
+
+fn fail(status: StatusCode, message: &str) -> Response {
+    (status, Json(json!({ "error": message }))).into_response()
+}
+
+/// Refuses anything that is not the panel on this machine: a loopback
+/// `Host` and the panel's header, which a browser page cannot send
+/// without a preflight.
+fn guard(headers: &HeaderMap) -> Answer {
+    let host = headers
+        .get(header::HOST)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    if host != format!("127.0.0.1:{PORT}") && host != format!("localhost:{PORT}") {
+        return Err(fail(StatusCode::FORBIDDEN, "host no permitido"));
+    }
+    if headers
+        .get("x-comiceditor-plugin")
+        .and_then(|value| value.to_str().ok())
+        != Some("1")
+    {
+        return Err(fail(StatusCode::FORBIDDEN, "falta la cabecera del panel"));
+    }
+    Ok(Json(json!({})).into_response())
+}
+
+/// `guard`, and the session token pairing gave the panel.
+fn authorized(app: &App, headers: &HeaderMap) -> Answer {
+    guard(headers)?;
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .unwrap_or_default();
+    if !app.photoshop.accepts(token) {
+        return Err(fail(
+            StatusCode::UNAUTHORIZED,
+            "empareja el panel con el código de ComicEditor",
+        ));
+    }
+    Ok(Json(json!({})).into_response())
+}
+
+async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    if let Err(response) = guard(&headers) {
+        return response;
+    }
+    Json(json!({
+        "ok": true,
+        "app": "ComicEditor",
+        "protocol": 1,
+        "paired": app.photoshop.info().paired,
+        "projectOpen": app.project.lock().is_some(),
+    }))
+    .into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pair {
+    code: String,
+}
+
+async fn pair(State(app): State<Arc<App>>, headers: HeaderMap, Json(pair): Json<Pair>) -> Response {
+    if let Err(response) = guard(&headers) {
+        return response;
+    }
+    match app.photoshop.pair(pair.code.trim()) {
+        Some(token) => Json(json!({ "token": token })).into_response(),
+        None => fail(
+            StatusCode::UNAUTHORIZED,
+            "código incorrecto; mira el código actual en ComicEditor",
+        ),
+    }
+}
+
+/// The open project's name and session, or the answer when none is open.
+fn open(app: &App) -> std::result::Result<(String, Arc<Mutex<koharu_scene::Session>>), Response> {
+    app.project
+        .lock()
+        .as_ref()
+        .map(|project| (project.name.clone(), Arc::clone(&project.session)))
+        .ok_or_else(|| fail(StatusCode::CONFLICT, "no hay ningún proyecto abierto"))
+}
+
+/// A block's review state, as the editor's colours name it: approved wins,
+/// then protected, doubtful, translated, and pending without OCR.
+fn status(block: &Block, locked: bool) -> &'static str {
+    let translated = block
+        .translation
+        .as_ref()
+        .is_some_and(|text| !text.content.text().trim().is_empty());
+    if block.approved && translated {
+        "approved"
+    } else if locked {
+        "protected"
+    } else if block.doubtful
+        || (translated
+            && block.translation.as_ref().is_some_and(|text| {
+                text.content.text().trim() == block.source.content.text().trim()
+            }))
+    {
+        "doubtful"
+    } else if translated {
+        "translated"
+    } else if block.source.content.text().trim().is_empty() {
+        "pending"
+    } else {
+        "untranslated"
+    }
+}
+
+/// A page's state from its blocks': the least finished one a reviewer
+/// still has to look at, so the panel's dot never claims more than that.
+fn page_status(statuses: &[&str]) -> &'static str {
+    for wanted in [
+        "untranslated",
+        "doubtful",
+        "pending",
+        "translated",
+        "protected",
+    ] {
+        if statuses.contains(&wanted) {
+            return wanted;
+        }
+    }
+    if statuses.is_empty() {
+        "pending"
+    } else {
+        "approved"
+    }
+}
+
+async fn project(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    if let Err(response) = authorized(&app, &headers) {
+        return response;
+    }
+    let (name, session) = match open(&app) {
+        Ok(open) => open,
+        Err(response) => return response,
+    };
+    let session = session.lock();
+    let project = session.project();
+    let mut pages = Vec::new();
+    for (index, page) in project.pages().enumerate() {
+        let blocks = match project.blocks(page.id) {
+            Ok(blocks) => blocks,
+            Err(error) => return fail(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
+        };
+        let statuses: Vec<&str> = blocks
+            .iter()
+            .map(|(id, block)| {
+                status(
+                    block,
+                    project
+                        .layer(*id)
+                        .map(|layer| layer.locked)
+                        .unwrap_or(false),
+                )
+            })
+            .collect();
+        let count = |wanted: &str| statuses.iter().filter(|held| **held == wanted).count();
+        pages.push(json!({
+            "id": page.id.to_string(),
+            "number": index + 1,
+            "name": page.name,
+            "width": page.size.width,
+            "height": page.size.height,
+            "texts": statuses.len(),
+            "translated": blocks
+                .iter()
+                .filter(|(_, block)| {
+                    block
+                        .translation
+                        .as_ref()
+                        .is_some_and(|text| !text.content.text().trim().is_empty())
+                })
+                .count(),
+            "approved": count("approved"),
+            "doubtful": count("doubtful"),
+            "status": page_status(&statuses),
+        }));
+    }
+    Json(json!({
+        "project": { "id": project.id().to_string(), "name": name },
+        "pages": pages,
+        // Style profiles are defined in ComicEditor and shared from here
+        // once they exist as project data; the panel shows the section
+        // empty until then rather than inventing its own copies.
+        "profiles": [],
+    }))
+    .into_response()
+}
+
+fn page_id(raw: &str) -> std::result::Result<PageId, Response> {
+    PageId::from_str(raw).map_err(|_| fail(StatusCode::BAD_REQUEST, "página no válida"))
+}
+
+/// One page's blocks in reading order, numbered as the editor numbers
+/// them, with the stable id each keeps when the order changes.
+async fn page(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Path(raw): Path<String>,
+) -> Response {
+    if let Err(response) = authorized(&app, &headers) {
+        return response;
+    }
+    let page = match page_id(&raw) {
+        Ok(page) => page,
+        Err(response) => return response,
+    };
+    let (_, session) = match open(&app) {
+        Ok(open) => open,
+        Err(response) => return response,
+    };
+    let session = session.lock();
+    let project = session.project();
+    let (numbering, blocks) = match (project.numbering(page), project.blocks(page)) {
+        (Ok(numbering), Ok(blocks)) => (numbering, blocks),
+        _ => return fail(StatusCode::NOT_FOUND, "esa página no está en el proyecto"),
+    };
+    let blocks: Vec<Value> = blocks
+        .iter()
+        .map(|(id, block)| {
+            json!({
+                "id": id.to_string(),
+                "number": numbering.get(id),
+                "status": status(
+                    block,
+                    project.layer(*id).map(|layer| layer.locked).unwrap_or(false),
+                ),
+                "source": block.source.content.text(),
+                "translation": block
+                    .translation
+                    .as_ref()
+                    .map(|text| text.content.text().to_owned()),
+            })
+        })
+        .collect();
+    Json(json!({ "id": page.to_string(), "blocks": blocks })).into_response()
+}
+
+async fn thumbnail(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Path(raw): Path<String>,
+) -> Response {
+    if let Err(response) = authorized(&app, &headers) {
+        return response;
+    }
+    let page = match page_id(&raw) {
+        Ok(page) => page,
+        Err(response) => return response,
+    };
+    let drawn = tokio::task::spawn_blocking(move || commands::pages::thumbnail(&app, page)).await;
+    match drawn {
+        Ok(Ok(bytes)) => ([(header::CONTENT_TYPE, "image/webp")], bytes).into_response(),
+        Ok(Err(error)) => fail(StatusCode::INTERNAL_SERVER_ERROR, &format!("{error:#}")),
+        Err(error) => fail(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
+    }
+}
+
+/// The page as the editable PSD the export writes, for the panel to open
+/// in Photoshop. Read-only: saving it there changes nothing here yet.
+async fn psd(State(app): State<Arc<App>>, headers: HeaderMap, Path(raw): Path<String>) -> Response {
+    if let Err(response) = authorized(&app, &headers) {
+        return response;
+    }
+    let page = match page_id(&raw) {
+        Ok(page) => page,
+        Err(response) => return response,
+    };
+    let (_, session) = match open(&app) {
+        Ok(open) => open,
+        Err(response) => return response,
+    };
+    let renderer = app.renderer.clone();
+    let written = tokio::task::spawn_blocking(move || {
+        let labels = Labels {
+            background: "Fondo".to_owned(),
+            cleanup: "Limpieza".to_owned(),
+            outline: "Contorno".to_owned(),
+        };
+        koharu_psd::export(&session.lock(), &renderer, page, &labels)
+    })
+    .await;
+    match written {
+        Ok(Ok(bytes)) => {
+            ([(header::CONTENT_TYPE, "image/vnd.adobe.photoshop")], bytes).into_response()
+        }
+        Ok(Err(error)) => fail(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
+        Err(error) => fail(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_code_pairs_once_and_then_changes() {
+        let bridge = Bridge::default();
+        let code = bridge.info().code;
+        assert_eq!(code.len(), 6);
+        assert!(bridge.pair(&code).is_some());
+        assert!(bridge.info().paired);
+        assert!(bridge.pair(&code).is_none(), "the shown code is spent");
+    }
+
+    #[test]
+    fn five_wrong_codes_change_the_code() {
+        let bridge = Bridge::default();
+        let code = bridge.info().code;
+        for _ in 0..MAX_FAILURES {
+            assert!(bridge.pair("xxxxxx").is_none());
+        }
+        assert_ne!(bridge.info().code, code);
+    }
+}

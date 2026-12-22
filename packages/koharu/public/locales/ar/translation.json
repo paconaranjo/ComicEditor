@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} من المراحل",
     "stages": "المراحل",
     "stop": "إيقاف",
-    "stopProcessing": "إيقاف المعالجة"
+    "stopProcessing": "إيقاف المعالجة",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "محاذاة للأسفل",
@@ -281,6 +283,12 @@
     "vertical": "عمودي"
   },
   "layers": {
+    "actions": {
+      "hide": "إخفاء",
+      "lock": "قفل",
+      "show": "إظهار",
+      "unlock": "إلغاء القفل"
+    },
     "delete": "حذف {{name}}",
     "edit": "تعديل {{name}}",
     "empty": "لا توجد طبقات في هذه الصفحة.",
@@ -368,6 +376,8 @@
     "actionsFor": "إجراءات {{page}}",
     "delete": "حذف",
     "deleteDescription": "يؤدي هذا إلى حذف «{{page}}» وطبقاتها. يمكنك التراجع عن ذلك.",
+    "deleteSelectedDescription": "يؤدي هذا إلى حذف الصفحات المحدّدة (العدد: {{count}}) وطبقاتها. يمكنك التراجع عن ذلك.",
+    "deleteSelectedTitle": "حذف الصفحات المحدّدة؟",
     "deleteTitle": "حذف الصفحة؟",
     "emptyDescription": "استورد ملفات صور أو مجلدًا أو أفلتها هنا، أو الصق صورة لإضافة صفحات.",
     "emptyTitle": "لا توجد صفحات بعد",
@@ -614,7 +624,8 @@
       "providers": "المزوّدون",
       "typesetting": "محرك العرض",
       "fonts": "Fonts",
-      "models": "Models"
+      "models": "Models",
+      "photoshop": "Photoshop"
     },
     "title": "الإعدادات",
     "typesetting": {
@@ -666,6 +677,18 @@
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {{name}}? It will download again when needed.",
       "empty": "No model packages downloaded yet."
+    },
+    "photoshop": {
+      "title": "Photoshop",
+      "description": "The ComicEditor panel inside Photoshop: it lists the open project's pages and opens each one as an editable PSD. Everything stays on this machine, with no cloud.",
+      "bridge": "Local bridge",
+      "code": "Pairing code",
+      "codeDescription": "Type this code into the Photoshop panel the first time. It changes as soon as a panel pairs and on every ComicEditor start.",
+      "refresh": "Refresh",
+      "state": "State",
+      "stateDescription": "The panel connects to 127.0.0.1:{{port}}, on this machine only.",
+      "paired": "Panel paired",
+      "unpaired": "Not paired yet"
     }
   },
   "start": {
@@ -725,7 +748,8 @@
       "more": "…و{{count}} أخرى؛ صفِّ لتضييقها.",
       "hint": "تُسجَّل الترجمات المستقرة هنا. السطر المتكرر يعيد استخدام إدخاله؛ عند الاستيراد إدخال واحد في كل سطر: الأصلي، علامة جدولة، الترجمة.",
       "empty": "لا شيء محفوظ بعد. تستقر الترجمات هنا أثناء ترجمة الصفحات وتعيد الأسطر المتكررة استخدامها.",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "البحث والإصلاح",

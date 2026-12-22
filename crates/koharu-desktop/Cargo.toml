@@ -15,6 +15,7 @@ publish.workspace = true
 alphanumeric-sort = { workspace = true }
 anyhow = { workspace = true }
 arboard = { workspace = true }
+axum = { workspace = true }
 avif-decode = { workspace = true }
 bytemuck = { workspace = true }
 cef = { workspace = true }
@@ -70,12 +71,14 @@ tokio-util = { workspace = true }
 tracing = { workspace = true }
 ui-events = { workspace = true }
 url = { workspace = true }
+uuid = { workspace = true }
 webp = { workspace = true }
 wgpu = { workspace = true }
 winit = { workspace = true }
 zip = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
+nvidia-profile = { workspace = true }
 windows = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]

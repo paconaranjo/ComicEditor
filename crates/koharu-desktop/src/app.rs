@@ -30,6 +30,7 @@ use crate::{
     commands::{agent, import},
     events::{self, Event},
     library::Library,
+    photoshop::Bridge,
     screen::{self, Screen},
 };
 
@@ -45,6 +46,8 @@ pub struct App {
     handle: OnceLock<AppHandle<CefRuntime>>,
     /// Set once it listens; serves the open project.
     mcp: OnceLock<McpServer>,
+    /// The Photoshop panel's pairing state for this run.
+    pub photoshop: Arc<Bridge>,
     /// Kept from first use, as X11 serves copied text from the handle that
     /// copied it, and that text goes with the handle unless a clipboard
     /// manager takes it.
@@ -92,6 +95,7 @@ impl App {
             opening: Mutex::new(()),
             handle: OnceLock::new(),
             mcp: OnceLock::new(),
+            photoshop: Arc::default(),
             clipboard: Mutex::new(None),
         }
     }
@@ -147,6 +151,7 @@ impl App {
                 tracing::warn!("the runtime didn't start: {error:#}");
             }
         });
+        crate::photoshop::serve(Arc::clone(self));
         let app = Arc::clone(self);
         tauri::async_runtime::spawn(async move {
             // The `serve` example's port, fixed so a client's configuration

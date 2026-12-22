@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} etapas",
     "stages": "Etapas",
     "stop": "Detener",
-    "stopProcessing": "Detener procesamiento"
+    "stopProcessing": "Detener procesamiento",
+    "transcribeVolume": "Transcribir tomo",
+    "transcribeVolumeDetail": "Proyecto completo: Detectar + OCR, sin traducir"
   },
   "inspector": {
     "alignBottom": "Alinear abajo",
@@ -281,6 +283,12 @@
     "vertical": "Vertical"
   },
   "layers": {
+    "actions": {
+      "hide": "Ocultar",
+      "lock": "Bloquear",
+      "show": "Mostrar",
+      "unlock": "Desbloquear"
+    },
     "delete": "Eliminar {{name}}",
     "edit": "Editar {{name}}",
     "empty": "No hay capas en esta página.",
@@ -368,6 +376,8 @@
     "actionsFor": "Acciones para {{page}}",
     "delete": "Eliminar",
     "deleteDescription": "Esto elimina “{{page}}” y sus capas. Puedes deshacerlo.",
+    "deleteSelectedDescription": "Esto elimina las {{count}} páginas seleccionadas y sus capas. Puedes deshacerlo.",
+    "deleteSelectedTitle": "¿Eliminar las páginas seleccionadas?",
     "deleteTitle": "¿Eliminar página?",
     "emptyDescription": "Importa o arrastra archivos de imagen o una carpeta, o pega una imagen, para añadir páginas.",
     "emptyTitle": "Aún no hay páginas",
@@ -614,7 +624,8 @@
       "providers": "Proveedores",
       "typesetting": "Renderizador",
       "fonts": "Fuentes",
-      "models": "Modelos"
+      "models": "Modelos",
+      "photoshop": "Photoshop"
     },
     "title": "Ajustes",
     "typesetting": {
@@ -666,6 +677,18 @@
       "uninstall": "Desinstalar",
       "uninstallConfirm": "¿Desinstalar {{name}}? Se descargará de nuevo cuando haga falta.",
       "empty": "Aún no hay paquetes de modelos descargados."
+    },
+    "photoshop": {
+      "title": "Photoshop",
+      "description": "El panel de ComicEditor dentro de Photoshop: lista las páginas del proyecto abierto y abre cada una como PSD editable. Todo ocurre en este equipo, sin nube.",
+      "bridge": "Puente local",
+      "code": "Código de emparejamiento",
+      "codeDescription": "Escribe este código en el panel de Photoshop la primera vez. Cambia en cuanto un panel se empareja y en cada arranque de ComicEditor.",
+      "refresh": "Actualizar",
+      "state": "Estado",
+      "stateDescription": "El panel se conecta a 127.0.0.1:{{port}}, solo en este equipo.",
+      "paired": "Panel emparejado",
+      "unpaired": "Sin emparejar todavía"
     }
   },
   "start": {
@@ -725,7 +748,8 @@
       "more": "…y {{count}} más; filtra para acotar.",
       "hint": "Las traducciones asentadas se guardan aquí. Una línea repetida reutiliza su entrada; al importar, cada origen reemplaza su entrada y actualiza los globos sin bloquear. Formato: JSON o una entrada por línea, origen, tabulador, traducción.",
       "empty": "Aún no hay nada guardado. Las traducciones se asientan aquí al traducir páginas y las líneas repetidas las reutilizan.",
-      "imported": "Importado: {{count}} globos actualizados."
+      "imported": "Importado: {{count}} globos actualizados.",
+      "exportTranscript": "Exportar transcripción"
     },
     "search": {
       "title": "Buscar y corregir",

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   blockStatus,
   dropMoves,
+  layerActions,
   layerRows,
   numbering,
   removableLayers,
@@ -15,6 +16,8 @@ import type { Layer } from '@koharu/ipc/protocol'
 function layer(id: string, kind: Layer['kind'], children: Layer[] = []): Layer {
   return { id, kind, visible: true, locked: false, opacity: 1, children } as unknown as Layer
 }
+
+const locked = (layer: Layer): Layer => ({ ...layer, locked: true })
 
 describe('dropMoves', () => {
   it('counts each move after the ones before it, so dragged layers keep their order', () => {
@@ -88,7 +91,6 @@ describe('layerRows', () => {
 
 describe('removableLayers', () => {
   it('leaves what the scene refuses to delete: a lock on the layer, above it, or inside it', () => {
-    const locked = (layer: Layer): Layer => ({ ...layer, locked: true })
     const page = [
       layer('free', 'raster'),
       locked(layer('held', 'raster')),
@@ -222,5 +224,32 @@ describe('numbering', () => {
       direct: '1.1',
     })
     expect(numbering(withoutBalloon).has('a' as never)).toBe(false)
+  })
+})
+
+describe('layerActions', () => {
+  const hidden = (layer: Layer): Layer => ({ ...layer, visible: false })
+
+  it('leaves out what a lock would make the scene refuse the whole edit for', () => {
+    const page = [
+      locked(layer('panel', 'panel', [locked(layer('held', 'block')), layer('inner', 'block')])),
+      layer('balloon', 'balloon', [layer('said', 'block'), hidden(layer('aside', 'block'))]),
+    ]
+    expect(layerActions(page, ['held', 'inner'])).toEqual({
+      blocks: [],
+      show: [],
+      hide: ['held', 'inner'],
+      lock: [],
+      unlock: [],
+      remove: [],
+    })
+    expect(layerActions(page, ['aside', 'said', 'balloon', 'inner', 'held', 'panel'])).toEqual({
+      blocks: ['said', 'aside'],
+      show: ['aside'],
+      hide: ['panel', 'balloon'],
+      lock: ['balloon'],
+      unlock: ['panel', 'held'],
+      remove: ['balloon'],
+    })
   })
 })

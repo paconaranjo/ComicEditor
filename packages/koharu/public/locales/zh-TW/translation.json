@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} 個階段",
     "stages": "階段",
     "stop": "停止",
-    "stopProcessing": "停止處理"
+    "stopProcessing": "停止處理",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "底端對齊",
@@ -281,6 +283,12 @@
     "vertical": "直排"
   },
   "layers": {
+    "actions": {
+      "hide": "隱藏",
+      "lock": "鎖定",
+      "show": "顯示",
+      "unlock": "解鎖"
+    },
     "delete": "刪除 {{name}}",
     "edit": "編輯 {{name}}",
     "empty": "此頁面沒有圖層。",
@@ -368,6 +376,8 @@
     "actionsFor": "{{page}} 的操作",
     "delete": "刪除",
     "deleteDescription": "這將刪除「{{page}}」及其圖層。此操作可以復原。",
+    "deleteSelectedDescription": "這將刪除選取的 {{count}} 個頁面及其圖層。此操作可以復原。",
+    "deleteSelectedTitle": "刪除選取的頁面？",
     "deleteTitle": "刪除頁面？",
     "emptyDescription": "匯入或拖入影像檔案或資料夾，或貼上影像以新增頁面。",
     "emptyTitle": "尚無頁面",
@@ -614,7 +624,8 @@
       "providers": "提供者",
       "typesetting": "渲染器",
       "fonts": "Fonts",
-      "models": "Models"
+      "models": "Models",
+      "photoshop": "Photoshop"
     },
     "title": "設定",
     "typesetting": {
@@ -666,6 +677,18 @@
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {{name}}? It will download again when needed.",
       "empty": "No model packages downloaded yet."
+    },
+    "photoshop": {
+      "title": "Photoshop",
+      "description": "The ComicEditor panel inside Photoshop: it lists the open project's pages and opens each one as an editable PSD. Everything stays on this machine, with no cloud.",
+      "bridge": "Local bridge",
+      "code": "Pairing code",
+      "codeDescription": "Type this code into the Photoshop panel the first time. It changes as soon as a panel pairs and on every ComicEditor start.",
+      "refresh": "Refresh",
+      "state": "State",
+      "stateDescription": "The panel connects to 127.0.0.1:{{port}}, on this machine only.",
+      "paired": "Panel paired",
+      "unpaired": "Not paired yet"
     }
   },
   "start": {
@@ -725,7 +748,8 @@
       "more": "…還有 {{count}} 條；請篩選縮小範圍。",
       "hint": "定稿的翻譯記錄在這裡。重複的行會複用其條目；匯入時每行一條：原文、定位字元、譯文。",
       "empty": "還沒有記錄。翻譯頁面時譯文會沉澱到這裡，重複的行會複用它們。",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "尋找與修正",

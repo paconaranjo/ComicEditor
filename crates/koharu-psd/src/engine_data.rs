@@ -34,6 +34,9 @@ pub(crate) struct Type<'a> {
     /// PostScript names; Photoshop's first font is always AdobeInvisFont.
     pub fonts: &'a [String],
     pub align: Align,
+    /// Photoshop's dictionary for the text's language, when it has one;
+    /// see [`photoshop_language`].
+    pub language: Option<i64>,
     /// Whether the text runs right to left, which puts the start of its lines
     /// on the right.
     pub rtl: bool,
@@ -120,7 +123,14 @@ pub(crate) fn encode(spec: &Type) -> Vec<u8> {
                             "DefaultRunData",
                             dict(vec![(
                                 "StyleSheet",
-                                dict(vec![("StyleSheetData", dict(Vec::new()))]),
+                                dict(vec![(
+                                    "StyleSheetData",
+                                    dict(
+                                        spec.language
+                                            .map(|language| vec![("Language", Int(language))])
+                                            .unwrap_or_default(),
+                                    ),
+                                )]),
                             )]),
                         ),
                         (
@@ -131,7 +141,10 @@ pub(crate) fn encode(spec: &Type) -> Vec<u8> {
                                     .map(|run| {
                                         dict(vec![(
                                             "StyleSheet",
-                                            dict(vec![("StyleSheetData", style(run))]),
+                                            dict(vec![(
+                                                "StyleSheetData",
+                                                style(run, spec.language),
+                                            )]),
                                         )])
                                     })
                                     .collect(),
@@ -214,8 +227,8 @@ pub(crate) fn encode(spec: &Type) -> Vec<u8> {
                 ),
             ]),
         ),
-        ("ResourceDict", resources(spec.fonts)),
-        ("DocumentResources", resources(spec.fonts)),
+        ("ResourceDict", resources(spec.fonts, spec.language)),
+        ("DocumentResources", resources(spec.fonts, spec.language)),
     ]);
     write(&root)
 }
@@ -259,8 +272,8 @@ fn paragraph(spec: &Type) -> Value {
     ])
 }
 
-fn style(run: &Run) -> Value {
-    dict(vec![
+fn style(run: &Run, language: Option<i64>) -> Value {
+    let mut entries = vec![
         ("Font", Int(run.font as i64)),
         ("FontSize", Real(run.size)),
         ("FauxBold", Bool(run.faux_bold)),
@@ -269,11 +282,62 @@ fn style(run: &Run) -> Value {
         ("AutoKerning", Bool(true)),
         ("Kerning", Int(0)),
         ("Tracking", Int(run.tracking.round() as i64)),
-        ("FillColor", color(run.fill)),
-    ])
+    ];
+    // Photoshop reads the run's dictionary from here: without it every
+    // layer lands as English (USA), whatever language the text is in, and
+    // hyphenation and spell-check follow the wrong dictionary.
+    if let Some(language) = language {
+        entries.push(("Language", Int(language)));
+    }
+    entries.push(("FillColor", color(run.fill)));
+    dict(entries)
 }
 
-fn resources(fonts: &[String]) -> Value {
+/// Photoshop's text-dictionary id for a BCP 47 tag: the `Language` a style
+/// run carries, as Krita's PSD reader and Adobe's own language list number
+/// them (Spanish is 12, Japanese 30). A variant Photoshop has its own
+/// dictionary for wins over its language; a language with no dictionary in
+/// that list gets none, so Photoshop keeps its default instead of being
+/// handed a wrong one.
+pub(crate) fn photoshop_language(tag: &str) -> Option<i64> {
+    Some(match tag {
+        "en-GB" => 14,
+        "fr-CA" => 3,
+        "pt-BR" => 11,
+        _ => match tag.split('-').next().unwrap_or(tag) {
+            "en" => 0,
+            "fi" => 1,
+            "fr" => 2,
+            "de" => 4,
+            "gsw" => 6,
+            "it" => 7,
+            "nb" | "no" => 8,
+            "nn" => 9,
+            "pt" => 10,
+            "es" => 12,
+            "sv" => 13,
+            "nl" => 15,
+            "da" => 16,
+            "ca" => 17,
+            "ru" => 18,
+            "uk" => 19,
+            "bg" => 20,
+            "sr" => 21,
+            "cs" => 22,
+            "pl" => 23,
+            "ro" => 24,
+            "el" => 25,
+            "tr" => 26,
+            "is" => 27,
+            "hu" => 28,
+            "zh" | "yue" => 29,
+            "ja" => 30,
+            _ => return None,
+        },
+    })
+}
+
+fn resources(fonts: &[String], language: Option<i64>) -> Value {
     let font = |name: &str| {
         dict(vec![
             ("Name", string(name)),
@@ -322,12 +386,18 @@ fn resources(fonts: &[String]) -> Value {
                 ("Name", string("Normal RGB")),
                 (
                     "StyleSheetData",
-                    dict(vec![
-                        ("Font", Int(i64::from(fonts.len() > 1))),
-                        ("FontSize", Real(12.0)),
-                        ("AutoLeading", Bool(true)),
-                        ("FillColor", color([0.0, 0.0, 0.0, 1.0])),
-                    ]),
+                    dict({
+                        let mut entries = vec![
+                            ("Font", Int(i64::from(fonts.len() > 1))),
+                            ("FontSize", Real(12.0)),
+                            ("AutoLeading", Bool(true)),
+                        ];
+                        if let Some(language) = language {
+                            entries.push(("Language", Int(language)));
+                        }
+                        entries.push(("FillColor", color([0.0, 0.0, 0.0, 1.0])));
+                        entries
+                    }),
                 ),
             ])]),
         ),
@@ -358,4 +428,25 @@ fn kinsoku(name: &str, no_start: &str, no_end: &str) -> Value {
         ("Keep", string("\u{2015}\u{2025}")),
         ("Hanging", string("\u{3001}\u{3002}.,")),
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::photoshop_language;
+
+    #[test]
+    fn photoshop_dictionaries_follow_the_text_language() {
+        // The ids Photoshop's Character panel shows: Spanish, not the
+        // English (USA) a layer without a Language lands as.
+        assert_eq!(photoshop_language("es"), Some(12));
+        assert_eq!(photoshop_language("es-MX"), Some(12));
+        assert_eq!(photoshop_language("en"), Some(0));
+        assert_eq!(photoshop_language("en-GB"), Some(14));
+        assert_eq!(photoshop_language("pt-BR"), Some(11));
+        assert_eq!(photoshop_language("ja"), Some(30));
+        assert_eq!(photoshop_language("zh-Hans"), Some(29));
+        // No dictionary in Photoshop's list, and undetermined: none written.
+        assert_eq!(photoshop_language("ko"), None);
+        assert_eq!(photoshop_language("und"), None);
+    }
 }

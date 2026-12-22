@@ -43,6 +43,7 @@ Además, postproceso anti-bucle y de espacios pegados para todos los reconocedor
 
 - **Glosario por serie**: términos origen → destino, o protegidos (no traducir, conservando el lettering original), guardados en el proyecto, con editor en el panel Guion e importación/exportación JSON. Al traducir solo entran al prompt los términos presentes en la página.
 - **Memoria de traducción**: cada traducción asentada se registra; una línea repetida se reutiliza sin cargar el modelo y las entradas cercanas orientan el fraseo de la serie. Ver, filtrar, editar, importar y exportar desde el panel Guion.
+- **Transcribir tomo**: preset de Ejecutar que corre solo Detectar + OCR sobre el proyecto completo, sin traductor, para leer un tomo anterior en su idioma; **Exportar transcripción** (panel Guion → Memoria) guarda cada globo con su número página-viñeta-globo-texto (`num`, por ejemplo `3-2.1.1`), origen y texto revisado, para construir el glosario de la serie fuera de la app y reimportarlo como memoria.
 - **Corrector y revisión**: aprobación persistente por bloque, alternativas guardadas con intercambio, avisos de consistencia por página (mismo origen con otra traducción, glosario no aplicado, traducción igual al origen) y filtro por estado.
 - **Buscar y corregir**: buscar/reemplazar en OCR, traducción o ambas, en la página o en todo el proyecto, con vista previa y un solo paso deshacible; sugerencias ortográficas EN/ES/FR que nunca corrigen solas; correcciones persistentes «siempre» que se aplican tras el OCR y tras la traducción; y marcado manual de bloques dudosos.
 
@@ -51,7 +52,7 @@ Además, postproceso anti-bucle y de espacios pegados para todos los reconocedor
 - **Orden de lectura occidental** seleccionable (izquierda a derecha), además del orden manga original.
 - **Numeración jerárquica viñeta.globo.texto** (por ejemplo `2.1.1`), visible en Capas, Guion, lienzo y PSD; al borrar o mover, renumera sola.
 - **Colores de estado** en el panel Guion: OCR rojo, Dudoso ámbar, Pendiente gris, Traducido azul cielo, Protegido morado y Aprobado verde (el único verde).
-- **Exportación PSD por capas** con carpetas numeradas `#2.1.1`, limpieza enmascarada, original oculto y traducción editable, con marcas de aprobado y bloqueado.
+- **Exportación PSD por capas** con carpetas numeradas `#2.1.1`, limpieza enmascarada, original oculto y traducción editable, con marcas de aprobado y bloqueado y el diccionario de Photoshop en el idioma de cada capa (la traducción, en el idioma destino).
 - Favoritos y recomendados por idioma en el selector de modelos, etiquetas ordenadas por flujo de trabajo y nombre personalizado del agente.
 - Modelos locales nuevos de Koharu 0.124–0.126: Sakura 14B v2.0 Beta 1 (**solo uso no comercial**; japonés → chino simplificado) para traducir, y Muse Glimmer 1.5 30B (también su variante sin censura) e Inkling 2 Mini como modelos generales.
 
@@ -85,6 +86,7 @@ Nueva primera etapa de **Ejecutar** (Restaurar → Detectar → OCR → Traducir
 - Exportación a PNG, JPEG, WebP, AVIF, JPEG XL, CBZ, PDF y PSD por capas
 - Lector para leer un proyecto como un libro, de dos en dos páginas
 - Flujo guiado por agentes con servidor MCP
+- Panel de Photoshop (UXP, en `photoshop-uxp/`): lista las páginas del proyecto abierto y abre cada una como PSD editable desde Photoshop, por un puente local con código de emparejamiento (Opciones → Photoshop). Primera fase, solo lectura.
 
 La [documentación de Koharu](https://koharu.rs/) describe estas funciones en detalle; ten en cuenta que describe el proyecto original, no los añadidos de este fork.
 
@@ -105,7 +107,7 @@ Si ya usabas Koharu, al primer arranque ComicEditor migra tus modelos, configura
 1. Crea un proyecto desde las páginas del cómic (imágenes, comprimido o PDF).
 2. En **Ejecutar**, elige las etapas: Restaurar (opcional), Detectar, OCR, Traducir y Rellenar, para la página seleccionada o todo el proyecto.
 3. Revisa el resultado en el panel **Guion**: corrige el OCR y la traducción, usa el glosario y la memoria de la serie, marca dudosos y aprueba bloques.
-4. Ajusta el texto en el lienzo y exporta: imagen aplanada, CBZ/PDF o PSD por capas para Photoshop.
+4. Ajusta el texto en el lienzo y exporta: imagen aplanada, CBZ/PDF o PSD por capas para Photoshop. Si instalas el panel de Photoshop (`photoshop-uxp/README.md`), puedes abrir cada página como PSD editable sin salir de Photoshop, emparejándolo con el código de Opciones → Photoshop.
 
 ## Compilar desde el código
 

@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} stages",
     "stages": "Stages",
     "stop": "Stop",
-    "stopProcessing": "Stop processing"
+    "stopProcessing": "Stop processing",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "Align bottom",
@@ -281,6 +283,12 @@
     "vertical": "Vertical"
   },
   "layers": {
+    "actions": {
+      "hide": "Hide",
+      "lock": "Lock",
+      "show": "Show",
+      "unlock": "Unlock"
+    },
     "delete": "Delete {{name}}",
     "edit": "Edit {{name}}",
     "empty": "No layers on this page.",
@@ -368,6 +376,8 @@
     "actionsFor": "Actions for {{page}}",
     "delete": "Delete",
     "deleteDescription": "This deletes “{{page}}” and its layers. You can undo it.",
+    "deleteSelectedDescription": "This deletes the {{count}} selected pages and their layers. You can undo it.",
+    "deleteSelectedTitle": "Delete selected pages?",
     "deleteTitle": "Delete page?",
     "emptyDescription": "Import or drop image files or a folder, or paste an image, to add pages.",
     "emptyTitle": "No pages yet",
@@ -614,7 +624,8 @@
       "providers": "Providers",
       "typesetting": "Renderer",
       "fonts": "Fonts",
-      "models": "Models"
+      "models": "Models",
+      "photoshop": "Photoshop"
     },
     "title": "Settings",
     "typesetting": {
@@ -666,6 +677,18 @@
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {{name}}? It will download again when needed.",
       "empty": "No model packages downloaded yet."
+    },
+    "photoshop": {
+      "title": "Photoshop",
+      "description": "The ComicEditor panel inside Photoshop: it lists the open project's pages and opens each one as an editable PSD. Everything stays on this machine, with no cloud.",
+      "bridge": "Local bridge",
+      "code": "Pairing code",
+      "codeDescription": "Type this code into the Photoshop panel the first time. It changes as soon as a panel pairs and on every ComicEditor start.",
+      "refresh": "Refresh",
+      "state": "State",
+      "stateDescription": "The panel connects to 127.0.0.1:{{port}}, on this machine only.",
+      "paired": "Panel paired",
+      "unpaired": "Not paired yet"
     }
   },
   "start": {
@@ -725,7 +748,8 @@
       "more": "…and {{count}} more; filter to narrow them.",
       "hint": "Settled translations are kept here. A repeated line reuses its entry; importing replaces each source’s entry and updates the unlocked balloons holding it. Format: JSON, or one entry a line: source, tab, translation.",
       "empty": "Nothing remembered yet. Translations settle here as pages are translated, and repeated lines reuse them.",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "Find and fix",

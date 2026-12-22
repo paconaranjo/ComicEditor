@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} bước",
     "stages": "Các bước",
     "stop": "Dừng",
-    "stopProcessing": "Dừng xử lý"
+    "stopProcessing": "Dừng xử lý",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "Căn dưới",
@@ -281,6 +283,12 @@
     "vertical": "Dọc"
   },
   "layers": {
+    "actions": {
+      "hide": "Ẩn",
+      "lock": "Khóa",
+      "show": "Hiện",
+      "unlock": "Mở khóa"
+    },
     "delete": "Xóa {{name}}",
     "edit": "Sửa {{name}}",
     "empty": "Trang này chưa có lớp.",
@@ -368,6 +376,8 @@
     "actionsFor": "Thao tác với {{page}}",
     "delete": "Xóa",
     "deleteDescription": "“{{page}}” và các lớp trên trang sẽ bị xóa. Bạn có thể hoàn tác.",
+    "deleteSelectedDescription": "{{count}} trang đã chọn và các lớp trên đó sẽ bị xóa. Bạn có thể hoàn tác.",
+    "deleteSelectedTitle": "Xóa các trang đã chọn?",
     "deleteTitle": "Xóa trang này?",
     "emptyDescription": "Nhập hoặc kéo thả tệp ảnh hay thư mục, hoặc dán ảnh để thêm trang.",
     "emptyTitle": "Chưa có trang nào",
@@ -614,7 +624,8 @@
       "providers": "Nhà cung cấp",
       "typesetting": "Phông chữ cho bản dịch",
       "fonts": "Fonts",
-      "models": "Models"
+      "models": "Models",
+      "photoshop": "Photoshop"
     },
     "title": "Cài đặt",
     "typesetting": {
@@ -666,6 +677,18 @@
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {{name}}? It will download again when needed.",
       "empty": "No model packages downloaded yet."
+    },
+    "photoshop": {
+      "title": "Photoshop",
+      "description": "The ComicEditor panel inside Photoshop: it lists the open project's pages and opens each one as an editable PSD. Everything stays on this machine, with no cloud.",
+      "bridge": "Local bridge",
+      "code": "Pairing code",
+      "codeDescription": "Type this code into the Photoshop panel the first time. It changes as soon as a panel pairs and on every ComicEditor start.",
+      "refresh": "Refresh",
+      "state": "State",
+      "stateDescription": "The panel connects to 127.0.0.1:{{port}}, on this machine only.",
+      "paired": "Panel paired",
+      "unpaired": "Not paired yet"
     }
   },
   "start": {
@@ -725,7 +748,8 @@
       "more": "…và {{count}} mục nữa; lọc để thu hẹp.",
       "hint": "Các bản dịch đã chốt được ghi ở đây. Dòng lặp lại dùng lại mục của nó; khi nhập, mỗi dòng một mục: nguyên văn, tab, bản dịch.",
       "empty": "Chưa ghi nhớ gì. Bản dịch lắng lại ở đây khi dịch các trang và các dòng lặp lại sẽ dùng lại chúng.",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "Tìm và sửa",

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>ComicEditor</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 10px;
+        background: #2a2a2a;
+        color: #e8e8e8;
+        font-family: "Adobe Clean", system-ui, sans-serif;
+        font-size: 12px;
+      }
+      h1 { font-size: 14px; margin: 0; }
+      h2 {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #aaa;
+        margin: 16px 0 6px;
+      }
+      .row { display: flex; align-items: center; gap: 8px; }
+      .spread { justify-content: space-between; }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: #777; flex: none; }
+      .dot.ok { background: #2ecc71; }
+      .dot.bad { background: #e74c3c; }
+      .muted { color: #aaa; }
+      .small { font-size: 11px; line-height: 1.45; }
+      button {
+        background: #4a4a4a;
+        color: #fff;
+        border: 1px solid #666;
+        border-radius: 4px;
+        padding: 5px 10px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      button.primary { background: #1473e6; border-color: #1473e6; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      input[type="text"] {
+        background: #1e1e1e;
+        color: #fff;
+        border: 1px solid #666;
+        border-radius: 4px;
+        padding: 6px 8px;
+        font-size: 16px;
+        letter-spacing: 0.3em;
+        width: 110px;
+        text-align: center;
+      }
+      .page {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        width: 100%;
+        text-align: left;
+        background: #333;
+        border: 1px solid #444;
+        border-radius: 6px;
+        padding: 6px;
+        margin-bottom: 6px;
+      }
+      .page.open { border-color: #1473e6; }
+      .page img {
+        width: 44px;
+        height: 60px;
+        object-fit: contain;
+        background: #fff;
+        border-radius: 2px;
+        flex: none;
+      }
+      .page .grow { flex: 1; min-width: 0; }
+      .status { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+      .pending { background: #888; }
+      .untranslated { background: #e74c3c; }
+      .doubtful { background: #f39c12; }
+      .translated { background: #3498db; }
+      .approved { background: #2ecc71; }
+      .protected { background: #9b59b6; }
+      .block {
+        border-left: 3px solid #555;
+        padding: 4px 8px;
+        margin-bottom: 5px;
+        background: #333;
+        border-radius: 0 4px 4px 0;
+      }
+      .block .num { font-weight: bold; margin-right: 6px; }
+      label.check { display: flex; gap: 7px; align-items: flex-start; padding: 3px 0; }
+      #message { min-height: 16px; margin-top: 8px; }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <div class="row spread">
+      <h1>ComicEditor</h1>
+      <div class="row">
+        <span id="connDot" class="dot"></span>
+        <button id="refresh" type="button">Actualizar</button>
+      </div>
+    </div>
+    <p id="projectName" class="muted small">Sin conectar</p>
+
+    <section id="pairSection">
+      <h2>Emparejar</h2>
+      <p class="small muted">
+        Abre ComicEditor, ve a Opciones → Photoshop y escribe aquí el código de
+        6 dígitos. Solo se pide una vez por arranque de ComicEditor.
+      </p>
+      <div class="row">
+        <input id="code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" />
+        <button id="pair" class="primary" type="button">Emparejar</button>
+      </div>
+    </section>
+
+    <section id="pagesSection" class="hidden">
+      <h2>Páginas</h2>
+      <div id="pages"></div>
+      <h2>Globos de la página</h2>
+      <div id="blocks"><p class="muted small">Abre una página para ver sus globos.</p></div>
+      <h2>Perfiles de estilo compartidos</h2>
+      <div id="profiles">
+        <p class="muted small">
+          Los perfiles (Globos, Narración, Robot…) se definirán en ComicEditor y se
+          aplicarán desde aquí. Todavía no hay ninguno compartido.
+        </p>
+      </div>
+      <h2>Cambios por aplicar</h2>
+      <div id="categories"></div>
+      <label class="check">
+        <input id="syncOnSave" type="checkbox" />
+        <span>Sincronizar automáticamente al guardar el PSD</span>
+      </label>
+      <p class="muted small">
+        Esta fase es solo lectura: el panel lista páginas y abre el PSD editable.
+        Las casillas quedan guardadas para cuando llegue la sincronización; el fondo
+        nunca entrará en automático y los conflictos se elegirán a mano.
+      </p>
+    </section>
+
+    <p id="message" class="small"></p>
+    <script src="main.js"></script>
+  </body>
+</html>

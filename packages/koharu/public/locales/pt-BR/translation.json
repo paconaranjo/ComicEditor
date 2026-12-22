@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} etapas",
     "stages": "Etapas",
     "stop": "Parar",
-    "stopProcessing": "Parar processamento"
+    "stopProcessing": "Parar processamento",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "Alinhar embaixo",
@@ -281,6 +283,12 @@
     "vertical": "Vertical"
   },
   "layers": {
+    "actions": {
+      "hide": "Ocultar",
+      "lock": "Bloquear",
+      "show": "Mostrar",
+      "unlock": "Desbloquear"
+    },
     "delete": "Excluir {{name}}",
     "edit": "Editar {{name}}",
     "empty": "Não há camadas nesta página.",
@@ -368,6 +376,8 @@
     "actionsFor": "Ações para {{page}}",
     "delete": "Excluir",
     "deleteDescription": "Isso exclui “{{page}}” e suas camadas. Você pode desfazer.",
+    "deleteSelectedDescription": "Isso exclui as {{count}} páginas selecionadas e suas camadas. Você pode desfazer.",
+    "deleteSelectedTitle": "Excluir as páginas selecionadas?",
     "deleteTitle": "Excluir página?",
     "emptyDescription": "Importe ou arraste arquivos de imagem ou uma pasta, ou cole uma imagem, para adicionar páginas.",
     "emptyTitle": "Ainda não há páginas",
@@ -614,7 +624,8 @@
       "providers": "Provedores",
       "typesetting": "Renderizador",
       "fonts": "Fonts",
-      "models": "Models"
+      "models": "Models",
+      "photoshop": "Photoshop"
     },
     "title": "Configurações",
     "typesetting": {
@@ -666,6 +677,18 @@
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {{name}}? It will download again when needed.",
       "empty": "No model packages downloaded yet."
+    },
+    "photoshop": {
+      "title": "Photoshop",
+      "description": "The ComicEditor panel inside Photoshop: it lists the open project's pages and opens each one as an editable PSD. Everything stays on this machine, with no cloud.",
+      "bridge": "Local bridge",
+      "code": "Pairing code",
+      "codeDescription": "Type this code into the Photoshop panel the first time. It changes as soon as a panel pairs and on every ComicEditor start.",
+      "refresh": "Refresh",
+      "state": "State",
+      "stateDescription": "The panel connects to 127.0.0.1:{{port}}, on this machine only.",
+      "paired": "Panel paired",
+      "unpaired": "Not paired yet"
     }
   },
   "start": {
@@ -725,7 +748,8 @@
       "more": "…e mais {{count}}; filtre para restringir.",
       "hint": "As traduções consolidadas ficam guardadas aqui. Uma linha repetida reutiliza sua entrada; ao importar, uma entrada por linha: original, tabulação, tradução.",
       "empty": "Nada guardado ainda. As traduções se consolidam aqui ao traduzir páginas e as linhas repetidas as reutilizam.",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "Buscar e corrigir",

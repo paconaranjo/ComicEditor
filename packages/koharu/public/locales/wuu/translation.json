@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}} 个阶段",
     "stages": "阶段",
     "stop": "停止",
-    "stopProcessing": "停止处理"
+    "stopProcessing": "停止处理",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "底端对齐",
@@ -281,6 +283,12 @@
     "vertical": "竖排"
   },
   "layers": {
+    "actions": {
+      "hide": "囥脱",
+      "lock": "锁牢",
+      "show": "显示",
+      "unlock": "解锁"
+    },
     "delete": "删除 {{name}}",
     "edit": "编辑 {{name}}",
     "empty": "箇页浪呒没图层。",
@@ -368,6 +376,8 @@
     "actionsFor": "{{page}} 个操作",
     "delete": "删除",
     "deleteDescription": "“{{page}}”搭伊个图层会删除。箇个操作好撤销。",
+    "deleteSelectedDescription": "拣中个 {{count}} 页搭伊拉个图层会删除。箇个操作好撤销。",
+    "deleteSelectedTitle": "要删除拣中个页面？",
     "deleteTitle": "要删除页面？",
     "emptyDescription": "要添加页面，先导入或者拖进图像文件、文件夹，或者粘贴一张图像。",
     "emptyTitle": "还呒没页面",
@@ -614,7 +624,8 @@
       "providers": "提供商",
       "typesetting": "渲染器",
       "fonts": "Fonts",
-      "models": "Models"
+      "models": "Models",
+      "photoshop": "Photoshop"
     },
     "title": "设置",
     "typesetting": {
@@ -666,6 +677,18 @@
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {{name}}? It will download again when needed.",
       "empty": "No model packages downloaded yet."
+    },
+    "photoshop": {
+      "title": "Photoshop",
+      "description": "The ComicEditor panel inside Photoshop: it lists the open project's pages and opens each one as an editable PSD. Everything stays on this machine, with no cloud.",
+      "bridge": "Local bridge",
+      "code": "Pairing code",
+      "codeDescription": "Type this code into the Photoshop panel the first time. It changes as soon as a panel pairs and on every ComicEditor start.",
+      "refresh": "Refresh",
+      "state": "State",
+      "stateDescription": "The panel connects to 127.0.0.1:{{port}}, on this machine only.",
+      "paired": "Panel paired",
+      "unpaired": "Not paired yet"
     }
   },
   "start": {
@@ -725,7 +748,8 @@
       "more": "…还有 {{count}} 条；筛一筛缩小范围。",
       "hint": "定稿个翻译记勒此地。重复个行会复用伊个条目；导入辰光一行一条：原文、制表符、译文。",
       "empty": "还呒没记录。翻译页面辰光译文会沉淀到此地，重复个行会复用伊拉。",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "寻咾改",

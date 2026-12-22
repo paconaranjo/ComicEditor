@@ -32,7 +32,7 @@ fn translate(block: &str, text: &str, x: f64) -> [Json; 2] {
     [
         json!({"op": "set_text", "layer": block, "text": text}),
         json!({"op": "update_layer", "layer": block, "patch": {"translation": {
-            "language": "en", "style": {"chars": {"size": 12.0}},
+            "language": "es", "style": {"chars": {"size": 12.0}},
             "frame": {"box": {"bounds": {"x": x, "y": 20.0, "width": 40.0, "height": 40.0}}},
         }}}),
     ]
@@ -331,5 +331,16 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
         let translation_record = record(&file, layer);
         assert!(translation_record.is_visible());
         assert_eq!(words(translation_record), translation);
+        // Photoshop's dictionary follows each layer's language: the hidden
+        // Japanese source is 30 and the Spanish translation 12, not the
+        // English (USA) Photoshop assumes when no Language is written.
+        assert!(
+            engine_data(source_record).contains("/Language 30"),
+            "{source}"
+        );
+        assert!(
+            engine_data(translation_record).contains("/Language 12"),
+            "{translation}"
+        );
     }
 }

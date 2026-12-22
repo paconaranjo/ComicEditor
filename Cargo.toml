@@ -115,6 +115,7 @@ moxcms = "0.9.2"
 nalgebra = { version = "0.35.0", default-features = false, features = ["std"] }
 num_cpus = "1.17.0"
 nvcuda-sys = "0.1.0"
+nvidia-profile = "0.2.0"
 # oauth2 sends its requests on an older reqwest; Koharu sends them on rig's.
 oauth2 = { version = "5.0.0", default-features = false }
 # ONNX Runtime for the western PP-OCR recognizer; pinned because the 2.0

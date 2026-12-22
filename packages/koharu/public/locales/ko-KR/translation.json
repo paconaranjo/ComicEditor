@@ -217,7 +217,9 @@
     "stageCount_other": "{{count}}단계",
     "stages": "단계",
     "stop": "중지",
-    "stopProcessing": "처리 중지"
+    "stopProcessing": "처리 중지",
+    "transcribeVolume": "Transcribe volume",
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
   },
   "inspector": {
     "alignBottom": "아래 정렬",
@@ -281,6 +283,12 @@
     "vertical": "세로쓰기"
   },
   "layers": {
+    "actions": {
+      "hide": "숨기기",
+      "lock": "잠그기",
+      "show": "표시",
+      "unlock": "잠금 해제"
+    },
     "delete": "{{name}} 삭제",
     "edit": "{{name}} 편집",
     "empty": "이 페이지에는 레이어가 없습니다.",
@@ -368,6 +376,8 @@
     "actionsFor": "{{page}} 작업",
     "delete": "삭제",
     "deleteDescription": "“{{page}}” 및 해당 레이어를 삭제합니다. 실행 취소할 수 있습니다.",
+    "deleteSelectedDescription": "선택한 페이지 {{count}}개 및 해당 레이어를 삭제합니다. 실행 취소할 수 있습니다.",
+    "deleteSelectedTitle": "선택한 페이지를 삭제할까요?",
     "deleteTitle": "페이지를 삭제할까요?",
     "emptyDescription": "이미지 파일이나 폴더를 가져오거나 끌어다 놓거나, 이미지를 붙여넣어 페이지를 추가하세요.",
     "emptyTitle": "아직 페이지가 없습니다",
@@ -614,7 +624,8 @@
       "providers": "제공자",
       "typesetting": "렌더러",
       "fonts": "Fonts",
-      "models": "Models"
+      "models": "Models",
+      "photoshop": "Photoshop"
     },
     "title": "설정",
     "typesetting": {
@@ -666,6 +677,18 @@
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {{name}}? It will download again when needed.",
       "empty": "No model packages downloaded yet."
+    },
+    "photoshop": {
+      "title": "Photoshop",
+      "description": "The ComicEditor panel inside Photoshop: it lists the open project's pages and opens each one as an editable PSD. Everything stays on this machine, with no cloud.",
+      "bridge": "Local bridge",
+      "code": "Pairing code",
+      "codeDescription": "Type this code into the Photoshop panel the first time. It changes as soon as a panel pairs and on every ComicEditor start.",
+      "refresh": "Refresh",
+      "state": "State",
+      "stateDescription": "The panel connects to 127.0.0.1:{{port}}, on this machine only.",
+      "paired": "Panel paired",
+      "unpaired": "Not paired yet"
     }
   },
   "start": {
@@ -725,7 +748,8 @@
       "more": "…외 {{count}}개. 필터로 좁히세요.",
       "hint": "확정된 번역이 여기에 기록됩니다. 반복되는 줄은 그 항목을 재사용합니다. 가져오기는 한 줄에 한 항목: 원문, 탭, 번역.",
       "empty": "아직 기록된 것이 없습니다. 페이지를 번역하면 번역이 여기에 쌓이고 반복되는 줄에서 재사용됩니다.",
-      "imported": "Imported: {{count}} balloons updated."
+      "imported": "Imported: {{count}} balloons updated.",
+      "exportTranscript": "Export transcript"
     },
     "search": {
       "title": "찾기와 수정",

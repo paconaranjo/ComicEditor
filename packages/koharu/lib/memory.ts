@@ -103,3 +103,21 @@ export function memoryEdits(
       : []
   })
 }
+
+/** One balloon of a transcribed volume: where it sits, what OCR read, and
+ * the text as reviewed. The number is page-panel-balloon-text, as the
+ * Script panel shows it with the page in front, so an outside correction
+ * can name the exact balloon. */
+export interface TranscriptEntry {
+  num: string
+  source: string
+  target: string
+}
+
+/** A volume's transcript as JSON: every balloon in reading order, repeated
+ * lines kept once per balloon (unlike the memory, which deduplicates by
+ * source), so a glossary can be built from the whole volume and the file
+ * imports back through the memory import. */
+export function transcriptJson(entries: TranscriptEntry[]): string {
+  return `${JSON.stringify(entries, null, 2)}\n`
+}
