@@ -41,7 +41,7 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
     if read.is_empty() {
         return Ok(());
     }
-    let (members, crops): (Vec<Member>, Vec<Vec<(LayerId, DynamicImage)>>) =
+    let (members, crops): (Vec<Member>, Vec<Vec<(LayerId, String, DynamicImage)>>) =
         read.into_iter().unzip();
     let key = key(Stage::Recognize, config).expect("a recognizer is Koharu's");
     let model = config.recognizer.model;
@@ -49,8 +49,12 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
         .inference(&members.iter().collect::<Vec<_>>(), move |models| {
             let recognizer = models.get(&key, |device| model::load(model, device))?;
             let counts: Vec<usize> = crops.iter().map(Vec::len).collect();
-            let (blocks, images): (Vec<LayerId>, Vec<DynamicImage>) =
-                crops.into_iter().flatten().unzip();
+            let (mut blocks, mut before, mut images) = (Vec::new(), Vec::new(), Vec::new());
+            for (block, held, image) in crops.into_iter().flatten() {
+                blocks.push(block);
+                before.push(held);
+                images.push(image);
+            }
             let _span = tracing::info_span!("ocr", crops = images.len()).entered();
             let texts: Vec<String> = recognizer
                 .inference(&images)?
@@ -63,8 +67,8 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
                 texts.len(),
                 images.len()
             );
-            let mut read = blocks.into_iter().zip(texts);
-            let texts: Vec<Vec<(LayerId, String)>> = counts
+            let mut read = blocks.into_iter().zip(before).zip(texts);
+            let texts: Vec<Vec<((LayerId, String), String)>> = counts
                 .into_iter()
                 .map(|count| read.by_ref().take(count).collect())
                 .collect();
@@ -78,8 +82,16 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
             .apply(Stage::Recognize, move |session| {
                 let project = session.project();
                 let mut ops = Vec::new();
-                for (block, text) in texts {
-                    if writable(&project, block).is_none() {
+                for ((block, before), text) in texts {
+                    let Some(found) = writable(&project, block) else {
+                        continue;
+                    };
+                    // An edit made while the model worked wins over the
+                    // reading, as in translation.
+                    if found.source.content.text() != before {
+                        tracing::warn!(
+                            "un bloque se editó mientras se reconocía el texto; se conserva tu edición y no se aplica el OCR de ese bloque"
+                        );
                         continue;
                     }
                     // The project's persistent corrections settle the OCR
@@ -109,7 +121,9 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
 
 /// Each of the page's blocks the task works on, and the scan inside its
 /// source's frame; `None` when there's none.
-fn crops(member: &Member) -> anyhow::Result<Option<Vec<(LayerId, DynamicImage)>>> {
+fn crops(
+    member: &Member,
+) -> anyhow::Result<Option<Vec<(LayerId, String, DynamicImage)>>> {
     let Some((project, scan)) = member.scan()? else {
         return Ok(None);
     };
@@ -127,7 +141,7 @@ fn crops(member: &Member) -> anyhow::Result<Option<Vec<(LayerId, DynamicImage)>>
             })
             .collect()
     };
-    let crops: Vec<(LayerId, DynamicImage)> = member
+    let crops: Vec<(LayerId, String, DynamicImage)> = member
         .blocks(&project)
         .into_iter()
         .filter_map(|(id, block)| {
@@ -136,7 +150,11 @@ fn crops(member: &Member) -> anyhow::Result<Option<Vec<(LayerId, DynamicImage)>>
                 .crop_imm(rect.x as u32, rect.y as u32, rect.width, rect.height)
                 .to_rgb8();
             blank(&mut crop, rect, id, &masks);
-            Some((id, DynamicImage::ImageRgb8(crop)))
+            Some((
+                id,
+                block.source.content.text(),
+                DynamicImage::ImageRgb8(crop),
+            ))
         })
         .collect();
     Ok((!crops.is_empty()).then_some(crops))
