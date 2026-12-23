@@ -529,7 +529,7 @@ pub(crate) fn session(path: &std::path::Path) -> Result<(ort::session::Session, 
                     .with_execution_providers([provider])
                     .map_err(|error| anyhow::anyhow!("{error}"))
             })
-            .and_then(|mut builder| {
+            .and_then(|builder| {
                 builder
                     .commit_from_file(path)
                     .map_err(|error| anyhow::anyhow!("{error}"))
