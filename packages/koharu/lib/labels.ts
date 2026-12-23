@@ -13,11 +13,16 @@ export type LabelNameKey =
   | 'settings.appearance.labels.kind'
   | `story.review.issue.${ReviewIssue}`
 
+export type LabelDescriptionKey =
+  `settings.appearance.labels.descriptions.${BlockStatus | 'numbering' | 'kind' | ReviewIssue}`
+
 export interface LabelDef {
   id: LabelId
   group: LabelGroup
   /** The locale key naming the label itself, where one already exists. */
   nameKey: LabelNameKey
+  /** The locale key explaining what the label means, for Settings. */
+  descriptionKey: LabelDescriptionKey
 }
 
 const statuses: BlockStatus[] = [
@@ -36,13 +41,25 @@ export const labelDefs: LabelDef[] = [
     id: `status.${status}`,
     group: 'status',
     nameKey: `story.status.${status}`,
+    descriptionKey: `settings.appearance.labels.descriptions.${status}`,
   })),
-  { id: 'numbering', group: 'info', nameKey: 'settings.appearance.labels.numbering' },
-  { id: 'kind', group: 'info', nameKey: 'settings.appearance.labels.kind' },
+  {
+    id: 'numbering',
+    group: 'info',
+    nameKey: 'settings.appearance.labels.numbering',
+    descriptionKey: 'settings.appearance.labels.descriptions.numbering',
+  },
+  {
+    id: 'kind',
+    group: 'info',
+    nameKey: 'settings.appearance.labels.kind',
+    descriptionKey: 'settings.appearance.labels.descriptions.kind',
+  },
   ...issues.map((issue): LabelDef => ({
     id: `issue.${issue}`,
     group: 'warnings',
     nameKey: `story.review.issue.${issue}`,
+    descriptionKey: `settings.appearance.labels.descriptions.${issue}`,
   })),
 ]
 

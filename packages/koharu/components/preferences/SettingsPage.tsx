@@ -516,7 +516,7 @@ function LabelCard({
         {t(def.nameKey)}
       </p>
       <p className='mt-0.5 text-[11px] leading-4 text-muted-foreground'>
-        {t(`settings.appearance.labels.descriptions.${def.id.split('.').pop()}`)}
+        {t(def.descriptionKey)}
       </p>
     </li>
   )
