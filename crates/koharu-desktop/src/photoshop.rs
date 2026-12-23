@@ -19,6 +19,7 @@ use std::{
     net::Ipv4Addr,
     str::FromStr as _,
     sync::Arc,
+    time::{Duration, Instant},
 };
 
 use axum::{
@@ -46,6 +47,43 @@ pub const PORT: u16 = 7879;
 /// Wrong codes allowed before the code changes under the guesser.
 const MAX_FAILURES: u8 = 5;
 
+/// Wrong codes allowed with no wait, so a typing slip or two stays painless.
+const FREE_FAILURES: u32 = 2;
+
+/// Wrong codes allowed in one run before pairing blocks until the user
+/// resets it from Options → Photoshop (or restarts ComicEditor).
+const MAX_TOTAL_FAILURES: u32 = 20;
+
+/// How long pairing rests after `failures` wrong codes since the last
+/// pairing: nothing
+/// for the first two, then a wait that grows to a five-minute cap, so
+/// guessing the six digits stops being practical long before the block.
+fn cooldown(failures: u32) -> Duration {
+    let seconds = match failures {
+        0..=FREE_FAILURES => 0,
+        3 => 5,
+        4 => 15,
+        5 => 30,
+        6 => 60,
+        7 => 120,
+        _ => 300,
+    };
+    Duration::from_secs(seconds)
+}
+
+/// What one pairing attempt got.
+enum Pairing {
+    /// The code was right; the panel's session token.
+    Paired(String),
+    /// The code was wrong.
+    Wrong,
+    /// Too many wrong codes lately; seconds before the next attempt counts.
+    Cooling(u64),
+    /// The run's wrong codes ran out; pairing stays blocked until the user
+    /// resets it from Options → Photoshop or restarts ComicEditor.
+    Blocked,
+}
+
 /// What Options → Photoshop shows: where the panel connects, the code it
 /// pairs with this run, and whether it already has.
 #[derive(Clone, Debug, Serialize, Type)]
@@ -54,6 +92,7 @@ pub struct BridgeInfo {
     pub port: u16,
     pub code: String,
     pub paired: bool,
+    pub blocked: bool,
 }
 
 /// The bridge's pairing state for this run.
@@ -65,7 +104,13 @@ pub struct Bridge {
 struct Inner {
     code: String,
     token: Option<String>,
+    /// Wrong codes in a row, for changing the code under a guesser.
     failures: u8,
+    /// Wrong codes since the last pairing or reset, for the block.
+    total_failures: u32,
+    /// When the next pairing attempt counts again.
+    rests_until: Option<Instant>,
+    blocked: bool,
 }
 
 impl Default for Inner {
@@ -74,6 +119,9 @@ impl Default for Inner {
             code: new_code(),
             token: None,
             failures: 0,
+            total_failures: 0,
+            rests_until: None,
+            blocked: false,
         }
     }
 }
@@ -85,27 +133,74 @@ impl Bridge {
             port: PORT,
             code: inner.code.clone(),
             paired: inner.token.is_some(),
+            blocked: inner.blocked,
         }
     }
 
-    /// The session token for the panel that knows `code`, or none. A right
-    /// code changes at once, so the one shown pairs one panel; five wrong
-    /// ones change it too.
-    fn pair(&self, code: &str) -> Option<String> {
+    /// Pairs the panel that knows `code`. A right code changes at once, so
+    /// the one shown pairs one panel; five wrong ones change it too, waits
+    /// grow after the first two wrong ones, and twenty wrong ones in a run
+    /// block pairing until the user resets it. Attempts during a wait or
+    /// the block count for nothing and do not stretch either.
+    fn pair(&self, code: &str) -> Pairing {
+        self.pair_at(code, Instant::now())
+    }
+
+    fn pair_at(&self, code: &str, now: Instant) -> Pairing {
         let mut inner = self.inner.lock();
+        if inner.blocked {
+            return Pairing::Blocked;
+        }
+        if let Some(until) = inner.rests_until {
+            if now < until {
+                let seconds = (until - now).as_secs().max(1);
+                return Pairing::Cooling(seconds);
+            }
+            inner.rests_until = None;
+        }
         if code == inner.code {
             let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
             inner.token = Some(token.clone());
             inner.code = new_code();
             inner.failures = 0;
-            return Some(token);
+            inner.total_failures = 0;
+            return Pairing::Paired(token);
         }
         inner.failures += 1;
+        inner.total_failures += 1;
         if inner.failures >= MAX_FAILURES {
             inner.code = new_code();
             inner.failures = 0;
         }
-        None
+        if inner.total_failures >= MAX_TOTAL_FAILURES {
+            inner.blocked = true;
+            inner.rests_until = None;
+            return Pairing::Blocked;
+        }
+        let rest = cooldown(inner.total_failures);
+        if !rest.is_zero() {
+            inner.rests_until = Some(now + rest);
+        }
+        Pairing::Wrong
+    }
+
+    /// Unpairs the panel and starts pairing over: the session token stops
+    /// working at once, the code changes, and waits and the block clear.
+    /// This is also how a blocked pairing unblocks without a restart.
+    fn reset(&self) -> BridgeInfo {
+        let mut inner = self.inner.lock();
+        inner.token = None;
+        inner.code = new_code();
+        inner.failures = 0;
+        inner.total_failures = 0;
+        inner.rests_until = None;
+        inner.blocked = false;
+        BridgeInfo {
+            port: PORT,
+            code: inner.code.clone(),
+            paired: false,
+            blocked: false,
+        }
     }
 
     fn accepts(&self, token: &str) -> bool {
@@ -128,6 +223,14 @@ fn new_code() -> String {
 #[specta::specta]
 pub fn get_photoshop_bridge(app: TauriState<'_, Arc<App>>) -> BridgeInfo {
     app.photoshop.info()
+}
+
+/// Unpairs the Photoshop panel, gives pairing a fresh code, and clears
+/// any wait or block wrong codes earned.
+#[tauri::command]
+#[specta::specta]
+pub fn reset_photoshop_bridge(app: TauriState<'_, Arc<App>>) -> BridgeInfo {
+    app.photoshop.reset()
 }
 
 /// Serves the bridge until the app ends. A port already taken is only
@@ -195,7 +298,7 @@ fn authorized(app: &App, headers: &HeaderMap) -> Answer {
     if !app.photoshop.accepts(token) {
         return Err(fail(
             StatusCode::UNAUTHORIZED,
-            "empareja el panel con el código de ComicEditor",
+            "el emparejamiento ya no vale; escribe el código nuevo de ComicEditor",
         ));
     }
     Ok(Json(json!({})).into_response())
@@ -226,10 +329,25 @@ async fn pair(State(app): State<Arc<App>>, headers: HeaderMap, Json(pair): Json<
         return response;
     }
     match app.photoshop.pair(pair.code.trim()) {
-        Some(token) => Json(json!({ "token": token })).into_response(),
-        None => fail(
+        Pairing::Paired(token) => Json(json!({ "token": token })).into_response(),
+        Pairing::Wrong => fail(
             StatusCode::UNAUTHORIZED,
             "código incorrecto; mira el código actual en ComicEditor",
+        ),
+        Pairing::Cooling(seconds) => (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({
+                "error": format!(
+                    "demasiados códigos incorrectos; espera {seconds} s y vuelve a intentarlo"
+                ),
+                "retryAfterSeconds": seconds,
+            })),
+        )
+            .into_response(),
+        Pairing::Blocked => fail(
+            StatusCode::TOO_MANY_REQUESTS,
+            "emparejamiento bloqueado por demasiados códigos incorrectos; \
+             desbloquéalo en ComicEditor, en Opciones → Photoshop",
         ),
     }
 }
@@ -1173,9 +1291,88 @@ mod tests {
         let bridge = Bridge::default();
         let code = bridge.info().code;
         assert_eq!(code.len(), 6);
-        assert!(bridge.pair(&code).is_some());
+        assert!(matches!(bridge.pair(&code), Pairing::Paired(_)));
         assert!(bridge.info().paired);
-        assert!(bridge.pair(&code).is_none(), "the shown code is spent");
+        assert!(
+            matches!(bridge.pair(&code), Pairing::Wrong),
+            "the shown code is spent"
+        );
+    }
+
+    #[test]
+    fn two_typing_slips_still_pair_without_a_wait() {
+        let bridge = Bridge::default();
+        let now = Instant::now();
+        assert!(matches!(bridge.pair_at("xxxxxx", now), Pairing::Wrong));
+        assert!(matches!(bridge.pair_at("xxxxxx", now), Pairing::Wrong));
+        let code = bridge.info().code;
+        assert!(matches!(bridge.pair_at(&code, now), Pairing::Paired(_)));
+    }
+
+    #[test]
+    fn wrong_codes_rest_longer_and_change_the_code() {
+        let bridge = Bridge::default();
+        let mut now = Instant::now();
+        let shown = bridge.info().code;
+        for _ in 0..2 {
+            assert!(matches!(bridge.pair_at("xxxxxx", now), Pairing::Wrong));
+        }
+        assert!(matches!(bridge.pair_at("xxxxxx", now), Pairing::Wrong));
+        // The third wrong code rests five seconds, even for the right one,
+        // and knocking during the rest does not stretch it.
+        assert!(matches!(
+            bridge.pair_at(&shown, now),
+            Pairing::Cooling(5)
+        ));
+        assert!(matches!(
+            bridge.pair_at("xxxxxx", now + Duration::from_secs(4)),
+            Pairing::Cooling(1)
+        ));
+        now += Duration::from_secs(5);
+        assert!(matches!(bridge.pair_at("xxxxxx", now), Pairing::Wrong));
+        now += Duration::from_secs(15);
+        assert!(matches!(bridge.pair_at("xxxxxx", now), Pairing::Wrong));
+        assert_ne!(bridge.info().code, shown, "five wrong codes change it");
+    }
+
+    #[test]
+    fn twenty_wrong_codes_block_until_the_user_resets() {
+        let bridge = Bridge::default();
+        let mut now = Instant::now();
+        for attempt in 1..MAX_TOTAL_FAILURES {
+            assert!(
+                matches!(bridge.pair_at("xxxxxx", now), Pairing::Wrong),
+                "attempt {attempt}"
+            );
+            now += Duration::from_secs(301);
+        }
+        assert!(matches!(bridge.pair_at("xxxxxx", now), Pairing::Blocked));
+        assert!(bridge.info().blocked);
+        let code = bridge.info().code;
+        assert!(
+            matches!(bridge.pair_at(&code, now), Pairing::Blocked),
+            "even the right code waits for the reset"
+        );
+        let info = bridge.reset();
+        assert!(!info.blocked);
+        assert!(matches!(
+            bridge.pair_at(&info.code, now),
+            Pairing::Paired(_)
+        ));
+    }
+
+    #[test]
+    fn resetting_revokes_the_token() {
+        let bridge = Bridge::default();
+        let code = bridge.info().code;
+        let Pairing::Paired(token) = bridge.pair(&code) else {
+            panic!("the shown code pairs");
+        };
+        assert!(bridge.accepts(&token));
+        let info = bridge.reset();
+        assert!(!bridge.accepts(&token), "the old token stops working");
+        assert!(!info.paired);
+        assert_ne!(info.code, code);
     }
 
     #[test]
