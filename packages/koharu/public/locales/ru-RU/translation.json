@@ -725,7 +725,9 @@
       "state": "State",
       "stateDescription": "The panel connects to 127.0.0.1:{{port}}, on this machine only.",
       "paired": "Panel paired",
-      "unpaired": "Not paired yet"
+      "unpaired": "Not paired yet",
+      "blocked": "Pairing blocked after too many wrong codes",
+      "reset": "Unpair and new code"
     }
   },
   "start": {

@@ -1320,10 +1320,7 @@ mod tests {
         assert!(matches!(bridge.pair_at("xxxxxx", now), Pairing::Wrong));
         // The third wrong code rests five seconds, even for the right one,
         // and knocking during the rest does not stretch it.
-        assert!(matches!(
-            bridge.pair_at(&shown, now),
-            Pairing::Cooling(5)
-        ));
+        assert!(matches!(bridge.pair_at(&shown, now), Pairing::Cooling(5)));
         assert!(matches!(
             bridge.pair_at("xxxxxx", now + Duration::from_secs(4)),
             Pairing::Cooling(1)
@@ -1517,8 +1514,11 @@ mod tests {
     fn five_wrong_codes_change_the_code() {
         let bridge = Bridge::default();
         let code = bridge.info().code;
+        let mut now = Instant::now();
         for _ in 0..MAX_FAILURES {
-            assert!(bridge.pair("xxxxxx").is_none());
+            assert!(matches!(bridge.pair_at("xxxxxx", now), Pairing::Wrong));
+            // Past any rest the wrong code earned, so the next one counts.
+            now += Duration::from_secs(301);
         }
         assert_ne!(bridge.info().code, code);
     }
