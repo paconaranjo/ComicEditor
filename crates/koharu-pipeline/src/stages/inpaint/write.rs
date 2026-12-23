@@ -559,17 +559,17 @@ mod tests {
         RgbImage::from_pixel(64, 64, Rgb([255; 3]))
             .write_to(&mut Cursor::new(&mut png), ImageFormat::Png)?;
         let file = Hash::of(&png);
-        let mut ops: Vec<Op> = serde_json::from_value(json!([
+        let mut seed: Vec<Op> = serde_json::from_value(json!([
             {"op": "add_page", "id": "$p", "index": 0, "size": {"width": 64, "height": 64}},
             {"op": "add_layer", "id": "$base", "page": "$p", "index": 0, "layer": {
                 "kind": "image", "name": "Restored", "file": file,
                 "attributes": {"restore": {"base": true}},
             }},
         ]))?;
-        ops.insert(0, Op::AddFile { bytes: png });
+        seed.insert(0, Op::AddFile { bytes: png });
         let change = session.apply(Edit {
             label: "test".to_owned(),
-            ops,
+            ops: seed,
         })?;
         let page = change.pages.added[0];
         let base = session.project().page(page)?.layers[0].id;
