@@ -144,14 +144,24 @@ fn tiers(
 }
 
 /// The page as the app draws it without its lettering, or `None` without a
-/// scan.
+/// scan or a restored base showing: restoring a resized page clears its
+/// background, and the restored layer is its picture then.
 fn drawn(member: &Member) -> Result<Option<RgbImage>> {
     let frame = {
         let session = member.session.lock();
-        let scanned = session
-            .project()
-            .page(member.page)
-            .is_ok_and(|page| page.background.is_some());
+        let scanned = session.project().page(member.page).is_ok_and(|page| {
+            page.background.is_some()
+                || page.layers.iter().any(|layer| {
+                    layer.visible
+                        && matches!(layer.content, Content::Image(_))
+                        && layer
+                            .attributes
+                            .get("restore")
+                            .and_then(|restore| restore.get("base"))
+                            .and_then(serde_json::Value::as_bool)
+                            == Some(true)
+                })
+        });
         if !scanned {
             return Ok(None);
         }
