@@ -48,7 +48,9 @@ jobs:
 
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       # Guarda de version: con etiqueta v*, la etiqueta (sin la v) debe
       # coincidir con la version de la app en tauri.conf.json; si no, el
@@ -66,9 +68,9 @@ jobs:
           fi
           echo "Etiqueta $GITHUB_REF_NAME y version de la app ($version) coinciden."
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: comiceditor-app-${{ matrix.platform }}
           save-if: false
@@ -89,7 +91,7 @@ jobs:
       # code with NASM.
       - name: Install NASM
         if: startsWith(matrix.platform, 'windows')
-        uses: ilammy/setup-nasm@v1
+        uses: ilammy/setup-nasm@72793074d3c8cdda771dba85f6deafe00623038b # v1
 
       - name: Install dependencies (ubuntu only)
         if: startsWith(matrix.platform, 'ubuntu')
@@ -118,7 +120,7 @@ jobs:
 
       - name: Build and attach to the release
         if: github.ref_type == 'tag'
-        uses: tauri-apps/tauri-action@v1
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -268,7 +270,7 @@ jobs:
 
       - name: Upload installers as artifacts (manual run)
         if: github.ref_type != 'tag'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ComicEditor-${{ matrix.platform }}
           path: |
