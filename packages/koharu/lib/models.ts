@@ -13,9 +13,9 @@ export const recognizers: Record<Recognizer, string> = {
   'hayai-ocr': 'Hayai OCR',
   'paddle-ocr-vl': 'PaddleOCR-VL 1.8 Manga (japonés/coreano/chino)',
   'rapid-ocr': 'RapidOCR PP-OCRv5 (occidental)',
-  'surya-ocr': 'Surya OCR 2.5 (pesos OpenRAIL-M)',
-  'vision-ocr': 'Qwen3-VL 4B (rescate)',
-  'mistral-ocr': 'Mistral OCR nube BYOK',
+  'surya-ocr': 'Surya OCR 2.5',
+  'vision-ocr': 'Qwen3-VL 4B',
+  'mistral-ocr': 'Mistral OCR nube',
 }
 
 export const inpainters: Record<Inpainter, string> = {

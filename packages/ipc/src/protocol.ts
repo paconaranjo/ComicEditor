@@ -1326,7 +1326,7 @@ export type Recognizer =
    *  Surya OCR 2.5, a small VLM trained for document OCR and layout, run
    *  locally on llama.cpp. Its weights are modified OpenRAIL-M (free for
    *  research, personal use and startups under $5M) and download on
-   *  first use; the label says so before anyone picks it.
+   *  first use.
    */
   | 'surya-ocr'
   /**

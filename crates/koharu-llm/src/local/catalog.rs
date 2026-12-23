@@ -1535,6 +1535,45 @@ pub(crate) static MODELS: &[Entry] = &[
         sampling: GREEDY,
         languages: None,
     },
+    // Datalab's own GGUF build. Its weights are modified OpenRAIL-M (free
+    // for research, personal use and startups under $5M); the licence
+    // lives here and in the recognizer's description, not in the name.
+    Entry {
+        id: "surya-ocr-2.5",
+        name: "Surya OCR 2.5",
+        repository: Repository::model(
+            "datalab-to/surya-ocr-2.5-gguf",
+            "bb8e8dc4ee1dd3609bf31b3f738d70589ffb7ec2",
+        ),
+        quantizations: &[
+            Quantization::new("BF16", "BF16", "surya-2.5.gguf"),
+            Quantization::new("Q8_0", "Q8_0", "surya-2.5-Q8_0.gguf"),
+        ],
+        projector: Some("surya-2.5-mmproj.gguf"),
+        markup: None,
+        kind: Some(OCR),
+        sampling: GREEDY,
+        languages: None,
+    },
+    // Qwen's own GGUF build, the rescue reader for lettering the dedicated
+    // recognizers give up on.
+    Entry {
+        id: "qwen3-vl-4b",
+        name: "Qwen3-VL 4B",
+        repository: Repository::model(
+            "Qwen/Qwen3-VL-4B-Instruct-GGUF",
+            "1cd86afb9a95c410a6038ab3b40d8b578c892266",
+        ),
+        quantizations: &[
+            Quantization::new("Q8_0", "Q8_0", "Qwen3VL-4B-Instruct-Q8_0.gguf"),
+            Quantization::new("Q4_K_M", "Q4_K_M", "Qwen3VL-4B-Instruct-Q4_K_M.gguf"),
+        ],
+        projector: Some("mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf"),
+        markup: None,
+        kind: Some(OCR),
+        sampling: GREEDY,
+        languages: None,
+    },
 ];
 
 #[cfg(test)]
