@@ -1,6 +1,6 @@
 'use client'
 
-import { Brain, Download, Trash2, Upload } from 'lucide-react'
+import { Download, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -30,10 +30,16 @@ const SHOWN = 100
  * translation is recorded, a repeated line reuses its entry without the
  * model, and a near one rides along as phrasing context. Editing a field
  * saves on blur, as the story fields commit. */
-export function MemoryPanel({ pages }: { pages: PageSummary[] }) {
+export function MemoryPanel({
+  pages,
+  open,
+}: {
+  pages: PageSummary[]
+  /** Unfolded from Story's tool line, which owns which tool is open. */
+  open: boolean
+}) {
   const { t } = useTranslation()
   const saved = useProject().data?.meta.memory
-  const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const [rows, setRows] = useState<MemoryRow[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -125,23 +131,11 @@ export function MemoryPanel({ pages }: { pages: PageSummary[] }) {
   const commit = () => save(shown)
 
   const field =
-    'h-6 min-w-0 flex-1 rounded-md bg-background px-1.5 text-[11px] leading-4 outline-none focus-visible:ring-1 focus-visible:ring-ring'
+    'h-6 min-w-0 flex-1 rounded-none border-b border-border/60 bg-transparent px-1 text-[11px] leading-4 outline-none focus-visible:border-primary'
   return (
-    <section className='border-b border-border/60 px-2 py-1.5'>
-      <Button
-        type='button'
-        variant='ghost'
-        size='xs'
-        aria-expanded={open}
-        className='h-5 px-1 text-[10px] font-semibold text-muted-foreground hover:text-foreground'
-        onClick={() => setOpen(!open)}
-      >
-        <Brain className='size-3' />
-        {t('story.memory.title')}
-        {shown.length > 0 && <span className='tabular-nums'>({shown.length})</span>}
-      </Button>
+    <section className={open ? 'px-3 pt-0.5 pb-2.5' : undefined}>
       {open && (
-        <div className='grid gap-1 pt-1'>
+        <div className='grid gap-1'>
           {shown.length === 0 && (
             <p className='px-1 text-[10px] leading-4 text-muted-foreground'>
               {t('story.memory.empty')}

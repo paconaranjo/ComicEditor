@@ -5,7 +5,7 @@ import type { BlockStatus, ReviewIssue } from '@/lib/document'
  * working, and nothing critical (stage errors, sync conflicts) is a label. */
 export type LabelId = `status.${BlockStatus}` | 'numbering' | 'kind' | `issue.${ReviewIssue}`
 
-export type LabelGroup = 'status' | 'numbering' | 'kind' | 'warnings'
+export type LabelGroup = 'status' | 'info' | 'warnings'
 
 export type LabelNameKey =
   | `story.status.${BlockStatus}`
@@ -37,8 +37,8 @@ export const labelDefs: LabelDef[] = [
     group: 'status',
     nameKey: `story.status.${status}`,
   })),
-  { id: 'numbering', group: 'numbering', nameKey: 'settings.appearance.labels.numbering' },
-  { id: 'kind', group: 'kind', nameKey: 'settings.appearance.labels.kind' },
+  { id: 'numbering', group: 'info', nameKey: 'settings.appearance.labels.numbering' },
+  { id: 'kind', group: 'info', nameKey: 'settings.appearance.labels.kind' },
   ...issues.map((issue): LabelDef => ({
     id: `issue.${issue}`,
     group: 'warnings',
@@ -46,7 +46,7 @@ export const labelDefs: LabelDef[] = [
   })),
 ]
 
-export const labelGroups: LabelGroup[] = ['status', 'numbering', 'kind', 'warnings']
+export const labelGroups: LabelGroup[] = ['status', 'info', 'warnings']
 
 /** The hidden set with `id` toggled, keeping only ids the registry knows, so a
  * stale saved id never hides a label that no longer exists. */

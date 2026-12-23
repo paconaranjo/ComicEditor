@@ -492,15 +492,44 @@
       "crashReportsDescription": "Desactivado por defecto. Al activarlo se envían informes de error depurados (sin capturas, contenido de páginas ni rutas de archivos) al proyecto de Sentry propio de ComicEditor. Activarlo se aplica al reiniciar; desactivarlo detiene el envío de inmediato.",
       "labels": {
         "title": "Etiquetas visibles",
-        "description": "Ocultar una etiqueta solo deja de dibujarla: su estado, el filtro y la búsqueda siguen funcionando. Se guarda en tu perfil, no en el proyecto.",
-        "numbering": "Numeración 2.1.1",
-        "kind": "Tipo de texto (SFX…)",
+        "description": "Las etiquetas se dibujan en el Guion; la numeración, también en Capas. Ocultar una solo deja de dibujarla: su estado, el filtro y la búsqueda siguen funcionando. Se guarda en tu perfil, no en el proyecto.",
+        "numbering": "Numeración",
+        "kind": "Tipo de texto",
         "reset": "Restablecer etiquetas",
+        "resetDescription": "Vuelve a mostrar todas las etiquetas.",
+        "resetDone": "Etiquetas restablecidas: se muestran todas.",
+        "visibleCount": "{{visible}} de {{total}} visibles",
+        "all": "Todas",
+        "allWarnings": "Todos",
+        "masterLabel": "Mostrar u ocultar el grupo entero: {{group}}",
+        "preview": {
+          "title": "Vista previa",
+          "description": "Un bloque del Guion; responde a los interruptores de abajo.",
+          "source": "BOOM!",
+          "translation": "¡BUM!"
+        },
         "groups": {
-          "status": "Estado",
-          "numbering": "Numeración",
-          "kind": "Tipo de texto",
-          "warnings": "Avisos"
+          "status": "Estado del bloque",
+          "info": "Información del bloque",
+          "warnings": "Avisos de revisión"
+        },
+        "groupDescriptions": {
+          "status": "Cada bloque muestra una sola etiqueta de estado: la que corresponde a su situación.",
+          "info": "Datos del bloque que acompañan al texto.",
+          "warnings": "En ámbar. No aparecen en bloques aprobados; al pulsarlos se busca el texto."
+        },
+        "descriptions": {
+          "pending": "Aún sin texto de origen.",
+          "untranslated": "Hay texto de origen, pero falta la traducción.",
+          "doubtful": "Marcado como dudoso a mano, o su traducción es igual al origen.",
+          "translated": "Tiene traducción, todavía sin aprobar.",
+          "approved": "Revisado y aprobado a mano. Gana sobre los demás estados.",
+          "protected": "La capa está bloqueada.",
+          "numbering": "Número en el orden de lectura (p. ej. 2.1.1). Se ve en el Guion y en Capas.",
+          "kind": "Efecto de sonido (SFX) o un estilo de letra distinto del habitual.",
+          "sameAsSource": "La traducción es idéntica al texto de origen.",
+          "glossary": "Un término del glosario cuya traducción acordada —o forma protegida— no aparece en la traducción.",
+          "inconsistent": "El mismo texto de origen está traducido de otra forma en otro bloque de la página."
         }
       }
     },
@@ -845,8 +874,23 @@
         "inconsistent": "Mismo origen, otra traducción",
         "glossary": "Glosario no aplicado",
         "sameAsSource": "Igual al origen"
-      }
-    }
+      },
+      "blockCount_one": "{{count}} bloque",
+      "blockCount_other": "{{count}} bloques",
+      "labelVisible": "etiqueta visible",
+      "labelHidden": "etiqueta oculta",
+      "filteringOnly": "filtrando solo este estado",
+      "clickHintShow": "Clic: volver a mostrar la etiqueta",
+      "clickHintHide": "Clic: ocultar la etiqueta",
+      "doubleClickHintOnly": "Doble clic: ver solo {{name}}",
+      "doubleClickHintAll": "Doble clic: ver todos los textos",
+      "onlyStatus": "Solo {{name}} ×",
+      "clearFilter": "Quitar el filtro y ver todos los textos",
+      "alternativeTag": "Alt."
+    },
+    "pageTextCount_one": "{{count}} texto",
+    "pageTextCount_other": "{{count}} textos",
+    "onCanvas": "en el lienzo"
   },
   "styles": {
     "clearOverrides": "Borrar modificaciones",

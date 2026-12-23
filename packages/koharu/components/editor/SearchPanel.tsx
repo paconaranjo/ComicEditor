@@ -1,6 +1,6 @@
 'use client'
 
-import { Download, Plus, Search, Trash2, Upload } from 'lucide-react'
+import { Download, Plus, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -51,15 +51,17 @@ export function SearchPanel({
   pages,
   shown,
   seed,
+  open,
 }: {
   pages: PageSummary[]
   shown: PageId | null
   seed: SearchSeed | null
+  /** Unfolded from Story's tool line, which owns which tool is open. */
+  open: boolean
 }) {
   const { t } = useTranslation()
   const project = useProject().data
   const target = usePreferences().data?.pipeline?.translator?.target ?? 'es'
-  const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [replacement, setReplacement] = useState('')
   const [fields, setFields] = useState<'both' | SearchField>('both')
@@ -76,10 +78,10 @@ export function SearchPanel({
 
   const rules = correctionRows(project?.meta.corrections)
 
-  // A consistency warning clicked in the list opens the panel on its text.
+  // A consistency warning clicked in the list opens the panel on its text
+  // (Story unfolds it; the seed only fills the query in).
   useEffect(() => {
     if (!seed) return
-    setOpen(true)
     setQuery(seed.query)
     setFields('source')
     setMatches(null)
@@ -211,24 +213,12 @@ export function SearchPanel({
   }
 
   const field =
-    'h-6 min-w-0 flex-1 rounded-md bg-background px-1.5 text-[11px] leading-4 outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50'
+    'h-6 min-w-0 flex-1 rounded-none border-b border-border/60 bg-transparent px-1 text-[11px] leading-4 outline-none focus-visible:border-primary disabled:opacity-50'
   const check = 'flex items-center gap-0.5 text-[9px] text-muted-foreground'
   return (
-    <section className='border-b border-border/60 px-2 py-1.5'>
-      <Button
-        type='button'
-        variant='ghost'
-        size='xs'
-        aria-expanded={open}
-        className='h-5 px-1 text-[10px] font-semibold text-muted-foreground hover:text-foreground'
-        onClick={() => setOpen(!open)}
-      >
-        <Search className='size-3' />
-        {t('story.search.title')}
-        {rules.length > 0 && <span className='tabular-nums'>({rules.length})</span>}
-      </Button>
+    <section className={open ? 'px-3 pt-0.5 pb-2.5' : undefined}>
       {open && (
-        <div className='grid gap-1 pt-1'>
+        <div className='grid gap-1'>
           <input
             aria-label={t('story.search.query')}
             placeholder={t('story.search.query')}
@@ -368,7 +358,7 @@ export function SearchPanel({
                 {matches.slice(0, 100).map((match) => (
                   <div
                     key={`${match.entry.layer}-${match.entry.field}`}
-                    className='grid gap-0.5 rounded-md border border-border/60 px-1.5 py-1'
+                    className='grid gap-0.5 border-t border-border/40 px-1 py-1.5'
                   >
                     <div className='flex items-center gap-1 text-[9px] text-muted-foreground'>
                       <span className='font-semibold text-primary tabular-nums'>

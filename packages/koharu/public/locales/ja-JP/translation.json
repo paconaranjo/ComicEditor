@@ -492,15 +492,44 @@
       "crashReportsDescription": "既定ではオフです。オンにすると、スクリーンショット・ページ内容・ファイルパスを含まない、除去済みのエラーレポートが ComicEditor 独自の Sentry プロジェクトへ送信されます。オンは再起動後に有効になり、オフにすると送信は直ちに止まります。",
       "labels": {
         "title": "Visible labels",
-        "description": "Hiding a label only stops it being drawn: its state, filter and search keep working. It is saved in your profile, not in the project.",
-        "numbering": "Numbering 2.1.1",
-        "kind": "Text type (SFX…)",
+        "description": "Labels are drawn in the Script; numbering also in Layers. Hiding one only stops it being drawn: its state, the filter and search keep working. It is saved in your profile, not in the project.",
+        "numbering": "Numbering",
+        "kind": "Text type",
         "reset": "Reset labels",
+        "resetDescription": "Show every label again.",
+        "resetDone": "Labels reset: all of them are shown.",
+        "visibleCount": "{{visible}} of {{total}} visible",
+        "all": "All",
+        "allWarnings": "All",
+        "masterLabel": "Show or hide the whole group: {{group}}",
+        "preview": {
+          "title": "Preview",
+          "description": "A Script block; it responds to the switches below.",
+          "source": "BOOM!",
+          "translation": "BAM!"
+        },
         "groups": {
-          "status": "Status",
-          "numbering": "Numbering",
-          "kind": "Text type",
-          "warnings": "Warnings"
+          "status": "Block status",
+          "info": "Block information",
+          "warnings": "Review warnings"
+        },
+        "groupDescriptions": {
+          "status": "Each block shows a single status label: the one matching its situation.",
+          "info": "Block details shown alongside the text.",
+          "warnings": "In amber. They do not appear on approved blocks; clicking one searches for the text."
+        },
+        "descriptions": {
+          "pending": "No source text yet.",
+          "untranslated": "There is source text, but the translation is missing.",
+          "doubtful": "Marked doubtful by hand, or its translation matches the source.",
+          "translated": "It has a translation, not yet approved.",
+          "approved": "Reviewed and approved by hand. It wins over the other statuses.",
+          "protected": "The layer is locked.",
+          "numbering": "Number in reading order (e.g. 2.1.1). Shown in the Script and in Layers.",
+          "kind": "Sound effect (SFX) or a lettering style different from the usual one.",
+          "sameAsSource": "The translation is identical to the source text.",
+          "glossary": "A glossary term whose agreed translation —or protected form— does not appear in the translation.",
+          "inconsistent": "The same source text is translated differently in another block on the page."
         }
       }
     },
@@ -845,8 +874,23 @@
         "inconsistent": "同じ原文で訳が異なる",
         "glossary": "用語集が未適用",
         "sameAsSource": "原文と同じ"
-      }
-    }
+      },
+      "blockCount_one": "{{count}} block",
+      "blockCount_other": "{{count}} blocks",
+      "labelVisible": "label visible",
+      "labelHidden": "label hidden",
+      "filteringOnly": "showing only this status",
+      "clickHintShow": "Click: show the label again",
+      "clickHintHide": "Click: hide the label",
+      "doubleClickHintOnly": "Double-click: show only {{name}}",
+      "doubleClickHintAll": "Double-click: show all texts",
+      "onlyStatus": "Only {{name}} ×",
+      "clearFilter": "Clear the filter and show all texts",
+      "alternativeTag": "Alt."
+    },
+    "pageTextCount_one": "{{count}} text",
+    "pageTextCount_other": "{{count}} texts",
+    "onCanvas": "on the canvas"
   },
   "styles": {
     "clearOverrides": "オーバーライドを消去",
