@@ -140,7 +140,9 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
             // Koharu's layout is built. A shadow failure is only the
             // detail Actividad shows: Koharu's detection above stands
             // either way.
-            let report = shadow.map(|shadow| shadow_report(shadow, text, &scan));
+            let report = shadow
+                .as_ref()
+                .map(|shadow| shadow_report(shadow, text, &scan));
             Ok((scan, detected, report))
         })
         .await?;
@@ -244,10 +246,12 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
                 &project,
                 page,
                 &layout,
-                &typography,
-                &kernels,
-                masks,
-                &rescued,
+                layers::Readings {
+                    typography: &typography,
+                    kernels: &kernels,
+                    masks,
+                    rescued: &rescued,
+                },
                 &name,
             )
         })
@@ -614,10 +618,7 @@ fn ops(
     project: &Project,
     page: PageId,
     layout: &Layout,
-    typography: &[Option<Typography>],
-    kernels: &[Option<layers::Kernels>],
-    masks: Vec<Option<layers::Grown>>,
-    rescued: &[bool],
+    readings: layers::Readings<'_>,
     model: &str,
 ) -> anyhow::Result<Vec<Op>> {
     let Ok(found) = project.page(page) else {
@@ -630,10 +631,7 @@ fn ops(
         .unwrap_or_else(|| usize::from(found.bottom_raster().is_some()));
     ops.extend(layers::additions(
         layout,
-        typography,
-        kernels,
-        masks,
-        rescued,
+        readings,
         &kept,
         (page, at),
         model,
@@ -752,10 +750,12 @@ mod tests {
             &project,
             page,
             &layout,
-            &[None, None],
-            &[None, None],
-            masks,
-            &[false, false],
+            layers::Readings {
+                typography: &[None, None],
+                kernels: &[None, None],
+                masks,
+                rescued: &[false, false],
+            },
             "test",
         )?;
         session.apply(Edit {
@@ -907,10 +907,12 @@ mod tests {
             &project,
             page,
             &layout,
-            &none,
-            &[None, None, None],
-            masks,
-            &rescued,
+            layers::Readings {
+                typography: &none,
+                kernels: &[None, None, None],
+                masks,
+                rescued: &rescued,
+            },
             "test",
         )?;
         session.apply(Edit {

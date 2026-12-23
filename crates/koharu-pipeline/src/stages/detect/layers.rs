@@ -95,12 +95,19 @@ pub(super) fn masks(
 /// The ops adding the layout's parts to `page`'s own layers from index `at`
 /// on, with each block's mask; no block for a lettering one of the `kept`
 /// boxes holds.
+/// What was read of each lettering, beside the layout: its
+/// typography, its font kernels, its grown mask, and whether
+/// ogkalu rescued it.
+pub(super) struct Readings<'a> {
+    pub(super) typography: &'a [Option<Typography>],
+    pub(super) kernels: &'a [Option<Kernels>],
+    pub(super) masks: Vec<Option<Grown>>,
+    pub(super) rescued: &'a [bool],
+}
+
 pub(super) fn additions(
     layout: &Layout,
-    typography: &[Option<Typography>],
-    kernels: &[Option<Kernels>],
-    masks: Vec<Option<Grown>>,
-    rescued: &[bool],
+    readings: Readings<'_>,
     kept: &[kurbo::Rect],
     (page, at): (PageId, usize),
     model: &str,
@@ -108,10 +115,10 @@ pub(super) fn additions(
     let tree = Tree::new(layout, kept);
     let mut adding = Adding {
         layout,
-        typography,
-        kernels,
-        masks,
-        rescued,
+        typography: readings.typography,
+        kernels: readings.kernels,
+        masks: readings.masks,
+        rescued: readings.rescued,
         page,
         model,
         ops: Vec::new(),
