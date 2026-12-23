@@ -125,7 +125,7 @@ async function call(path, options = {}) {
     settings.token = null
     await saveSettings()
     showPairing()
-    throw new Error('El emparejamiento caducó. Escribe el código nuevo de ComicEditor.')
+    throw new Error('El emparejamiento ya no vale: pudo revocarse en ComicEditor. Escribe el código nuevo de Opciones → Photoshop.')
   }
   if (!response.ok) {
     let message = `ComicEditor respondió ${response.status}`
