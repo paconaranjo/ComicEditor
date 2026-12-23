@@ -1,3 +1,5 @@
+use std::future::Future;
+
 use koharu_ml::comic_layout::ComicLayout;
 use koharu_ml::koharu_layout_highres::KoharuLayoutHighres;
 use koharu_ml::ogkalu::Ogkalu;
@@ -46,26 +48,53 @@ impl Detector {
     }
 }
 
+/// A shadow model, or the warning saying why it could not load. A
+/// shadow failure is data, never an error: Koharu's detection is the
+/// page's result either way, and the warning is what Actividad shows
+/// instead of the comparison summary.
+pub(super) type Shadow<T> = Result<T, String>;
+
+/// Runs shadow work, turning its failure into the warning Actividad
+/// shows while Koharu's layers are applied as usual.
+pub(super) fn isolate<T>(what: &str, work: impl FnOnce() -> anyhow::Result<T>) -> Shadow<T> {
+    work().map_err(|error| warning(what, &error))
+}
+
+/// The same isolation for loading a shadow model.
+pub(super) async fn isolate_async<T>(
+    what: &str,
+    work: impl Future<Output = anyhow::Result<T>>,
+) -> Shadow<T> {
+    work.await.map_err(|error| warning(what, &error))
+}
+
+fn warning(what: &str, error: &anyhow::Error) -> String {
+    format!("{what} ({error:#}); la detección de Koharu sigue sin la comparación en sombra")
+}
+
 /// The detector, the shadow model when the choice runs one, and with
 /// `style`, the font model that reads the style of the lettering the
-/// detector finds.
+/// detector finds. Only Koharu and the font model can fail the load:
+/// a shadow model that cannot load comes back as its warning.
 pub(super) async fn load(
     model: Detector,
     style: bool,
     device: &'static Device,
 ) -> anyhow::Result<(
     KoharuLayoutHighres,
-    Option<ComicLayout>,
-    Option<Ogkalu>,
+    Option<Shadow<ComicLayout>>,
+    Option<Shadow<Ogkalu>>,
     Option<YuzuMarkerFontDetection>,
 )> {
     let layout = KoharuLayoutHighres::load(device).await?;
     let shadow = match model.shadow() {
-        true => Some(ComicLayout::load().await?),
+        true => {
+            Some(isolate_async("occidental en sombra no pudo cargarse", ComicLayout::load()).await)
+        }
         false => None,
     };
     let text = match model.complete() {
-        true => Some(Ogkalu::load().await?),
+        true => Some(isolate_async("ogkalu en sombra no pudo cargarse", Ogkalu::load()).await),
         false => None,
     };
     let fonts = match style {
@@ -73,4 +102,35 @@ pub(super) async fn load(
         false => None,
     };
     Ok((layout, shadow, text, fonts))
+}
+
+#[cfg(test)]
+mod tests {
+    use anyhow::bail;
+
+    use super::*;
+
+    /// A shadow failure becomes a warning and the main result stands:
+    /// detection applies Koharu's layers either way.
+    #[test]
+    fn shadow_failure_becomes_a_warning_and_the_main_result_stands() {
+        let main = vec!["globo", "texto"];
+        let shadow: Shadow<()> = isolate("occidental en sombra no pudo ejecutarse", || {
+            bail!("sin modelo")
+        });
+        assert_eq!(main, vec!["globo", "texto"]);
+        let warning = shadow.unwrap_err();
+        assert!(warning.contains("no pudo ejecutarse"), "{warning}");
+        assert!(warning.contains("sin modelo"), "{warning}");
+        assert!(
+            warning.contains("la detección de Koharu sigue"),
+            "{warning}"
+        );
+    }
+
+    #[test]
+    fn shadow_success_passes_through() {
+        let shadow = isolate("occidental en sombra no pudo ejecutarse", || Ok(3));
+        assert_eq!(shadow.unwrap(), 3);
+    }
 }
