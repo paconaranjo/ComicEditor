@@ -6,7 +6,8 @@ use anyhow::{Context as _, Result};
 use image::{DynamicImage, GrayImage, RgbImage, imageops};
 use koharu_renderer::Renderer;
 use koharu_scene::{
-    Block, Content, LayerId, Offset, Op, PageId, Project, Rect, Ref, Session, Tile,
+    Blend, Block, Content, Layer, LayerId, Offset, Op, Opacity, Page, PageId, Project, Rect, Ref,
+    Session, Tile,
 };
 use serde_json::{Value, json};
 
@@ -211,8 +212,18 @@ impl Redrawn<'_> {
     }
 
     /// The ops laying it on `layer`, and opening a clean-up's mask there; none
-    /// when it was removed meanwhile.
+    /// when it was removed meanwhile. The restored base is an image and
+    /// takes no pixels, so its fill goes on the raster over it instead,
+    /// leaving the base and the original it records untouched.
     fn onto(&self, layer: LayerId) -> Result<Vec<Op>> {
+        let project = self.session.project();
+        if let Ok(page) = project.page(self.page)
+            && let Some(base) = restored_base(page)
+            && base.1 == layer
+        {
+            let drawn = cut(self.image, self.rect);
+            return self.over_base(page, base, self.mask, &drawn);
+        }
         if self.session.tiles(layer, Some(self.rect)).is_err() {
             return Ok(Vec::new());
         }
@@ -232,7 +243,8 @@ impl Redrawn<'_> {
     /// it shows under the page's lettering and covers none; on the bottom
     /// raster where only the scan does, a new one when the page has none. A
     /// locked layer keeps its pixels, and an image or a shape has none to
-    /// take it.
+    /// take it — but the restored base's share, and the scan's under it, go
+    /// on the raster over the base, or they would vanish under it.
     fn shown(&self) -> Result<Vec<Op>> {
         let project = self.session.project();
         let Ok(page) = project.page(self.page) else {
@@ -240,12 +252,23 @@ impl Redrawn<'_> {
         };
         let frame = Renderer::get().render(self.session, self.page)?;
         let drawn = cut(self.image, self.rect);
+        let base = restored_base(page);
         let mut ops = Vec::new();
+        let mut over: Option<GrayImage> = None;
         for (layer, share) in frame.shares(self.rect, self.mask, page.bottom_raster())? {
             let share = GrayImage::from_raw(self.rect.width, self.rect.height, share)
                 .context("a share covers its area")?;
-            let Some(layer) = layer else {
-                ops.extend(self.raster("", 0, self.rect, through(&drawn, &share))?);
+            let Some(layer) = layer.filter(|&layer| Some(layer) != base.map(|(_, id)| id)) else {
+                // The scan's share, or the restored base's: both land over
+                // the base, as one share.
+                match &mut over {
+                    Some(held) => {
+                        for (held, share) in held.pixels_mut().zip(share.pixels()) {
+                            held.0[0] = held.0[0].max(share.0[0]);
+                        }
+                    }
+                    None => over = Some(share),
+                }
                 continue;
             };
             let (holder, takes) = match cleaned_by(&project, self.page, layer)? {
@@ -260,7 +283,41 @@ impl Redrawn<'_> {
                 ops.push(recorded(holder, self.made.clone()));
             }
         }
+        if let Some(share) = over {
+            match base {
+                Some(base) => ops.extend(self.over_base(page, base, &share, &drawn)?),
+                None => ops.extend(self.raster("", 0, self.rect, through(&drawn, &share))?),
+            }
+        }
         Ok(ops)
+    }
+
+    /// The ops laying `share` of the area on the raster over the restored
+    /// base at `base`, reusing the plain raster already there so fills
+    /// gather in one layer, as repairs gather in the bottom raster; a new
+    /// raster just over the base when there is none to reuse.
+    fn over_base(
+        &self,
+        page: &Page,
+        base: (usize, LayerId),
+        share: &GrayImage,
+        drawn: &RgbImage,
+    ) -> Result<Vec<Op>> {
+        let plain = |layer: &Layer| {
+            matches!(layer.content, Content::Raster(_))
+                && layer.visible
+                && !layer.locked
+                && layer.opacity == Opacity::OPAQUE
+                && layer.blend == Blend::Normal
+                && layer.children.is_empty()
+        };
+        match page.layers.get(base.0 + 1).filter(|layer| plain(layer)) {
+            Some(layer) => Ok(vec![
+                self.laid(layer.id, share, &opaque(drawn))?,
+                recorded(layer.id, self.made.clone()),
+            ]),
+            None => self.raster("", base.0 + 1, self.rect, through(drawn, share)),
+        }
     }
 
     /// The op giving `layer` the pixels `new` over the area, in its own
@@ -282,6 +339,25 @@ impl Redrawn<'_> {
             pixels,
         })
     }
+}
+
+/// The page's restored base layer showing, and its place in the page: the
+/// image Restaurar left at the bottom, marked `restore.base`.
+fn restored_base(page: &Page) -> Option<(usize, LayerId)> {
+    page.layers
+        .iter()
+        .enumerate()
+        .find(|(_, layer)| {
+            layer.visible
+                && matches!(layer.content, Content::Image(_))
+                && layer
+                    .attributes
+                    .get("restore")
+                    .and_then(|restore| restore.get("base"))
+                    .and_then(Value::as_bool)
+                    == Some(true)
+        })
+        .map(|(index, layer)| (index, layer.id))
 }
 
 /// The block of `page` whose clean-up is `layer`.
@@ -463,6 +539,88 @@ mod tests {
         let under = session.pixels(bottom.id, rect)?;
         let painted = under.as_chunks::<4>().0.iter().filter(|pixel| pixel[3] > 0);
         assert_eq!(painted.count(), 64, "nothing under what hides it");
+        Ok(())
+    }
+
+    /// A fill on a restored page lands on a raster over the restored base,
+    /// named or shown, and gathers there on the next fill; the base image
+    /// itself is never written.
+    #[test]
+    fn a_fill_on_a_restored_page_goes_over_the_restored_base() -> Result<()> {
+        use std::io::Cursor;
+
+        use image::ImageFormat;
+        use koharu_scene::Hash;
+
+        let dir = tempfile::tempdir()?;
+        let mut session =
+            Session::create(dir.path().join("test.khr"), koharu_scene::Meta::default())?;
+        let mut png = Vec::new();
+        RgbImage::from_pixel(64, 64, Rgb([255; 3]))
+            .write_to(&mut Cursor::new(&mut png), ImageFormat::Png)?;
+        let file = Hash::of(&png);
+        let mut ops: Vec<Op> = serde_json::from_value(json!([
+            {"op": "add_page", "id": "$p", "index": 0, "size": {"width": 64, "height": 64}},
+            {"op": "add_layer", "id": "$base", "page": "$p", "index": 0, "layer": {
+                "kind": "image", "name": "Restored", "file": file,
+                "attributes": {"restore": {"base": true}},
+            }},
+        ]))?;
+        ops.insert(0, Op::AddFile { bytes: png });
+        let change = session.apply(Edit {
+            label: "test".to_owned(),
+            ops,
+        })?;
+        let page = change.pages.added[0];
+        let base = session.project().page(page)?.layers[0].id;
+        let rect = Rect {
+            x: 8,
+            y: 8,
+            width: 8,
+            height: 8,
+        };
+        let work = |x| Work {
+            image: RgbImage::from_pixel(64, 64, Rgb([0, 0, 255])),
+            mask: GrayImage::new(64, 64),
+            regions: Vec::new(),
+            target: Target::Area {
+                rect: Rect { x, ..rect },
+                mask: GrayImage::from_pixel(8, 8, Luma([255])),
+            },
+            windows: Vec::new(),
+        };
+        // Named, as a fill with the Restored layer selected asks.
+        let ops = ops(&session, page, work(8), Onto::Layer(base), &json!({}), "")?;
+        session.apply(Edit {
+            label: "inpaint".to_owned(),
+            ops,
+        })?;
+        let project = session.project();
+        let [kept, over] = &project.page(page)?.layers[..] else {
+            anyhow::bail!("one raster added over the base");
+        };
+        assert_eq!(kept.id, base);
+        assert!(matches!(kept.content, Content::Image(_)));
+        let blue = [0, 0, 255, 255].repeat(64);
+        assert_eq!(session.pixels(over.id, rect)?, blue);
+
+        // Shown, as a fill with nothing selected asks: the same raster
+        // takes it, and no layer is added under the base.
+        if koharu_renderer::Gpu::get().is_err() {
+            eprintln!("skipped the shown fill without a GPU");
+            return Ok(());
+        }
+        let ops = ops(&session, page, work(24), Onto::Shown, &json!({}), "")?;
+        session.apply(Edit {
+            label: "inpaint".to_owned(),
+            ops,
+        })?;
+        assert_eq!(session.project().page(page)?.layers.len(), 2);
+        assert_eq!(
+            session.pixels(over.id, Rect { x: 24, ..rect })?,
+            blue,
+            "the shown fill gathers over the base too"
+        );
         Ok(())
     }
 
