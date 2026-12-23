@@ -16,6 +16,10 @@ pub use self::model::Recognizer;
 use super::{Member, Task, action, key, writable};
 use crate::{PipelineConfig, Stage};
 
+/// A block, the source text it held when its crop was cut (so an edit made
+/// while the model works isn't overwritten), and the crop itself.
+type Crop = (LayerId, String, DynamicImage);
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 #[derive(specta::Type)]
@@ -41,8 +45,7 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
     if read.is_empty() {
         return Ok(());
     }
-    let (members, crops): (Vec<Member>, Vec<Vec<(LayerId, String, DynamicImage)>>) =
-        read.into_iter().unzip();
+    let (members, crops): (Vec<Member>, Vec<Vec<Crop>>) = read.into_iter().unzip();
     let key = key(Stage::Recognize, config).expect("a recognizer is Koharu's");
     let model = config.recognizer.model;
     let (texts, language) = task
@@ -121,7 +124,7 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
 
 /// Each of the page's blocks the task works on, and the scan inside its
 /// source's frame; `None` when there's none.
-fn crops(member: &Member) -> anyhow::Result<Option<Vec<(LayerId, String, DynamicImage)>>> {
+fn crops(member: &Member) -> anyhow::Result<Option<Vec<Crop>>> {
     let Some((project, scan)) = member.scan()? else {
         return Ok(None);
     };
@@ -139,7 +142,7 @@ fn crops(member: &Member) -> anyhow::Result<Option<Vec<(LayerId, String, Dynamic
             })
             .collect()
     };
-    let crops: Vec<(LayerId, String, DynamicImage)> = member
+    let crops: Vec<Crop> = member
         .blocks(&project)
         .into_iter()
         .filter_map(|(id, block)| {
