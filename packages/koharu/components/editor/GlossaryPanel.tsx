@@ -1,6 +1,6 @@
 'use client'
 
-import { BookOpen, Download, Plus, Trash2, Upload } from 'lucide-react'
+import { Download, Plus, Trash2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -19,10 +19,14 @@ import { Button } from '@koharu/ui/components/button'
 /** The series glossary, held by the project: a term is always translated as
  * its target, a protected one kept exactly as written, on every page.
  * Editing a field saves on blur, as the story fields commit. */
-export function GlossaryPanel() {
+export function GlossaryPanel({
+  open,
+}: {
+  /** Unfolded from Story's tool line, which owns which tool is open. */
+  open: boolean
+}) {
   const { t } = useTranslation()
   const saved = useProject().data?.meta.glossary
-  const [open, setOpen] = useState(false)
   const [rows, setRows] = useState<GlossaryRow[] | null>(null)
   const file = useRef<HTMLInputElement>(null)
   const shown = rows ?? glossaryRows(saved)
@@ -36,23 +40,11 @@ export function GlossaryPanel() {
   const commit = () => save(shown)
 
   const field =
-    'h-6 min-w-0 flex-1 rounded-md bg-background px-1.5 text-[11px] leading-4 outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50'
+    'h-6 min-w-0 flex-1 rounded-none border-b border-border/60 bg-transparent px-1 text-[11px] leading-4 outline-none focus-visible:border-primary disabled:opacity-50'
   return (
-    <section className='border-b border-border/60 px-2 py-1.5'>
-      <Button
-        type='button'
-        variant='ghost'
-        size='xs'
-        aria-expanded={open}
-        className='h-5 px-1 text-[10px] font-semibold text-muted-foreground hover:text-foreground'
-        onClick={() => setOpen(!open)}
-      >
-        <BookOpen className='size-3' />
-        {t('story.glossary.title')}
-        {shown.length > 0 && <span className='tabular-nums'>({shown.length})</span>}
-      </Button>
+    <section className={open ? 'px-3 pt-0.5 pb-2.5' : undefined}>
       {open && (
-        <div className='grid gap-1 pt-1'>
+        <div className='grid gap-1'>
           {shown.length === 0 && (
             <p className='px-1 text-[10px] leading-4 text-muted-foreground'>
               {t('story.glossary.empty')}

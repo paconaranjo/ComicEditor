@@ -14,6 +14,7 @@ import {
   PanelsTopLeft,
   Pencil,
   Sun,
+  TriangleAlert,
   Type,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
@@ -38,7 +39,7 @@ import {
 import { ProviderPreferences } from '@/components/preferences/ProviderPreferences'
 import { TypesettingPreferences } from '@/components/preferences/TypesettingPreferences'
 import { nativeNames } from '@/lib/i18n'
-import { labelDefs, labelGroups } from '@/lib/labels'
+import { labelDefs, labelGroups, type LabelDef, type LabelId } from '@/lib/labels'
 import {
   modelsKey,
   preferencesKey,
@@ -315,7 +316,8 @@ function AppearancePreferences({
   )
 }
 
-/** Every hideable label by group, with a switch per label and per group.
+/** Every hideable label by group, each card showing the label as it is drawn
+ * and what it means, with a switch per label and a master switch per group.
  * Hiding only stops the label being drawn; its state, filter and search keep
  * working, and the choice is this profile's, never the project's. */
 function VisibleLabelsPreferences() {
@@ -323,46 +325,255 @@ function VisibleLabelsPreferences() {
   const hidden = useKoharuStore((state) => state.hiddenLabels)
   const toggle = useKoharuStore((state) => state.toggleLabel)
   const showAll = useKoharuStore((state) => state.showAllLabels)
+  const [resetDone, setResetDone] = useState(false)
+  useEffect(() => {
+    if (!resetDone) return
+    const timer = setTimeout(() => setResetDone(false), 3200)
+    return () => clearTimeout(timer)
+  }, [resetDone])
+  const visible = (id: LabelId) => !hidden.includes(id)
   return (
-    <PreferenceSection
-      title={t('settings.appearance.labels.title')}
-      description={t('settings.appearance.labels.description')}
-    >
-      {labelGroups.map((group) => {
-        const defs = labelDefs.filter((def) => def.group === group)
-        const allVisible = defs.every((def) => !hidden.includes(def.id))
-        return (
-          <div key={group} className='grid gap-1'>
-            <PreferenceRow title={t(`settings.appearance.labels.groups.${group}`)}>
-              <Switch
-                aria-label={t(`settings.appearance.labels.groups.${group}`)}
-                checked={allVisible}
-                onCheckedChange={(visible) => {
-                  for (const def of defs) {
-                    if (hidden.includes(def.id) === visible) toggle(def.id)
-                  }
-                }}
-              />
-            </PreferenceRow>
-            {defs.length > 1 &&
-              defs.map((def) => (
-                <PreferenceRow key={def.id} title={t(def.nameKey)}>
-                  <Switch
-                    aria-label={t(def.nameKey)}
-                    checked={!hidden.includes(def.id)}
-                    onCheckedChange={() => toggle(def.id)}
-                  />
-                </PreferenceRow>
-              ))}
+    <section>
+      <div className='mb-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] lg:items-start'>
+        <div>
+          <h3 className='text-[12px] font-semibold'>{t('settings.appearance.labels.title')}</h3>
+          <p className='mt-0.5 max-w-xl text-[11px] leading-4 text-muted-foreground'>
+            {t('settings.appearance.labels.description')}
+          </p>
+        </div>
+        {/* A sample Script block, so the switches below show their effect at once. */}
+        <div>
+          <div className='mb-2 flex flex-wrap items-baseline gap-x-2'>
+            <h4 className='text-[12px] font-semibold'>
+              {t('settings.appearance.labels.preview.title')}
+            </h4>
+            <p className='text-[10px] text-muted-foreground'>
+              {t('settings.appearance.labels.preview.description')}
+            </p>
           </div>
-        )
-      })}
-      <PreferenceRow title={t('settings.appearance.labels.reset')}>
-        <Button type='button' variant='outline' size='xs' onClick={showAll}>
+          <div className='rounded-xl border border-border/80 bg-[var(--surface-panel)] p-3.5'>
+            <div className='flex min-h-6 flex-wrap items-center gap-1.5'>
+              {visible('numbering') && <LabelSample id='numbering' />}
+              {visible('status.doubtful') && <LabelSample id='status.doubtful' />}
+              {visible('kind') && <LabelSample id='kind' />}
+            </div>
+            <div className='mt-2.5 grid gap-1'>
+              <div className='flex items-baseline gap-3'>
+                <span className='w-[92px] shrink-0 text-[9px] font-semibold tracking-[0.12em] text-muted-foreground uppercase'>
+                  {t('inspector.source')}
+                </span>
+                <span className='text-[13px] text-muted-foreground'>
+                  {t('settings.appearance.labels.preview.source')}
+                </span>
+              </div>
+              <div className='flex items-baseline gap-3'>
+                <span className='w-[92px] shrink-0 text-[9px] font-semibold tracking-[0.12em] text-muted-foreground uppercase'>
+                  {t('inspector.translation')}
+                </span>
+                <span className='text-[13px]'>
+                  {t('settings.appearance.labels.preview.translation')}
+                </span>
+              </div>
+            </div>
+            {visible('issue.glossary') && (
+              <div className='mt-2.5'>
+                <LabelSample id='issue.glossary' />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className='grid gap-4'>
+        {labelGroups.map((group) => {
+          const defs = labelDefs.filter((def) => def.group === group)
+          const shown = defs.filter((def) => visible(def.id)).length
+          const allVisible = shown === defs.length
+          const someVisible = shown > 0 && !allVisible
+          return (
+            <section
+              key={group}
+              className='overflow-hidden rounded-xl border border-border/80 bg-[var(--surface-panel)]'
+            >
+              <div className='flex items-center gap-4 border-b border-border/80 bg-foreground/[0.03] px-4 py-3'>
+                <div className='min-w-0 flex-1'>
+                  <h4 className='text-[12px] font-semibold'>
+                    {t(`settings.appearance.labels.groups.${group}`)}
+                  </h4>
+                  <p className='mt-0.5 text-[11px] leading-4 text-muted-foreground'>
+                    {t(`settings.appearance.labels.groupDescriptions.${group}`)}
+                  </p>
+                </div>
+                <div className='flex shrink-0 items-center gap-2.5'>
+                  <span className='text-right leading-tight'>
+                    <span className='block text-[11px] font-semibold text-primary'>
+                      {t(
+                        group === 'warnings'
+                          ? 'settings.appearance.labels.allWarnings'
+                          : 'settings.appearance.labels.all',
+                      )}
+                    </span>
+                    <span className='block text-[10px] text-muted-foreground tabular-nums'>
+                      {t('settings.appearance.labels.visibleCount', {
+                        visible: shown,
+                        total: defs.length,
+                      })}
+                    </span>
+                  </span>
+                  <Switch
+                    aria-label={t('settings.appearance.labels.masterLabel', {
+                      group: t(`settings.appearance.labels.groups.${group}`),
+                    })}
+                    aria-checked={someVisible ? 'mixed' : allVisible}
+                    checked={allVisible}
+                    className={
+                      someVisible
+                        ? 'data-unchecked:bg-primary/45 dark:data-unchecked:bg-primary/45 [&_[data-slot=switch-thumb]]:translate-x-[7px]!'
+                        : undefined
+                    }
+                    onCheckedChange={(next) => {
+                      for (const def of defs) {
+                        if (hidden.includes(def.id) === next) toggle(def.id)
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+              <ul className='grid grid-cols-[repeat(auto-fit,minmax(min(230px,100%),1fr))] gap-2.5 p-3.5'>
+                {defs.map((def) => (
+                  <LabelCard
+                    key={def.id}
+                    def={def}
+                    visible={visible(def.id)}
+                    onToggle={() => toggle(def.id)}
+                  />
+                ))}
+              </ul>
+            </section>
+          )
+        })}
+      </div>
+      <div className='mt-4 flex flex-wrap items-center gap-3'>
+        <Button
+          type='button'
+          variant='outline'
+          size='xs'
+          className='h-7 px-2.5 text-[11px]'
+          onClick={() => {
+            showAll()
+            setResetDone(true)
+          }}
+        >
           {t('settings.appearance.labels.reset')}
         </Button>
-      </PreferenceRow>
-    </PreferenceSection>
+        <p
+          className={
+            resetDone
+              ? 'text-[11px] text-emerald-600 dark:text-emerald-400'
+              : 'text-[11px] text-muted-foreground'
+          }
+        >
+          {t(
+            resetDone
+              ? 'settings.appearance.labels.resetDone'
+              : 'settings.appearance.labels.resetDescription',
+          )}
+        </p>
+      </div>
+    </section>
+  )
+}
+
+/** One label's card: the label as drawn, its name and meaning, and its switch. */
+function LabelCard({
+  def,
+  visible,
+  onToggle,
+}: {
+  def: LabelDef
+  visible: boolean
+  onToggle: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <li className='rounded-xl border border-border/60 bg-foreground/[0.03] p-3'>
+      <div className='flex min-h-6 items-center justify-between gap-3'>
+        <span aria-hidden className={visible ? undefined : 'opacity-40 grayscale'}>
+          <LabelSample id={def.id} />
+        </span>
+        <Switch
+          aria-label={t('labels.show', { name: t(def.nameKey) })}
+          checked={visible}
+          onCheckedChange={onToggle}
+        />
+      </div>
+      <p
+        className={
+          visible
+            ? 'mt-2 text-[12px] font-medium'
+            : 'mt-2 text-[12px] font-medium text-muted-foreground'
+        }
+      >
+        {t(def.nameKey)}
+      </p>
+      <p className='mt-0.5 text-[11px] leading-4 text-muted-foreground'>{t(def.descriptionKey)}</p>
+    </li>
+  )
+}
+
+/** The status chips' colours, as the Script panel draws them. */
+const statusStyles: Record<string, string> = {
+  pending: 'border-zinc-500/30 bg-zinc-500/10 text-zinc-600 dark:text-zinc-300',
+  untranslated: 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300',
+  doubtful: 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-200',
+  translated: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+  approved: 'border-emerald-600/60 bg-emerald-500/25 text-emerald-800 dark:text-emerald-200',
+  protected: 'border-purple-500/40 bg-purple-500/10 text-purple-700 dark:text-purple-300',
+}
+
+const statusDots: Record<string, string> = {
+  pending: 'bg-zinc-400',
+  untranslated: 'bg-red-500',
+  doubtful: 'bg-amber-500',
+  translated: 'bg-sky-500',
+  approved: 'bg-emerald-600',
+  protected: 'bg-purple-500',
+}
+
+/** A label drawn as the Script draws it, for the cards and the preview. */
+function LabelSample({ id }: { id: LabelId }) {
+  const { t } = useTranslation()
+  const def = labelDefs.find((held) => held.id === id)
+  if (!def) return null
+  if (id === 'numbering') {
+    return (
+      <span className='inline-grid h-5 min-w-5 place-items-center rounded-full border border-primary bg-primary px-1.5 text-[10px] leading-none font-semibold text-primary-foreground tabular-nums'>
+        2.1.1
+      </span>
+    )
+  }
+  if (id === 'kind') {
+    return (
+      <span className='text-[10px] font-semibold tracking-[0.12em] text-muted-foreground uppercase'>
+        {t('story.sfx')}
+      </span>
+    )
+  }
+  if (def.group === 'warnings') {
+    return (
+      <span className='inline-flex items-center gap-1 rounded-full border border-amber-500/50 bg-amber-500/10 px-1.5 py-0.5 text-[9px] leading-4 font-medium whitespace-nowrap text-amber-800 dark:text-amber-200'>
+        <TriangleAlert aria-hidden className='size-3' />
+        {t(def.nameKey)}
+      </span>
+    )
+  }
+  const status = id.split('.').pop() ?? ''
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] leading-4 font-medium whitespace-nowrap ${statusStyles[status]}`}
+    >
+      <span aria-hidden className={`size-1.5 rounded-full ${statusDots[status]}`} />
+      {t(def.nameKey)}
+    </span>
   )
 }
 

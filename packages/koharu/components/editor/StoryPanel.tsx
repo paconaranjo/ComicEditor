@@ -1,8 +1,20 @@
 'use client'
 
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueries } from '@tanstack/react-query'
 import { defaultRangeExtractor, observeElementRect, useVirtualizer } from '@tanstack/react-virtual'
-import { Check, Eye, EyeOff, Languages, MoreHorizontal, Plus, X } from 'lucide-react'
+import {
+  BookOpen,
+  Brain,
+  Check,
+  ChevronDown,
+  Eye,
+  Languages,
+  MoreHorizontal,
+  Plus,
+  Search,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -36,7 +48,7 @@ import {
 } from '@/lib/scene'
 import { useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore } from '@/lib/store'
-import { commands, type LayerId, type PageId } from '@koharu/ipc/protocol'
+import { commands, type LayerId, type PageId, type PageSummary } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import {
   DropdownMenu,
@@ -67,6 +79,8 @@ export function StoryPanel() {
   const [focused, setFocused] = useState<PageId | null>(null)
   const [filter, setFilter] = useState<BlockStatus | null>(null)
   const [seed, setSeed] = useState<SearchSeed | null>(null)
+  // The three tools share one discreet line; only one unfolds at a time.
+  const [tool, setTool] = useState<'search' | 'glossary' | 'memory' | null>(null)
   const focusedIndex = pages.findIndex((page) => page.id === focused)
   const virtualizer = useVirtualizer({
     count: pages.length,
@@ -199,15 +213,45 @@ export function StoryPanel() {
       </p>
     )
   }
+  const tools = [
+    ['search', Search, t('story.search.title')],
+    ['glossary', BookOpen, t('story.glossary.title')],
+    ['memory', Brain, t('story.memory.title')],
+  ] as const
   return (
     <>
-      <SearchPanel pages={pages} shown={shown} seed={seed} />
-      <GlossaryPanel />
-      <MemoryPanel pages={pages} />
-      <StatusLegend filter={filter} onFilter={setFilter} />
+      <div className='flex items-center justify-between gap-1 px-2 pt-1.5'>
+        {tools.map(([id, Icon, label]) => (
+          <Button
+            key={id}
+            type='button'
+            variant='ghost'
+            size='xs'
+            aria-expanded={tool === id}
+            className={cn(
+              'h-6 gap-1 px-1.5 text-[10px] font-medium whitespace-nowrap text-muted-foreground hover:text-foreground aria-expanded:bg-transparent',
+              tool === id && 'text-primary hover:text-primary',
+            )}
+            onClick={() => setTool(tool === id ? null : id)}
+          >
+            <Icon className='size-3' />
+            {label}
+            <ChevronDown
+              className={cn(
+                'size-2.5 opacity-60 transition-transform',
+                tool === id && 'rotate-180',
+              )}
+            />
+          </Button>
+        ))}
+      </div>
+      <SearchPanel pages={pages} shown={shown} seed={seed} open={tool === 'search'} />
+      <GlossaryPanel open={tool === 'glossary'} />
+      <MemoryPanel pages={pages} open={tool === 'memory'} />
+      <StatusLegend pages={pages} filter={filter} onFilter={setFilter} />
       <ScrollArea
         className='min-h-0 flex-1'
-        viewportClassName='p-1'
+        viewportClassName='p-0'
         viewportRef={list}
         onWheel={() => {
           following.current = false
@@ -232,7 +276,10 @@ export function StoryPanel() {
               >
                 <StoryPage
                   filter={filter}
-                  onIssue={(query) => setSeed({ query, nonce: Date.now() })}
+                  onIssue={(query) => {
+                    setSeed({ query, nonce: Date.now() })
+                    setTool('search')
+                  }}
                   page={page.id}
                   number={item.index + 1}
                   shown={page.id === shown}
@@ -260,14 +307,20 @@ function useShowPage() {
   })
 }
 
-/** The status legend and filter. Each label carries an eye in the app's icon
- * style to hide it here, in the rows and wherever it shows; a hidden label
- * whose filter is active still shows, marked hidden, so the filter is never
- * a mystery. Hidden labels are recovered from the discreet button beside. */
+/** The status filter as six colour dots, no names and no permanent eye: the
+ * tooltip names the state, counts its blocks across the project and says
+ * whether its label shows. A click shows or hides that label everywhere (a
+ * hidden one is a hollow, dimmed dot crossed by a diagonal); a double click
+ * shows only that state, ringed, with a pill to clear it. While any label is
+ * hidden a discreet eye beside the dots shows them all again. Block counts
+ * read every page, so they load only once the dots are first hovered or
+ * focused, not when the panel opens. */
 function StatusLegend({
+  pages,
   filter,
   onFilter,
 }: {
+  pages: PageSummary[]
   filter: BlockStatus | null
   onFilter: (filter: BlockStatus | null) => void
 }) {
@@ -276,70 +329,170 @@ function StatusLegend({
   const toggle = useKoharuStore((state) => state.toggleLabel)
   const showAll = useKoharuStore((state) => state.showAllLabels)
   const hiddenDefs = labelDefs.filter((def) => hidden.includes(def.id))
+  const [counting, setCounting] = useState(false)
+  const datas = useQueries({
+    queries: pages.map((page) => ({ ...pageStoryQuery(page.id), enabled: counting })),
+    combine: (results) => results.map((result) => result.data),
+  })
+  const counts = useMemo(() => {
+    if (!counting || datas.some((data) => !data)) return null
+    const held: Record<BlockStatus, number> = {
+      pending: 0,
+      untranslated: 0,
+      doubtful: 0,
+      translated: 0,
+      approved: 0,
+      protected: 0,
+    }
+    for (const data of datas) {
+      if (!data) continue
+      for (const id of data.story) {
+        const placed = findLayer(data.page.layers, id)
+        if (placed && isBlockLayer(placed.layer)) {
+          held[blockStatus(placed.layer, isLockedLayer(placed))] += 1
+        }
+      }
+    }
+    return held
+  }, [counting, datas])
+  // A click waits out the double-click window before toggling the label, so
+  // the second click of a double click never toggles it twice: it cancels
+  // the wait and the double click only sets or clears the filter. A keyboard
+  // click (detail 0) cannot be half of a double click, so it acts at once.
+  const waits = useRef(new Map<BlockStatus, ReturnType<typeof setTimeout>>())
+  useEffect(
+    () => () => {
+      for (const wait of waits.current.values()) clearTimeout(wait)
+    },
+    [],
+  )
+  const dotClick = (status: BlockStatus, detail: number) => {
+    const id: LabelId = `status.${status}`
+    if (detail === 0) {
+      toggle(id)
+      return
+    }
+    if (waits.current.has(status)) return
+    waits.current.set(
+      status,
+      setTimeout(() => {
+        waits.current.delete(status)
+        toggle(id)
+      }, 240),
+    )
+  }
+  const dotDoubleClick = (status: BlockStatus) => {
+    const wait = waits.current.get(status)
+    if (wait) clearTimeout(wait)
+    waits.current.delete(status)
+    onFilter(filter === status ? null : status)
+  }
   return (
-    <div className='flex flex-wrap items-center gap-1 px-2 pt-2' aria-label={t('story.title')}>
-      {statusOrder
-        .filter((status) => !hidden.includes(`status.${status}`) || filter === status)
-        .map((status) => {
-          const id: LabelId = `status.${status}`
-          const isHidden = hidden.includes(id)
-          return (
-            <span key={status} className='inline-flex items-center gap-0.5'>
-              <button
-                type='button'
-                aria-pressed={filter === status}
-                title={t('story.review.filter')}
-                className={filter && filter !== status ? 'opacity-40' : undefined}
-                onClick={() => onFilter(filter === status ? null : status)}
-              >
-                <StatusChip status={status} />
-              </button>
-              {isHidden && (
-                <span className='text-[8px] text-muted-foreground uppercase'>
-                  {t('labels.hidden')}
-                </span>
-              )}
-              <button
-                type='button'
-                aria-label={t(isHidden ? 'labels.show' : 'labels.hide', {
-                  name: t(`story.status.${status}`),
-                })}
-                title={t(isHidden ? 'labels.show' : 'labels.hide', {
-                  name: t(`story.status.${status}`),
-                })}
-                className='rounded-full p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground'
-                onClick={() => toggle(id)}
-              >
-                {isHidden ? <EyeOff className='size-3' /> : <Eye className='size-3' />}
-              </button>
-            </span>
-          )
-        })}
+    <div
+      className='flex flex-wrap items-center gap-0.5 border-b border-border/50 px-2 py-1'
+      aria-label={t('story.title')}
+      onPointerEnter={() => setCounting(true)}
+    >
+      {statusOrder.map((status) => {
+        const id: LabelId = `status.${status}`
+        const isHidden = hidden.includes(id)
+        const name = t(`story.status.${status}`)
+        const meta = [
+          counts ? t('story.review.blockCount', { count: counts[status] }) : null,
+          t(isHidden ? 'story.review.labelHidden' : 'story.review.labelVisible'),
+          filter === status ? t('story.review.filteringOnly') : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+        const hints = [
+          t(isHidden ? 'story.review.clickHintShow' : 'story.review.clickHintHide'),
+          filter === status
+            ? t('story.review.doubleClickHintAll')
+            : t('story.review.doubleClickHintOnly', { name }),
+        ]
+        return (
+          <Tooltip key={status}>
+            <TooltipTrigger
+              render={
+                <button
+                  type='button'
+                  aria-pressed={isHidden}
+                  aria-label={`${name} · ${meta}. ${hints.join('. ')}`}
+                  className={cn(
+                    'group grid size-7 touch-manipulation place-items-center rounded-full transition-opacity hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                    statusTextColors[status],
+                    filter === status && 'bg-accent shadow-[inset_0_0_0_2px_currentColor]',
+                    filter && filter !== status && 'opacity-35 hover:opacity-100',
+                  )}
+                  onClick={(event) => dotClick(status, event.detail)}
+                  onDoubleClick={() => dotDoubleClick(status)}
+                  onFocus={() => setCounting(true)}
+                />
+              }
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  'relative size-3 rounded-full transition-transform group-hover:scale-110',
+                  filter === status && 'scale-125',
+                  isHidden
+                    ? 'border-2 border-current bg-transparent opacity-45 after:absolute after:top-1/2 after:right-[-3px] after:left-[-3px] after:h-0.5 after:-translate-y-1/2 after:-rotate-45 after:rounded-full after:bg-current after:opacity-80'
+                    : statusDots[status],
+                )}
+              />
+            </TooltipTrigger>
+            <TooltipContent
+              side='bottom'
+              align='start'
+              className='block w-52 max-w-60 rounded-lg border border-border bg-popover px-2.5 py-2 text-popover-foreground shadow-md [&>span]:hidden'
+            >
+              <div>
+                <div className='flex items-center gap-1.5 text-[11px] font-semibold'>
+                  <span
+                    aria-hidden
+                    className={cn('size-2 shrink-0 rounded-full', statusDots[status])}
+                  />
+                  {name}
+                </div>
+                <div className='mt-0.5 text-[10px] text-muted-foreground'>{meta}</div>
+                <div className='mt-1.5 text-[10px] leading-4 text-muted-foreground/80'>
+                  {hints.map((hint) => (
+                    <div key={hint}>{hint}</div>
+                  ))}
+                </div>
+              </div>
+            </TooltipContent>
+          </Tooltip>
+        )
+      })}
       {hiddenDefs.length > 0 && (
-        <DropdownMenu>
-          <DropdownMenuTrigger
+        <Tooltip>
+          <TooltipTrigger
             render={
-              <Button
+              <button
                 type='button'
-                variant='ghost'
-                size='xs'
-                className='h-5 px-1.5 text-[9px] text-muted-foreground'
+                aria-label={t('labels.showAll')}
+                className='ml-1 grid size-6 place-items-center rounded-full text-muted-foreground/70 hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+                onClick={showAll}
               />
             }
           >
-            <EyeOff className='size-3' />
-            {t('labels.hiddenCount', { count: hiddenDefs.length })}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align='start' className='w-auto min-w-36'>
-            {hiddenDefs.map((def) => (
-              <DropdownMenuItem key={def.id} onClick={() => toggle(def.id)}>
-                <EyeOff className='size-3 text-muted-foreground' />
-                <span className='text-muted-foreground'>{t(def.nameKey)}</span>
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuItem onClick={showAll}>{t('labels.showAll')}</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            <Eye className='size-3.5' />
+          </TooltipTrigger>
+          <TooltipContent side='bottom'>{t('labels.showAll')}</TooltipContent>
+        </Tooltip>
+      )}
+      {filter && (
+        <button
+          type='button'
+          title={t('story.review.clearFilter')}
+          aria-label={t('story.review.clearFilter')}
+          className='ml-auto inline-flex h-6 items-center gap-1.5 rounded-full border border-border/70 px-2 text-[10px] font-medium whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+          onClick={() => onFilter(null)}
+        >
+          <span aria-hidden className={cn('size-2 rounded-full', statusDots[filter])} />
+          {t('story.review.onlyStatus', { name: t(`story.status.${filter}`) })}
+        </button>
       )}
     </div>
   )
@@ -395,40 +548,61 @@ function StoryPage({
     [texts, glossary],
   )
 
+  const visible = texts
+    .map((text, index) => ({ ...text, index }))
+    .filter(
+      ({ layer, locked }) =>
+        !filter || (isBlockLayer(layer) && blockStatus(layer, locked) === filter),
+    )
+
   // Measured once its texts are in, so their height is the page's first measurement, which the
   // list makes up for above the fold whichever way it scrolls; a page measured again as it grows
-  // isn't while scrolling up, and would push the list down.
+  // isn't while scrolling up, and would push the list down. A page the filter empties collapses
+  // to nothing, heading included, so only pages holding the state remain.
+  if (filter && data && visible.length === 0) {
+    return <section ref={measure} data-index={number - 1} className='h-0 overflow-hidden' />
+  }
   return (
-    <section ref={data ? measure : undefined} data-index={number - 1} className='grid gap-1 pb-3'>
-      <h3 data-shown={shown} className='pt-1'>
+    <section ref={data ? measure : undefined} data-index={number - 1} className='pb-2'>
+      <h3 data-shown={shown} className='pt-1.5'>
         <Button
           type='button'
           variant='ghost'
           size='xs'
-          className='h-5 px-1 text-[10px] font-semibold text-muted-foreground hover:bg-primary/10 hover:text-foreground in-data-[shown=true]:text-primary'
+          aria-pressed={shown}
+          aria-label={t('navigator.pageNumber', { number })}
+          className='h-6 w-full justify-start gap-1.5 rounded-none px-3 text-[10px] font-semibold tracking-[0.14em] text-primary/90 uppercase hover:bg-transparent hover:text-primary'
           onClick={() => {
             if (!shown) show.mutate(page)
           }}
         >
           {t('navigator.pageNumber', { number })}
+          {data && (
+            <span
+              aria-hidden
+              className='font-medium tracking-normal text-muted-foreground/80 normal-case'
+            >
+              · {t('story.pageTextCount', { count: texts.length })}
+              {shown && <> · {t('story.onCanvas')}</>}
+            </span>
+          )}
         </Button>
       </h3>
-      {texts.map(({ layer, locked }, index) =>
-        filter && (!isBlockLayer(layer) || blockStatus(layer, locked) !== filter) ? null : (
-          <StoryText
-            key={layer.id}
-            page={page}
-            shown={shown}
-            number={labels.get(layer.id) ?? String(index + 1)}
-            layer={layer}
-            locked={locked}
-            issues={isBlockLayer(layer) ? (issues.get(layer.id) ?? []) : []}
-            onIssue={onIssue}
-          />
-        ),
-      )}
+      {visible.map(({ layer, locked, index }, at) => (
+        <StoryText
+          key={layer.id}
+          page={page}
+          shown={shown}
+          first={at === 0}
+          number={labels.get(layer.id) ?? String(index + 1)}
+          layer={layer}
+          locked={locked}
+          issues={isBlockLayer(layer) ? (issues.get(layer.id) ?? []) : []}
+          onIssue={onIssue}
+        />
+      ))}
       {data && texts.length === 0 && (
-        <p className='px-1 text-[10px] leading-4 text-muted-foreground'>{t('story.noText')}</p>
+        <p className='px-3 py-1 text-[10px] leading-4 text-muted-foreground'>{t('story.noText')}</p>
       )}
     </section>
   )
@@ -443,15 +617,6 @@ const statusOrder: BlockStatus[] = [
   'protected',
 ]
 
-const statusStyles: Record<BlockStatus, string> = {
-  untranslated: 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300',
-  protected: 'border-purple-500/40 bg-purple-500/10 text-purple-700 dark:text-purple-300',
-  doubtful: 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-200',
-  translated: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  approved: 'border-emerald-600/60 bg-emerald-500/25 text-emerald-800 dark:text-emerald-200',
-  pending: 'border-zinc-500/30 bg-zinc-500/10 text-zinc-600 dark:text-zinc-300',
-}
-
 const statusDots: Record<BlockStatus, string> = {
   untranslated: 'bg-red-500',
   protected: 'bg-purple-500',
@@ -461,31 +626,40 @@ const statusDots: Record<BlockStatus, string> = {
   pending: 'bg-zinc-400',
 }
 
-/** A block's review state as a coloured chip; the label carries the meaning, not the colour alone. */
-function StatusChip({ status }: { status: BlockStatus }) {
+/** The same colours as text, for a hidden dot's hollow ring and diagonal and
+ * the active filter's ring, drawn in currentColor. */
+const statusTextColors: Record<BlockStatus, string> = {
+  untranslated: 'text-red-500',
+  protected: 'text-purple-500',
+  doubtful: 'text-amber-500',
+  translated: 'text-sky-500',
+  approved: 'text-emerald-600',
+  pending: 'text-zinc-400',
+}
+
+/** A block's review state as a coloured dot and its name, no pill around it;
+ * the name carries the meaning, not the colour alone. */
+function StatusLabel({ status }: { status: BlockStatus }) {
   const { t } = useTranslation()
   return (
     <span
       data-status={status}
-      className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[9px] leading-3 font-medium whitespace-nowrap',
-        statusStyles[status],
-      )}
+      className='inline-flex items-center gap-1.5 text-[10px] font-medium whitespace-nowrap text-muted-foreground'
     >
-      <span aria-hidden className={cn('size-1.5 rounded-full', statusDots[status])} />
+      <span aria-hidden className={cn('size-2 rounded-full', statusDots[status])} />
       {t(`story.status.${status}`)}
     </span>
   )
 }
 
-/** A text's place in reading order, as a badge: filled for dialogue, outlined for a sound
- * effect, as the canvas draws it while Story shows. */
+/** A text's place in reading order as plain pink tabular text, hollow for a
+ * sound effect, as the canvas draws it while Story shows. */
 function ReadingNumber({ number, sfx }: { number: string; sfx: boolean }) {
   return (
     <span
       className={cn(
-        'inline-grid h-4 min-w-4 place-items-center rounded-full border border-primary px-1 text-[9px] leading-none font-semibold tabular-nums',
-        sfx ? 'bg-background text-primary' : 'bg-primary text-primary-foreground',
+        'text-[11px] leading-none font-semibold text-primary tabular-nums',
+        sfx && 'text-transparent [-webkit-text-stroke:1px_var(--primary)]',
       )}
     >
       {number}
@@ -493,13 +667,16 @@ function ReadingNumber({ number, sfx }: { number: string; sfx: boolean }) {
   )
 }
 
-/** A text's number and fields, highlighted while its layer, or one of a block's parts, is
- * selected. Under its number, while the pointer is on it or it's selected, a block shows a button
- * that translates it alone, and every text a menu that deletes it, and reads or cleans up a block
- * alone. */
+/** A text as plain text between fine lines, no card around it: its number,
+ * state and kind on one line, the source small and dimmed under it and the
+ * translation leading. Highlighted while its layer, or one of a block's
+ * parts, is selected. While the pointer is on it, it is selected or it holds
+ * the focus, a block shows a button that translates it alone, and every text
+ * a menu that deletes it, and reads or cleans up a block alone. */
 function StoryText({
   page,
   shown,
+  first,
   number,
   layer,
   locked,
@@ -509,6 +686,8 @@ function StoryText({
   page: PageId
   /** Its page is the one the canvas shows. */
   shown: boolean
+  /** The page's first shown text, which carries no line above it. */
+  first: boolean
   /** Its hierarchical number, as the canvas draws it. */
   number: string
   layer: BlockLayer | TextLayer
@@ -550,41 +729,55 @@ function StoryText({
   // That a block is a sound effect, and its kernel when it isn't antique, the common case, so a
   // wrong guess stands out.
   const kernel = isBlockLayer(layer) ? layer.translation?.style?.kernel : undefined
-  const kind =
-    [
-      isBlockLayer(layer) && layer.role === 'sfx' ? t('story.sfx') : null,
-      kernel && kernel !== 'antique' ? t(`styles.kernels.${kernel}`) : null,
-    ]
-      .filter(Boolean)
-      .join(' · ') || null
+  const kind = isBlockLayer(layer)
+    ? [
+        layer.role === 'sfx' ? t('story.sfx') : null,
+        kernel && kernel !== 'antique' ? t(`styles.kernels.${kernel}`) : null,
+      ]
+        .filter(Boolean)
+        .join(' · ') || null
+    : t('inspector.text')
+  // Fields as plain text: no box, shading only while hovered or edited.
   const field =
-    'min-h-8 w-full max-w-full min-w-0 resize-none overflow-hidden rounded-md bg-background px-1.5 py-1 text-[12px] leading-4 md:text-[12px]'
+    '-mx-1.5 min-h-6 w-[calc(100%+0.75rem)] max-w-none min-w-0 resize-none overflow-hidden rounded-md border-transparent bg-transparent px-1.5 py-0.5 shadow-none hover:bg-accent/50 focus:bg-accent/50 focus:shadow-[inset_0_0_0_1px_var(--border)] focus-visible:border-transparent focus-visible:ring-0 disabled:bg-transparent dark:bg-transparent dark:hover:bg-accent/50 dark:focus:bg-accent/50 dark:disabled:bg-transparent'
+  const secondary =
+    'pointer-events-none size-6 rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-data-[selected=true]:pointer-events-auto group-data-[selected=true]:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 hover:text-foreground focus-visible:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100'
   return (
     <div
       data-selected={selected}
-      className='group grid grid-cols-[auto_minmax(0,1fr)] gap-1 rounded-md p-1 data-[selected=true]:bg-accent'
+      className={cn(
+        'group px-3 py-2.5 hover:bg-accent/20 data-[selected=true]:bg-primary/5',
+        !first && 'border-t border-border/50',
+      )}
       onFocus={focus}
       // The canvas outlines only the texts of the page it shows.
       onPointerEnter={() => shown && setStoryHover(layer.id)}
       onPointerLeave={() => setStoryHover(null)}
     >
-      <div className='flex flex-col items-center gap-1'>
-        {hiddenLabels.includes('numbering') ? (
-          <span aria-hidden className='h-4 min-w-4' />
-        ) : (
+      <div className='flex min-h-6 items-center gap-2'>
+        {!hiddenLabels.includes('numbering') && (
           <ReadingNumber number={number} sfx={isBlockLayer(layer) && layer.role === 'sfx'} />
         )}
+        {isBlockLayer(layer) && !hiddenLabels.includes(`status.${blockStatus(layer, locked)}`) && (
+          <StatusLabel status={blockStatus(layer, locked)} />
+        )}
+        {kind && !hiddenLabels.includes('kind') && (
+          <span className='text-[8px] font-semibold tracking-[0.16em] text-muted-foreground/80 uppercase'>
+            {kind}
+          </span>
+        )}
+        <span className='flex-1' />
         {isBlockLayer(layer) && (
           <Tooltip>
             <TooltipTrigger
               render={
                 <Button
                   type='button'
-                  variant='outline'
+                  variant='ghost'
                   size='icon-xs'
                   aria-label={t('story.translate', { name: plainText(layer.source) })}
                   disabled={locked}
-                  className='size-5 rounded-md border-primary/20 bg-primary/15 text-accent-foreground opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100 hover:bg-primary/25 hover:text-accent-foreground focus-visible:opacity-100 dark:border-primary/30 dark:bg-primary/25 dark:hover:bg-primary/35'
+                  className={secondary}
                   onClick={() => send(commands.runPipeline, { blocks: [layer.id] }, ['translate'])}
                 />
               }
@@ -601,16 +794,16 @@ function StoryText({
             render={
               <Button
                 type='button'
-                variant='outline'
+                variant='ghost'
                 size='icon-xs'
                 aria-label={t('navigator.actionsFor', { page: name })}
-                className='size-5 rounded-md text-muted-foreground opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100'
+                className={secondary}
               />
             }
           >
             <MoreHorizontal className='size-3' />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align='start' className='w-auto min-w-20'>
+          <DropdownMenuContent align='end' className='w-auto min-w-20'>
             {isBlockLayer(layer) &&
               (['recognize', 'inpaint'] as const).map((stage) => (
                 <DropdownMenuItem
@@ -631,152 +824,155 @@ function StoryText({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className='grid min-w-0 gap-1'>
-        {isBlockLayer(layer) ? (
-          <>
-            <div className='flex flex-wrap items-center gap-1 px-0.5'>
-              {!hiddenLabels.includes(`status.${blockStatus(layer, locked)}`) && (
-                <StatusChip status={blockStatus(layer, locked)} />
-              )}
-              {kind && !hiddenLabels.includes('kind') && (
-                <span className='text-[8px] font-medium tracking-[0.06em] text-muted-foreground uppercase'>
-                  {kind}
-                </span>
-              )}
-            </div>
-            <CommitTextarea
-              aria-label={t('layers.sourceLabel', { name })}
-              placeholder={t('inspector.source')}
-              wrap='soft'
-              disabled={locked}
-              className={`${field} text-muted-foreground`}
-              value={plainText(layer.source)}
-              onCommit={(text) => send(setSourceText, layer.id, text)}
-            />
-            <CommitTextarea
-              data-story-translation={layer.id}
-              aria-label={t('layers.translationLabel', { name })}
-              placeholder={t('inspector.translation')}
-              wrap='soft'
-              disabled={locked}
-              className={`${field} border-primary/25`}
-              value={plainText(layer.translation)}
-              onCommit={(text) => send(setText, layer.id, text)}
-            />
-            <div className='flex flex-wrap items-center gap-1 px-0.5'>
-              <Button
+      {isBlockLayer(layer) ? (
+        <>
+          <CommitTextarea
+            aria-label={t('layers.sourceLabel', { name })}
+            placeholder={t('inspector.source')}
+            wrap='soft'
+            disabled={locked}
+            className={`${field} text-[11px] leading-4 text-muted-foreground md:text-[11px]`}
+            value={plainText(layer.source)}
+            onCommit={(text) => send(setSourceText, layer.id, text)}
+          />
+          <CommitTextarea
+            data-story-translation={layer.id}
+            aria-label={t('layers.translationLabel', { name })}
+            placeholder={t('inspector.translation')}
+            wrap='soft'
+            disabled={locked}
+            className={`${field} text-[13px] leading-5 font-medium text-foreground md:text-[13px]`}
+            value={plainText(layer.translation)}
+            onCommit={(text) => send(setText, layer.id, text)}
+          />
+          {(layer.alternatives ?? []).map((alternative) => (
+            <div
+              key={alternative}
+              className='group/alt mt-1 ml-0.5 flex items-center gap-1 rounded-r-md border-l-2 border-dotted border-muted-foreground/40 hover:bg-accent/40'
+            >
+              <button
                 type='button'
-                variant={layer.approved ? 'default' : 'outline'}
-                size='xs'
-                className='h-5 px-1.5 text-[9px]'
-                aria-pressed={Boolean(layer.approved)}
-                disabled={locked || !plainText(layer.translation).trim()}
-                onClick={() => send(setApproved, layer.id, !layer.approved)}
-              >
-                <Check className='size-3' />
-                {t(layer.approved ? 'story.review.approved' : 'story.review.approve')}
-              </Button>
-              <Button
-                type='button'
-                variant={layer.doubtful ? 'default' : 'outline'}
-                size='xs'
-                className='h-5 px-1.5 text-[9px]'
-                aria-pressed={Boolean(layer.doubtful)}
+                className='flex min-w-0 flex-1 items-center gap-2 py-1 pr-1 pl-2.5 text-left text-[11px] text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-50'
+                title={t('story.review.useAlternative')}
                 disabled={locked}
-                title={t(
-                  layer.doubtful ? 'story.review.unmarkDoubtful' : 'story.review.markDoubtful',
-                )}
-                onClick={() => send(setDoubtful, layer.id, !layer.doubtful)}
+                onClick={async () => {
+                  const current = plainText(layer.translation)
+                  await send(setText, layer.id, alternative)
+                  await send(
+                    setAlternatives,
+                    layer.id,
+                    (layer.alternatives ?? [])
+                      .filter((kept) => kept !== alternative)
+                      .concat(current && current !== alternative ? [current] : []),
+                  )
+                }}
               >
-                {t('story.status.doubtful')}
-              </Button>
-              {issues
-                .filter((issue) => !hiddenLabels.includes(`issue.${issue}`))
-                .map((issue) => (
-                  <button
-                    key={issue}
-                    type='button'
-                    title={t('story.search.title')}
-                    className='inline-flex items-center rounded-full border border-amber-500/50 bg-amber-500/10 px-1.5 py-px text-[9px] leading-3 font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-200'
-                    onClick={() => onIssue(plainText(layer.source))}
-                  >
-                    {t(`story.review.issue.${issue}`)}
-                  </button>
-                ))}
+                <span className='shrink-0 text-[8px] font-semibold tracking-[0.14em] text-muted-foreground/80 uppercase'>
+                  {t('story.review.alternativeTag')}
+                </span>
+                <span className='min-w-0 flex-1 truncate'>{alternative}</span>
+              </button>
               <Button
                 type='button'
                 variant='ghost'
-                size='xs'
-                className='h-5 px-1 text-[9px] text-muted-foreground'
-                disabled={
-                  locked ||
-                  !plainText(layer.translation).trim() ||
-                  (layer.alternatives ?? []).includes(plainText(layer.translation))
-                }
+                size='icon-xs'
+                className='pointer-events-none size-5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/alt:pointer-events-auto group-hover/alt:opacity-100 hover:text-destructive focus-visible:pointer-events-auto focus-visible:opacity-100'
+                aria-label={t('story.review.dropAlternative')}
+                disabled={locked}
                 onClick={() =>
-                  send(setAlternatives, layer.id, [
-                    ...(layer.alternatives ?? []),
-                    plainText(layer.translation),
-                  ])
+                  send(
+                    setAlternatives,
+                    layer.id,
+                    (layer.alternatives ?? []).filter((kept) => kept !== alternative),
+                  )
                 }
               >
-                <Plus className='size-3' />
-                {t('story.review.keepAlternative')}
+                <X className='size-3' />
               </Button>
             </div>
-            {(layer.alternatives ?? []).map((alternative) => (
-              <div key={alternative} className='flex items-center gap-1 px-0.5'>
+          ))}
+          <div className='mt-1.5 flex flex-wrap items-center gap-1'>
+            <Button
+              type='button'
+              variant='ghost'
+              size='xs'
+              className={cn(
+                'h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-foreground',
+                layer.approved &&
+                  'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 hover:text-emerald-700 dark:text-emerald-300 dark:hover:text-emerald-300',
+              )}
+              aria-pressed={Boolean(layer.approved)}
+              disabled={locked || !plainText(layer.translation).trim()}
+              onClick={() => send(setApproved, layer.id, !layer.approved)}
+            >
+              <Check className='size-3' />
+              {t(layer.approved ? 'story.review.approved' : 'story.review.approve')}
+            </Button>
+            <Button
+              type='button'
+              variant='ghost'
+              size='xs'
+              className={cn(
+                'h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-foreground',
+                layer.doubtful &&
+                  'bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 hover:text-amber-700 dark:text-amber-300 dark:hover:text-amber-300',
+              )}
+              aria-pressed={Boolean(layer.doubtful)}
+              disabled={locked}
+              title={t(
+                layer.doubtful ? 'story.review.unmarkDoubtful' : 'story.review.markDoubtful',
+              )}
+              onClick={() => send(setDoubtful, layer.id, !layer.doubtful)}
+            >
+              {t('story.status.doubtful')}
+            </Button>
+            <Button
+              type='button'
+              variant='ghost'
+              size='xs'
+              className='h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-primary'
+              disabled={
+                locked ||
+                !plainText(layer.translation).trim() ||
+                (layer.alternatives ?? []).includes(plainText(layer.translation))
+              }
+              onClick={() =>
+                send(setAlternatives, layer.id, [
+                  ...(layer.alternatives ?? []),
+                  plainText(layer.translation),
+                ])
+              }
+            >
+              <Plus className='size-3' />
+              {t('story.review.keepAlternative')}
+            </Button>
+            {issues
+              .filter((issue) => !hiddenLabels.includes(`issue.${issue}`))
+              .map((issue) => (
                 <button
+                  key={issue}
                   type='button'
-                  className='min-w-0 flex-1 truncate rounded-md border border-dashed px-1.5 py-0.5 text-left text-[11px] text-muted-foreground hover:text-foreground'
-                  title={t('story.review.useAlternative')}
-                  disabled={locked}
-                  onClick={async () => {
-                    const current = plainText(layer.translation)
-                    await send(setText, layer.id, alternative)
-                    await send(
-                      setAlternatives,
-                      layer.id,
-                      (layer.alternatives ?? [])
-                        .filter((kept) => kept !== alternative)
-                        .concat(current && current !== alternative ? [current] : []),
-                    )
-                  }}
+                  title={t('story.search.title')}
+                  className='inline-flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-medium text-amber-700 hover:bg-amber-500/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-amber-300'
+                  onClick={() => onIssue(plainText(layer.source))}
                 >
-                  {alternative}
+                  <TriangleAlert className='size-3' />
+                  {t(`story.review.issue.${issue}`)}
                 </button>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-xs'
-                  className='size-5'
-                  aria-label={t('story.review.dropAlternative')}
-                  disabled={locked}
-                  onClick={() =>
-                    send(
-                      setAlternatives,
-                      layer.id,
-                      (layer.alternatives ?? []).filter((kept) => kept !== alternative),
-                    )
-                  }
-                >
-                  <X className='size-3' />
-                </Button>
-              </div>
-            ))}
-          </>
-        ) : (
-          <CommitTextarea
-            aria-label={t('layers.textLabel', { name })}
-            placeholder={t('inspector.text')}
-            wrap='soft'
-            disabled={locked}
-            className={field}
-            value={plainText(layer)}
-            onCommit={(text) => send(setText, layer.id, text)}
-          />
-        )}
-      </div>
+              ))}
+          </div>
+        </>
+      ) : (
+        <CommitTextarea
+          aria-label={t('layers.textLabel', { name })}
+          placeholder={t('inspector.text')}
+          wrap='soft'
+          disabled={locked}
+          className={`${field} text-[13px] leading-5 font-medium text-foreground md:text-[13px]`}
+          value={plainText(layer)}
+          onCommit={(text) => send(setText, layer.id, text)}
+        />
+      )}
     </div>
   )
 }

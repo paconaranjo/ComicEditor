@@ -5,7 +5,7 @@ import type { BlockStatus, ReviewIssue } from '@/lib/document'
  * working, and nothing critical (stage errors, sync conflicts) is a label. */
 export type LabelId = `status.${BlockStatus}` | 'numbering' | 'kind' | `issue.${ReviewIssue}`
 
-export type LabelGroup = 'status' | 'numbering' | 'kind' | 'warnings'
+export type LabelGroup = 'status' | 'info' | 'warnings'
 
 export type LabelNameKey =
   | `story.status.${BlockStatus}`
@@ -13,11 +13,16 @@ export type LabelNameKey =
   | 'settings.appearance.labels.kind'
   | `story.review.issue.${ReviewIssue}`
 
+export type LabelDescriptionKey =
+  `settings.appearance.labels.descriptions.${BlockStatus | 'numbering' | 'kind' | ReviewIssue}`
+
 export interface LabelDef {
   id: LabelId
   group: LabelGroup
   /** The locale key naming the label itself, where one already exists. */
   nameKey: LabelNameKey
+  /** The locale key explaining what the label means, for Settings. */
+  descriptionKey: LabelDescriptionKey
 }
 
 const statuses: BlockStatus[] = [
@@ -36,17 +41,29 @@ export const labelDefs: LabelDef[] = [
     id: `status.${status}`,
     group: 'status',
     nameKey: `story.status.${status}`,
+    descriptionKey: `settings.appearance.labels.descriptions.${status}`,
   })),
-  { id: 'numbering', group: 'numbering', nameKey: 'settings.appearance.labels.numbering' },
-  { id: 'kind', group: 'kind', nameKey: 'settings.appearance.labels.kind' },
+  {
+    id: 'numbering',
+    group: 'info',
+    nameKey: 'settings.appearance.labels.numbering',
+    descriptionKey: 'settings.appearance.labels.descriptions.numbering',
+  },
+  {
+    id: 'kind',
+    group: 'info',
+    nameKey: 'settings.appearance.labels.kind',
+    descriptionKey: 'settings.appearance.labels.descriptions.kind',
+  },
   ...issues.map((issue): LabelDef => ({
     id: `issue.${issue}`,
     group: 'warnings',
     nameKey: `story.review.issue.${issue}`,
+    descriptionKey: `settings.appearance.labels.descriptions.${issue}`,
   })),
 ]
 
-export const labelGroups: LabelGroup[] = ['status', 'numbering', 'kind', 'warnings']
+export const labelGroups: LabelGroup[] = ['status', 'info', 'warnings']
 
 /** The hidden set with `id` toggled, keeping only ids the registry knows, so a
  * stale saved id never hides a label that no longer exists. */
