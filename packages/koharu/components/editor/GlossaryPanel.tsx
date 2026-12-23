@@ -19,7 +19,9 @@ import { Button } from '@koharu/ui/components/button'
 /** The series glossary, held by the project: a term is always translated as
  * its target, a protected one kept exactly as written, on every page.
  * Editing a field saves on blur, as the story fields commit. */
-export function GlossaryPanel({ open }: {
+export function GlossaryPanel({
+  open,
+}: {
   /** Unfolded from Story's tool line, which owns which tool is open. */
   open: boolean
 }) {

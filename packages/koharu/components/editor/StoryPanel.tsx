@@ -758,10 +758,9 @@ function StoryText({
         {!hiddenLabels.includes('numbering') && (
           <ReadingNumber number={number} sfx={isBlockLayer(layer) && layer.role === 'sfx'} />
         )}
-        {isBlockLayer(layer) &&
-          !hiddenLabels.includes(`status.${blockStatus(layer, locked)}`) && (
-            <StatusLabel status={blockStatus(layer, locked)} />
-          )}
+        {isBlockLayer(layer) && !hiddenLabels.includes(`status.${blockStatus(layer, locked)}`) && (
+          <StatusLabel status={blockStatus(layer, locked)} />
+        )}
         {kind && !hiddenLabels.includes('kind') && (
           <span className='text-[8px] font-semibold tracking-[0.16em] text-muted-foreground/80 uppercase'>
             {kind}

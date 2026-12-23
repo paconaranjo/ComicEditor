@@ -30,7 +30,10 @@ const SHOWN = 100
  * translation is recorded, a repeated line reuses its entry without the
  * model, and a near one rides along as phrasing context. Editing a field
  * saves on blur, as the story fields commit. */
-export function MemoryPanel({ pages, open }: {
+export function MemoryPanel({
+  pages,
+  open,
+}: {
   pages: PageSummary[]
   /** Unfolded from Story's tool line, which owns which tool is open. */
   open: boolean
