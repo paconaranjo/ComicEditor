@@ -11,9 +11,9 @@ use std::collections::BTreeMap;
 use image::DynamicImage;
 use koharu_ml::comic_layout::{ComicLayout, RegionKind, overlap};
 use koharu_ml::koharu_layout_highres::{
-    Layout, Options, ReadingOrder as LayoutReadingOrder, Typography,
+    Kind, Layout, Lettering, Mask, Options, ReadingOrder as LayoutReadingOrder, Typography,
 };
-use koharu_ml::ogkalu::{Ogkalu, TextKind};
+use koharu_ml::ogkalu::{Ogkalu, TextBox, TextKind};
 use koharu_ml::yuzumarker_font_detection::Kernel;
 use koharu_scene::{Content, Layer, Op, PageId, Project, locked_inside};
 use kurbo::Rect;
@@ -128,54 +128,81 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
         ..Options::default()
     };
     let loading = key.clone();
-    let events = task.events.clone();
-    let (run, shown) = (member.run, member.page);
-    let (scan, detected) = task
+    let (scan, detected, report) = task
         .inference(&[member], move |models| {
             let (detector, shadow, text, _) = models.get(&loading, |device| {
                 model::load(config.model, config.style, device)
             })?;
             let detected = detector.inference(&scan, &options)?;
-            // Shadow: the western model reports its regions and
-            // nothing else changes — Koharu's layout, with the text
-            // the western model cannot see, is what the page gets.
-            // A shadow failure is only the detail Actividad shows:
-            // Koharu's detection above stands either way.
-            if let Some(shadow) = shadow {
-                let detail = shadow_detail(shadow, text, &scan);
-                tracing::info!("{detail}");
-                events.send(Event::Progress {
-                    run,
-                    page: shown,
-                    stage: Stage::Detect,
-                    completed: 1,
-                    total: 1,
-                    detail,
-                });
-            }
-            Ok((scan, detected))
+            // Shadow: the western layout model only reports its
+            // regions. With ogkalu, its text boxes come back too, so
+            // the ones Koharu missed can be rescued as blocks once
+            // Koharu's layout is built. A shadow failure is only the
+            // detail Actividad shows: Koharu's detection above stands
+            // either way.
+            let report = shadow.map(|shadow| shadow_report(shadow, text, &scan));
+            Ok((scan, detected, report))
         })
         .await?;
     let page = member.page;
-    // The layers are Koharu's detection even in shadow mode.
+    // The layers are Koharu's detection, plus any text ogkalu
+    // rescued in Occidental Completo.
     let name = Detector::KoharuLayoutHighres.to_string();
-    let (layout, typography, masks, crops) = tokio::task::spawn_blocking(move || {
+    let (mut detail, boxes) = match report {
+        Some(report) => (Some(report.detail), report.boxes),
+        None => (None, None),
+    };
+    let ogkalu_ran = boxes.is_some();
+    let (layout, typography, masks, crops, rescued) = tokio::task::spawn_blocking(move || {
         let pixels = scan.to_rgb8();
-        let layout = {
+        let mut layout = {
             let _span = tracing::info_span!("layout").entered();
             detected.layout(&pixels)
         };
+        let rescued = rescue(
+            &mut layout,
+            boxes.as_deref().unwrap_or(&[]),
+            config.reading_order,
+        );
         let _span = tracing::info_span!("typography").entered();
         let typography: Vec<Option<Typography>> = layout
             .lettering
             .par_iter()
             .map(|lettering| lettering.typography(&pixels))
             .collect();
-        let masks = layers::masks(&layout, &typography, config.dilation);
+        let mut masks = layers::masks(&layout, &typography, config.dilation);
+        // A rescued block's mask is its whole box, as a manual
+        // block's is: ogkalu gives a box, not a glyph mask.
+        for (at, lettering) in layout.lettering.iter().enumerate() {
+            if rescued[at] {
+                masks[at] = whole_box(lettering.bbox, layout.width, layout.height);
+            }
+        }
         let crops = config.style.then(|| layers::crops(&layout, &pixels));
-        (layout, typography, masks, crops)
+        (layout, typography, masks, crops, rescued)
     })
     .await?;
+    if let Some(detail) = &mut detail {
+        if ogkalu_ran {
+            let count = rescued.iter().filter(|&&rescued| rescued).count();
+            *detail = format!(
+                "{detail} · {}",
+                match count {
+                    1 => "1 texto rescatado por ogkalu".to_owned(),
+                    count => format!("{count} textos rescatados por ogkalu"),
+                }
+            );
+        }
+        tracing::info!("{detail}");
+        task.events.send(Event::Progress {
+            run: member.run,
+            page: member.page,
+            stage: Stage::Detect,
+            completed: 1,
+            total: 1,
+            detail: detail.clone(),
+        });
+    }
     let letterings = layout.lettering.len();
     let kernels = match crops {
         None => vec![None; letterings],
@@ -213,110 +240,50 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
     member
         .apply(Stage::Detect, move |session| {
             let project = session.project();
-            ops(&project, page, &layout, &typography, &kernels, masks, &name)
+            ops(
+                &project,
+                page,
+                &layout,
+                &typography,
+                &kernels,
+                masks,
+                &rescued,
+                &name,
+            )
         })
         .await
 }
 
-/// What Actividad shows for the shadow comparison: the regions the
-/// western models found, or the warning saying why they could not
-/// run. Either way it is only a report — Koharu's layers are applied
-/// from its own detection, untouched by the shadow.
-fn shadow_detail(
+/// What the shadow models found: the detail Actividad shows, and
+/// ogkalu's boxes when it ran, for rescuing the texts Koharu missed.
+/// `boxes` is `None` when ogkalu is not in the choice or could not
+/// run, so no rescue is attempted and no count is reported.
+struct ShadowReport {
+    detail: String,
+    boxes: Option<Vec<TextBox>>,
+}
+
+/// The shadow comparison's report: the regions the western layout
+/// model found, ogkalu's texts beside them, or the warning saying
+/// why a model could not run. The layout model only ever reports;
+/// ogkalu's boxes go on to `rescue`. Each model fails alone: if the
+/// layout model cannot run, ogkalu still rescues, and the other way
+/// round the western summary stands with ogkalu's warning on it.
+fn shadow_report(
     shadow: &model::Shadow<ComicLayout>,
     text: &Option<model::Shadow<Ogkalu>>,
     scan: &DynamicImage,
-) -> String {
-    let shadow = match shadow {
-        Ok(shadow) => shadow,
-        Err(warning) => return warning.clone(),
+) -> ShadowReport {
+    let regions = match shadow {
+        Ok(shadow) => match model::isolate("occidental en sombra no pudo ejecutarse", || {
+            shadow.inference(scan)
+        }) {
+            Ok(regions) => Some((shadow.provider(), regions)),
+            Err(warning) => return ogkalu_report(warning, text, scan),
+        },
+        Err(warning) => return ogkalu_report(warning.clone(), text, scan),
     };
-    let regions = match model::isolate("occidental en sombra no pudo ejecutarse", || {
-        shadow.inference(scan)
-    }) {
-        Ok(regions) => regions,
-        Err(warning) => return warning,
-    };
-    let count = |kind| regions.iter().filter(|region| region.kind == kind).count();
-    let mut summary = format!(
-        "occidental en sombra · {} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas",
-        shadow.provider(),
-        count(RegionKind::Balloon),
-        count(RegionKind::Narration),
-        count(RegionKind::Onomatopoeia),
-        count(RegionKind::Panel),
-    );
-    // Occidental Completo: ogkalu adds the text, and the summary
-    // says how the two western models agree — bubbles both found,
-    // and texts sitting in a balloon or narration block of the
-    // layout model. If ogkalu fails, the western summary stands
-    // and the warning rides along with it.
-    if let Some(text) = text {
-        match text {
-            Err(warning) => summary = format!("{summary} · {warning}"),
-            Ok(text) => {
-                match model::isolate("ogkalu en sombra no pudo ejecutarse", || {
-                    text.inference(scan)
-                }) {
-                    Err(warning) => summary = format!("{summary} · {warning}"),
-                    Ok(boxes) => {
-                        let texts = |kind| boxes.iter().filter(|found| found.kind == kind).count();
-                        let containers: Vec<_> = regions
-                            .iter()
-                            .filter(|region| {
-                                matches!(region.kind, RegionKind::Balloon | RegionKind::Narration)
-                            })
-                            .collect();
-                        let agreed = boxes
-                            .iter()
-                            .filter(|found| found.kind == TextKind::Bubble)
-                            .filter(|found| {
-                                containers
-                                    .iter()
-                                    .any(|region| overlap(region.bbox, found.bbox) > 0.5)
-                            })
-                            .count();
-                        let inside = boxes
-                            .iter()
-                            .filter(|found| found.kind != TextKind::Bubble)
-                            .filter(|found| {
-                                let center = [
-                                    (found.bbox[0] + found.bbox[2]) / 2.0,
-                                    (found.bbox[1] + found.bbox[3]) / 2.0,
-                                ];
-                                containers.iter().any(|region| {
-                                    center[0] >= region.bbox[0]
-                                        && center[0] <= region.bbox[2]
-                                        && center[1] >= region.bbox[1]
-                                        && center[1] <= region.bbox[3]
-                                })
-                            })
-                            .count();
-                        summary = format!(
-                            "Occidental Completo en sombra · {} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas · {} textos en globo · {} textos libres · {} globos de acuerdo · {} textos dentro",
-                            shadow.provider(),
-                            count(RegionKind::Balloon),
-                            count(RegionKind::Narration),
-                            count(RegionKind::Onomatopoeia),
-                            count(RegionKind::Panel),
-                            texts(TextKind::TextBubble),
-                            texts(TextKind::TextFree),
-                            agreed,
-                            inside,
-                        );
-                        for found in &boxes {
-                            tracing::info!(
-                                kind = found.kind.label(),
-                                score = found.score,
-                                bbox = ?found.bbox,
-                                "shadow text"
-                            );
-                        }
-                    }
-                }
-            }
-        }
-    }
+    let (provider, regions) = regions.expect("regions or a report above");
     for region in &regions {
         tracing::info!(
             kind = region.kind.label(),
@@ -326,7 +293,317 @@ fn shadow_detail(
             "shadow region"
         );
     }
-    summary
+    let count = |kind| regions.iter().filter(|region| region.kind == kind).count();
+    let summary = format!(
+        "occidental en sombra · {provider} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas",
+        count(RegionKind::Balloon),
+        count(RegionKind::Narration),
+        count(RegionKind::Onomatopoeia),
+        count(RegionKind::Panel),
+    );
+    // Occidental Completo: ogkalu adds the text, and the summary
+    // says how the two western models agree — bubbles both found,
+    // and texts sitting in a balloon or narration block of the
+    // layout model.
+    let Some(text) = text else {
+        return ShadowReport {
+            detail: summary,
+            boxes: None,
+        };
+    };
+    let boxes = match ogkalu_boxes(text, scan) {
+        Ok(boxes) => boxes,
+        Err(warning) => {
+            return ShadowReport {
+                detail: format!("{summary} · {warning}"),
+                boxes: None,
+            };
+        }
+    };
+    let texts = |kind| boxes.iter().filter(|found| found.kind == kind).count();
+    let containers: Vec<_> = regions
+        .iter()
+        .filter(|region| matches!(region.kind, RegionKind::Balloon | RegionKind::Narration))
+        .collect();
+    let agreed = boxes
+        .iter()
+        .filter(|found| found.kind == TextKind::Bubble)
+        .filter(|found| {
+            containers
+                .iter()
+                .any(|region| overlap(region.bbox, found.bbox) > MATCHED)
+        })
+        .count();
+    let inside = boxes
+        .iter()
+        .filter(|found| found.kind != TextKind::Bubble)
+        .filter(|found| {
+            let center = [
+                (found.bbox[0] + found.bbox[2]) / 2.0,
+                (found.bbox[1] + found.bbox[3]) / 2.0,
+            ];
+            containers.iter().any(|region| {
+                center[0] >= region.bbox[0]
+                    && center[0] <= region.bbox[2]
+                    && center[1] >= region.bbox[1]
+                    && center[1] <= region.bbox[3]
+            })
+        })
+        .count();
+    ShadowReport {
+        detail: format!(
+            "Occidental Completo · {provider} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas · {} textos en globo · {} textos libres · {} globos de acuerdo · {} textos dentro",
+            count(RegionKind::Balloon),
+            count(RegionKind::Narration),
+            count(RegionKind::Onomatopoeia),
+            count(RegionKind::Panel),
+            texts(TextKind::TextBubble),
+            texts(TextKind::TextFree),
+            agreed,
+            inside,
+        ),
+        boxes: Some(boxes),
+    }
+}
+
+/// The report when the western layout model could not run: its
+/// warning, and ogkalu's texts still rescued when it ran.
+fn ogkalu_report(
+    warning: String,
+    text: &Option<model::Shadow<Ogkalu>>,
+    scan: &DynamicImage,
+) -> ShadowReport {
+    let Some(text) = text else {
+        return ShadowReport {
+            detail: warning,
+            boxes: None,
+        };
+    };
+    match ogkalu_boxes(text, scan) {
+        Ok(boxes) => {
+            let texts = |kind| boxes.iter().filter(|found| found.kind == kind).count();
+            ShadowReport {
+                detail: format!(
+                    "{warning} · ogkalu · {} textos en globo · {} textos libres",
+                    texts(TextKind::TextBubble),
+                    texts(TextKind::TextFree),
+                ),
+                boxes: Some(boxes),
+            }
+        }
+        Err(ogkalu_warning) => ShadowReport {
+            detail: format!("{warning} · {ogkalu_warning}"),
+            boxes: None,
+        },
+    }
+}
+
+/// ogkalu's boxes, or the warning saying why it could not run.
+fn ogkalu_boxes(text: &model::Shadow<Ogkalu>, scan: &DynamicImage) -> Result<Vec<TextBox>, String> {
+    let text = text.as_ref().map_err(Clone::clone)?;
+    let boxes = model::isolate("ogkalu no pudo ejecutarse", || text.inference(scan))?;
+    for found in &boxes {
+        tracing::info!(
+            kind = found.kind.label(),
+            score = found.score,
+            bbox = ?found.bbox,
+            "ogkalu text"
+        );
+    }
+    Ok(boxes)
+}
+
+/// Two boxes over this share of their union are the same thing found
+/// twice: the summary's agreement criterion, and the rescue's.
+const MATCHED: f32 = 0.5;
+
+/// Adds ogkalu's text boxes Koharu missed to `layout` as lettering
+/// of their own, in reading order, and says which lettering they
+/// are. A box matching one of Koharu's, a bubble box, a duplicate
+/// of a rescued box, and a degenerate or off-page box add nothing.
+/// The rescued lettering has no glyph mask — ogkalu gives a box —
+/// so its block's mask is the whole box, as a manual block's is.
+fn rescue(layout: &mut Layout, boxes: &[TextBox], order: ReadingOrder) -> Vec<bool> {
+    let mut rescued = vec![false; layout.lettering.len()];
+    let mut candidates: Vec<TextBox> = boxes
+        .iter()
+        .copied()
+        .filter(|found| found.kind != TextKind::Bubble)
+        .filter_map(|found| clipped(found, layout.width, layout.height))
+        .filter(|found| {
+            !layout
+                .lettering
+                .iter()
+                .any(|lettering| overlap(lettering.bbox, found.bbox) > MATCHED)
+        })
+        .collect();
+    // Best score first, so a duplicate pair keeps the surer box.
+    candidates.sort_by(|left, right| right.score.total_cmp(&left.score));
+    let mut accepted: Vec<TextBox> = Vec::new();
+    for found in candidates {
+        if accepted
+            .iter()
+            .any(|kept| overlap(kept.bbox, found.bbox) > MATCHED)
+        {
+            continue;
+        }
+        accepted.push(found);
+    }
+    for found in accepted {
+        let bubble = holder(found.bbox, layout.bubbles.iter().map(|bubble| bubble.bbox));
+        let panel = match bubble {
+            Some(bubble) => layout.bubbles[bubble].panel,
+            None => panel_of(found.bbox, layout),
+        };
+        let lettering = Lettering {
+            kind: Kind::Text,
+            score: found.score,
+            bbox: found.bbox,
+            mask: Mask {
+                x: 0,
+                y: 0,
+                width: 0,
+                height: 0,
+                pixels: Vec::new(),
+            },
+            bubble,
+            panel,
+            room: None,
+        };
+        let at = insertion(layout, &lettering, order);
+        layout.lettering.insert(at, lettering);
+        rescued.insert(at, true);
+    }
+    // Bubble membership by index, after the insertions moved them.
+    for bubble in &mut layout.bubbles {
+        bubble.lettering.clear();
+    }
+    for (at, lettering) in layout.lettering.iter().enumerate() {
+        if let Some(bubble) = lettering.bubble {
+            layout.bubbles[bubble].lettering.push(at);
+        }
+    }
+    rescued
+}
+
+/// `found` clipped to the page, or `None` when nothing of it is on
+/// the page or its box is degenerate.
+fn clipped(found: TextBox, width: u32, height: u32) -> Option<TextBox> {
+    if !found.bbox.iter().all(|value| value.is_finite()) {
+        return None;
+    }
+    let bbox = [
+        found.bbox[0].clamp(0.0, width as f32),
+        found.bbox[1].clamp(0.0, height as f32),
+        found.bbox[2].clamp(0.0, width as f32),
+        found.bbox[3].clamp(0.0, height as f32),
+    ];
+    (bbox[2] > bbox[0] && bbox[3] > bbox[1]).then_some(TextBox { bbox, ..found })
+}
+
+/// The smallest of `boxes` holding at least half of `bbox`, by area.
+fn holder(bbox: [f32; 4], boxes: impl Iterator<Item = [f32; 4]>) -> Option<usize> {
+    let area = |box_: [f32; 4]| (box_[2] - box_[0]) * (box_[3] - box_[1]);
+    boxes
+        .enumerate()
+        .map(|(at, holder)| {
+            let inside = (holder[2].min(bbox[2]) - holder[0].max(bbox[0])).max(0.0)
+                * (holder[3].min(bbox[3]) - holder[1].max(bbox[1])).max(0.0);
+            (at, inside / area(bbox), area(holder))
+        })
+        .filter(|&(_, share, _)| share >= 0.5)
+        .min_by(|left, right| {
+            right
+                .1
+                .total_cmp(&left.1)
+                .then_with(|| left.2.total_cmp(&right.2))
+        })
+        .map(|(at, _, _)| at)
+}
+
+/// The panel a rescued box is read in: the one holding most of it,
+/// at least a quarter, else the nearest one spanning at least half
+/// its height, as the layout reads a balloon spilling over a
+/// panel's side.
+fn panel_of(bbox: [f32; 4], layout: &Layout) -> Option<usize> {
+    if let Some(panel) = holder(bbox, layout.panels.iter().map(|panel| panel.bbox)) {
+        return Some(panel);
+    }
+    let share = |panel: [f32; 4]| {
+        let inside = (panel[2].min(bbox[2]) - panel[0].max(bbox[0])).max(0.0)
+            * (panel[3].min(bbox[3]) - panel[1].max(bbox[1])).max(0.0);
+        inside / ((bbox[2] - bbox[0]) * (bbox[3] - bbox[1]))
+    };
+    let holding = layout
+        .panels
+        .iter()
+        .enumerate()
+        .map(|(at, panel)| (at, share(panel.bbox)))
+        .filter(|&(_, share)| share >= 0.25)
+        .max_by(|left, right| left.1.total_cmp(&right.1))
+        .map(|(at, _)| at);
+    if holding.is_some() {
+        return holding;
+    }
+    let distance = |panel: [f32; 4]| {
+        let x = (panel[0] - bbox[2]).max(bbox[0] - panel[2]).max(0.0);
+        let y = (panel[1] - bbox[3]).max(bbox[1] - panel[3]).max(0.0);
+        x.hypot(y)
+    };
+    let spanned =
+        |panel: [f32; 4]| (panel[3].min(bbox[3]) - panel[1].max(bbox[1])) / (bbox[3] - bbox[1]);
+    layout
+        .panels
+        .iter()
+        .enumerate()
+        .filter(|(_, panel)| spanned(panel.bbox) >= 0.5)
+        .min_by(|left, right| distance(left.1.bbox).total_cmp(&distance(right.1.bbox)))
+        .map(|(at, _)| at)
+}
+
+/// Where a rescued lettering goes in reading order: with its
+/// panel's lettering, by row and then across the row in the
+/// reading direction; a free one by row among the page's.
+fn insertion(layout: &Layout, rescued: &Lettering, order: ReadingOrder) -> usize {
+    let rank = |panel: Option<usize>| panel.unwrap_or(layout.panels.len());
+    let after = |other: &Lettering| {
+        if rank(other.panel) != rank(rescued.panel) {
+            return rank(other.panel) > rank(rescued.panel);
+        }
+        let overlap_y =
+            (other.bbox[3].min(rescued.bbox[3]) - other.bbox[1].max(rescued.bbox[1])).max(0.0);
+        let shorter = (other.bbox[3] - other.bbox[1]).min(rescued.bbox[3] - rescued.bbox[1]);
+        if overlap_y > shorter / 2.0 {
+            match order {
+                ReadingOrder::Western => other.bbox[0] > rescued.bbox[0],
+                ReadingOrder::Manga => other.bbox[2] < rescued.bbox[2],
+            }
+        } else {
+            other.bbox[1] > rescued.bbox[1]
+        }
+    };
+    layout
+        .lettering
+        .iter()
+        .position(after)
+        .unwrap_or(layout.lettering.len())
+}
+
+/// A rescued block's mask: its whole box on the page, all set, as a
+/// manual block's mask is.
+fn whole_box(bbox: [f32; 4], width: u32, height: u32) -> Option<layers::Grown> {
+    let rect = koharu_scene::Rect::covering(
+        Rect::new(
+            f64::from(bbox[0]),
+            f64::from(bbox[1]),
+            f64::from(bbox[2]),
+            f64::from(bbox[3]),
+        ),
+        width,
+        height,
+    )?;
+    let pixels = vec![255; rect.width as usize * rect.height as usize];
+    Some((rect, pixels))
 }
 
 /// The ops putting the layout's parts in place of the page's, but the blocks
@@ -340,6 +617,7 @@ fn ops(
     typography: &[Option<Typography>],
     kernels: &[Option<layers::Kernels>],
     masks: Vec<Option<layers::Grown>>,
+    rescued: &[bool],
     model: &str,
 ) -> anyhow::Result<Vec<Op>> {
     let Ok(found) = project.page(page) else {
@@ -355,6 +633,7 @@ fn ops(
         typography,
         kernels,
         masks,
+        rescued,
         &kept,
         (page, at),
         model,
@@ -401,9 +680,11 @@ fn is_part(layer: &Layer) -> bool {
 #[cfg(test)]
 mod tests {
     use anyhow::{Context as _, Result, bail};
-    use koharu_ml::koharu_layout_highres::{Kind, Lettering, Mask};
+    use koharu_ml::koharu_layout_highres::{Bubble, Kind, Lettering, Mask, Panel};
     use koharu_scene::{Edit, LayerId, Session};
     use serde_json::json;
+
+    use kurbo::Shape as _;
 
     use super::*;
 
@@ -474,6 +755,7 @@ mod tests {
             &[None, None],
             &[None, None],
             masks,
+            &[false, false],
             "test",
         )?;
         session.apply(Edit {
@@ -494,7 +776,166 @@ mod tests {
         let warning = "occidental en sombra no pudo cargarse (sin modelo); \
                        la detección de Koharu sigue sin la comparación en sombra"
             .to_owned();
-        let detail = shadow_detail(&Err(warning.clone()), &None, &DynamicImage::new_rgb8(1, 1));
-        assert_eq!(detail, warning);
+        let report = shadow_report(&Err(warning.clone()), &None, &DynamicImage::new_rgb8(1, 1));
+        assert_eq!(report.detail, warning);
+        assert!(report.boxes.is_none());
+    }
+    fn empty_mask() -> Mask {
+        Mask {
+            x: 0,
+            y: 0,
+            width: 0,
+            height: 0,
+            pixels: Vec::new(),
+        }
+    }
+
+    fn lettering_at(bbox: [f32; 4]) -> Lettering {
+        Lettering {
+            kind: Kind::Text,
+            score: 0.9,
+            bbox,
+            mask: empty_mask(),
+            bubble: None,
+            panel: Some(0),
+            room: None,
+        }
+    }
+
+    fn page_layout() -> Layout {
+        Layout {
+            width: 400,
+            height: 400,
+            lettering: vec![
+                lettering_at([20.0, 20.0, 100.0, 60.0]),
+                lettering_at([220.0, 20.0, 300.0, 60.0]),
+            ],
+            bubbles: vec![Bubble {
+                score: 0.9,
+                bbox: [110.0, 10.0, 210.0, 90.0],
+                mask: empty_mask(),
+                outline: Rect::new(110.0, 10.0, 210.0, 90.0).to_path(0.1),
+                lettering: Vec::new(),
+                panel: Some(0),
+            }],
+            panels: vec![Panel {
+                score: 0.9,
+                bbox: [0.0, 0.0, 400.0, 200.0],
+                mask: empty_mask(),
+            }],
+        }
+    }
+
+    fn ogkalu(kind: TextKind, score: f32, bbox: [f32; 4]) -> TextBox {
+        TextBox { kind, score, bbox }
+    }
+
+    /// An ogkalu text Koharu missed becomes lettering between its
+    /// neighbours in western reading order, in its balloon; one
+    /// Koharu found, a bubble box, and a duplicate add nothing.
+    #[test]
+    fn ogkalu_rescues_only_the_texts_koharu_missed() {
+        let mut layout = page_layout();
+        let rescued = rescue(
+            &mut layout,
+            &[
+                // Koharu's first text, found again.
+                ogkalu(TextKind::TextBubble, 0.95, [22.0, 20.0, 102.0, 60.0]),
+                // Missed, inside the balloon between the two texts.
+                ogkalu(TextKind::TextBubble, 0.9, [130.0, 30.0, 190.0, 70.0]),
+                // The same missed text as free text: a duplicate.
+                ogkalu(TextKind::TextFree, 0.8, [132.0, 30.0, 192.0, 70.0]),
+                // A bubble box never becomes a block.
+                ogkalu(TextKind::Bubble, 0.99, [110.0, 10.0, 210.0, 90.0]),
+                // Degenerate and off the page.
+                ogkalu(TextKind::TextFree, 0.7, [50.0, 300.0, 50.0, 320.0]),
+                ogkalu(TextKind::TextFree, 0.7, [500.0, 300.0, 560.0, 340.0]),
+            ],
+            ReadingOrder::Western,
+        );
+        assert_eq!(rescued, vec![false, true, false]);
+        assert_eq!(layout.lettering.len(), 3);
+        assert_eq!(layout.lettering[1].bbox, [130.0, 30.0, 190.0, 70.0]);
+        assert_eq!(layout.lettering[1].bubble, Some(0));
+        assert_eq!(layout.lettering[1].panel, Some(0));
+        assert_eq!(layout.bubbles[0].lettering, vec![1]);
+    }
+
+    /// Without ogkalu boxes nothing is rescued and the layout is
+    /// Koharu's alone.
+    #[test]
+    fn no_ogkalu_boxes_rescue_nothing() {
+        let mut layout = page_layout();
+        let rescued = rescue(&mut layout, &[], ReadingOrder::Western);
+        assert_eq!(rescued, vec![false, false]);
+        assert_eq!(layout.lettering.len(), 2);
+    }
+
+    /// A rescued block lands doubtful, with its ogkalu origin
+    /// recorded, beside Koharu's blocks.
+    #[test]
+    fn a_rescued_block_is_doubtful_with_its_origin() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut session =
+            Session::create(dir.path().join("test.khr"), koharu_scene::Meta::default())?;
+        session.apply(Edit {
+            label: "test".to_owned(),
+            ops: serde_json::from_value(json!([
+                {"op": "add_page", "id": "$p", "index": 0, "size": {"width": 400, "height": 400}},
+                {"op": "add_layer", "page": "$p", "index": 0, "layer": {"kind": "raster"}},
+            ]))?,
+        })?;
+        let mut layout = page_layout();
+        let rescued = rescue(
+            &mut layout,
+            &[ogkalu(
+                TextKind::TextBubble,
+                0.9,
+                [130.0, 30.0, 190.0, 70.0],
+            )],
+            ReadingOrder::Western,
+        );
+        let project = session.project();
+        let page = project.pages().next().context("a page")?.id;
+        let none: Vec<Option<Typography>> = vec![None, None, None];
+        let masks = vec![
+            None,
+            whole_box(layout.lettering[1].bbox, layout.width, layout.height),
+            None,
+        ];
+        let ops = ops(
+            &project,
+            page,
+            &layout,
+            &none,
+            &[None, None, None],
+            masks,
+            &rescued,
+            "test",
+        )?;
+        session.apply(Edit {
+            label: "detect".to_owned(),
+            ops,
+        })?;
+        let project = session.project();
+        let blocks = project.blocks(page)?;
+        assert_eq!(blocks.len(), 3);
+        let doubtful: Vec<_> = blocks.iter().filter(|(_, block)| block.doubtful).collect();
+        assert_eq!(doubtful.len(), 1);
+        let layer = project
+            .page(page)?
+            .layers
+            .iter()
+            .flat_map(|layer| std::iter::once(layer).chain(layer.children.iter()))
+            .flat_map(|layer| std::iter::once(layer).chain(layer.children.iter()))
+            .find(|layer| layer.id == doubtful[0].0)
+            .context("the rescued layer")?;
+        assert_eq!(
+            layer.attributes["koharu"]["origin"],
+            json!("ogkalu"),
+            "{:?}",
+            layer.attributes
+        );
+        Ok(())
     }
 }
