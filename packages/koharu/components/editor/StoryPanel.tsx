@@ -741,7 +741,7 @@ function StoryText({
   const field =
     '-mx-1.5 min-h-6 w-[calc(100%+0.75rem)] max-w-none min-w-0 resize-none overflow-hidden rounded-md border-transparent bg-transparent px-1.5 py-0.5 shadow-none hover:bg-accent/50 focus:bg-accent/50 focus:shadow-[inset_0_0_0_1px_var(--border)] focus-visible:border-transparent focus-visible:ring-0 disabled:bg-transparent dark:bg-transparent dark:hover:bg-accent/50 dark:focus:bg-accent/50 dark:disabled:bg-transparent'
   const secondary =
-    'size-6 rounded-md text-muted-foreground opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-data-[selected=true]:opacity-100 group-data-[selected=true]:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto hover:text-foreground focus-visible:opacity-100 aria-expanded:opacity-100 aria-expanded:pointer-events-auto'
+    'pointer-events-none size-6 rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-data-[selected=true]:pointer-events-auto group-data-[selected=true]:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 hover:text-foreground focus-visible:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100'
   return (
     <div
       data-selected={selected}
