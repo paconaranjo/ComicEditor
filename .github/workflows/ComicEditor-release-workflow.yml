@@ -50,6 +50,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Guarda de version: con etiqueta v*, la etiqueta (sin la v) debe
+      # coincidir con la version de la app en tauri.conf.json; si no, el
+      # instalador y latest.json dirian una version y la release otra.
+      # En ejecucion manual (sin etiqueta) no aplica.
+      - name: Comprobar que la etiqueta coincide con la version de la app
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          etiqueta="${GITHUB_REF_NAME#v}"
+          version="$(jq -r '.version' crates/koharu/tauri.conf.json)"
+          if [ "$etiqueta" != "$version" ]; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con la version de la app ($version en crates/koharu/tauri.conf.json). Sube la version en tauri.conf.json o corrige la etiqueta antes de publicar."
+            exit 1
+          fi
+          echo "Etiqueta $GITHUB_REF_NAME y version de la app ($version) coinciden."
+
       - uses: oven-sh/setup-bun@v2
 
       - uses: Swatinem/rust-cache@v2
@@ -158,13 +174,18 @@ jobs:
                    'v8_context_snapshot.bin','chrome_100_percent.pak',
                    'chrome_200_percent.pak','resources.pak')
           foreach ($f in $cef) { Copy-Required $f @($rel) }
-          foreach ($f in @('libEGL.dll','libGLESv2.dll','snapshot_blob.bin')) {
-            if (Test-Path "$rel\$f") { Copy-Item "$rel\$f" $stage }
-          }
           if (-not (Test-Path "$rel\locales")) { throw 'Falta la carpeta locales de CEF' }
           Copy-Item "$rel\locales" "$stage\locales" -Recurse
 
           foreach ($f in @('onnxruntime.dll','onnxruntime_providers_shared.dll','DirectML.dll')) {
+            Copy-Required $f @($rel, $ort)
+          }
+
+          # Avisos de licencia de ONNX Runtime y DirectML, los mismos que
+          # incluye el instalador (tauri.windows.conf.json): deben viajar
+          # junto a sus DLL tambien en el portable.
+          foreach ($f in @('LICENSE-ONNXRuntime.txt','ThirdPartyNotices-ONNXRuntime.txt',
+                           'LICENSE-DirectML.txt','ThirdPartyNotices-DirectML.txt')) {
             Copy-Required $f @($rel, $ort)
           }
 
@@ -228,6 +249,8 @@ jobs:
 
           $required = @('ComicEditor.exe') + $cef +
             @('onnxruntime.dll','onnxruntime_providers_shared.dll','DirectML.dll',
+              'LICENSE-ONNXRuntime.txt','ThirdPartyNotices-ONNXRuntime.txt',
+              'LICENSE-DirectML.txt','ThirdPartyNotices-DirectML.txt',
               'MSVCP140.dll','VCRUNTIME140.dll','VCRUNTIME140_1.dll','LEEME.txt')
           foreach ($f in $required) {
             if (-not (Test-Path "$stage\$f")) { throw "Falta $f en el portable" }

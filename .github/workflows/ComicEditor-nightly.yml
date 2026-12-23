@@ -162,14 +162,19 @@ jobs:
                    'v8_context_snapshot.bin','chrome_100_percent.pak',
                    'chrome_200_percent.pak','resources.pak')
           foreach ($f in $cef) { Copy-Required $f @($rel) }
-          foreach ($f in @('libEGL.dll','libGLESv2.dll','snapshot_blob.bin')) {
-            if (Test-Path "$rel\$f") { Copy-Item "$rel\$f" $stage }
-          }
           if (-not (Test-Path "$rel\locales")) { throw 'Falta la carpeta locales de CEF' }
           Copy-Item "$rel\locales" "$stage\locales" -Recurse
 
           # ONNX Runtime + DirectML, next to the exe or in the resources.
           foreach ($f in @('onnxruntime.dll','onnxruntime_providers_shared.dll','DirectML.dll')) {
+            Copy-Required $f @($rel, $ort)
+          }
+
+          # Avisos de licencia de ONNX Runtime y DirectML, los mismos que
+          # incluye el instalador (tauri.windows.conf.json): deben viajar
+          # junto a sus DLL tambien en el portable.
+          foreach ($f in @('LICENSE-ONNXRuntime.txt','ThirdPartyNotices-ONNXRuntime.txt',
+                           'LICENSE-DirectML.txt','ThirdPartyNotices-DirectML.txt')) {
             Copy-Required $f @($rel, $ort)
           }
 
@@ -235,6 +240,8 @@ jobs:
           # Final check: nothing mandatory missing before zipping.
           $required = @('ComicEditor.exe') + $cef +
             @('onnxruntime.dll','onnxruntime_providers_shared.dll','DirectML.dll',
+              'LICENSE-ONNXRuntime.txt','ThirdPartyNotices-ONNXRuntime.txt',
+              'LICENSE-DirectML.txt','ThirdPartyNotices-DirectML.txt',
               'MSVCP140.dll','VCRUNTIME140.dll','VCRUNTIME140_1.dll','LEEME.txt')
           foreach ($f in $required) {
             if (-not (Test-Path "$stage\$f")) { throw "Falta $f en el portable" }

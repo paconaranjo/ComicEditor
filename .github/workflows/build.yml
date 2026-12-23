@@ -65,10 +65,14 @@ jobs:
         uses: ilammy/setup-nasm@v1
       - run: bun install
       - run: bun run build
+      # El ejecutable se llama ComicEditor (mainBinaryName en
+      # tauri.conf.json); con el patron koharu* Windows podia subir solo
+      # koharu.pdb y dejar fuera el .exe. Si no hay nada que subir, error.
       - name: Upload Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: koharu-${{ matrix.os }}
+          name: ComicEditor-${{ matrix.os }}
           path: |
-            target/release/koharu*
+            target/release/ComicEditor*
+          if-no-files-found: error
           retention-days: 3
