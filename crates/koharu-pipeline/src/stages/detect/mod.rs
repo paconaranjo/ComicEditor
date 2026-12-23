@@ -8,11 +8,12 @@ mod tree;
 
 use std::collections::BTreeMap;
 
-use koharu_ml::comic_layout::{RegionKind, overlap};
+use image::DynamicImage;
+use koharu_ml::comic_layout::{ComicLayout, RegionKind, overlap};
 use koharu_ml::koharu_layout_highres::{
     Layout, Options, ReadingOrder as LayoutReadingOrder, Typography,
 };
-use koharu_ml::ogkalu::TextKind;
+use koharu_ml::ogkalu::{Ogkalu, TextKind};
 use koharu_ml::yuzumarker_font_detection::Kernel;
 use koharu_scene::{Content, Layer, Op, PageId, Project, locked_inside};
 use kurbo::Rect;
@@ -138,93 +139,18 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
             // Shadow: the western model reports its regions and
             // nothing else changes — Koharu's layout, with the text
             // the western model cannot see, is what the page gets.
+            // A shadow failure is only the detail Actividad shows:
+            // Koharu's detection above stands either way.
             if let Some(shadow) = shadow {
-                let regions = shadow.inference(&scan)?;
-                let count = |kind| regions.iter().filter(|region| region.kind == kind).count();
-                let mut summary = format!(
-                    "occidental en sombra · {} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas",
-                    shadow.provider(),
-                    count(RegionKind::Balloon),
-                    count(RegionKind::Narration),
-                    count(RegionKind::Onomatopoeia),
-                    count(RegionKind::Panel),
-                );
-                // Occidental Completo: ogkalu adds the text, and the
-                // summary says how the two western models agree —
-                // bubbles both found, and texts sitting in a balloon
-                // or narration block of the layout model.
-                if let Some(text) = text {
-                    let boxes = text.inference(&scan)?;
-                    let texts = |kind| boxes.iter().filter(|found| found.kind == kind).count();
-                    let containers: Vec<_> = regions
-                        .iter()
-                        .filter(|region| {
-                            matches!(region.kind, RegionKind::Balloon | RegionKind::Narration)
-                        })
-                        .collect();
-                    let agreed = boxes
-                        .iter()
-                        .filter(|found| found.kind == TextKind::Bubble)
-                        .filter(|found| {
-                            containers
-                                .iter()
-                                .any(|region| overlap(region.bbox, found.bbox) > 0.5)
-                        })
-                        .count();
-                    let inside = boxes
-                        .iter()
-                        .filter(|found| found.kind != TextKind::Bubble)
-                        .filter(|found| {
-                            let center = [
-                                (found.bbox[0] + found.bbox[2]) / 2.0,
-                                (found.bbox[1] + found.bbox[3]) / 2.0,
-                            ];
-                            containers.iter().any(|region| {
-                                center[0] >= region.bbox[0]
-                                    && center[0] <= region.bbox[2]
-                                    && center[1] >= region.bbox[1]
-                                    && center[1] <= region.bbox[3]
-                            })
-                        })
-                        .count();
-                    summary = format!(
-                        "Occidental Completo en sombra · {} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas · {} textos en globo · {} textos libres · {} globos de acuerdo · {} textos dentro",
-                        shadow.provider(),
-                        count(RegionKind::Balloon),
-                        count(RegionKind::Narration),
-                        count(RegionKind::Onomatopoeia),
-                        count(RegionKind::Panel),
-                        texts(TextKind::TextBubble),
-                        texts(TextKind::TextFree),
-                        agreed,
-                        inside,
-                    );
-                    for found in &boxes {
-                        tracing::info!(
-                            kind = found.kind.label(),
-                            score = found.score,
-                            bbox = ?found.bbox,
-                            "shadow text"
-                        );
-                    }
-                }
-                tracing::info!("{summary}");
-                for region in &regions {
-                    tracing::info!(
-                        kind = region.kind.label(),
-                        score = region.score,
-                        bbox = ?region.bbox,
-                        mask_pixels = region.mask_pixels,
-                        "shadow region"
-                    );
-                }
+                let detail = shadow_detail(shadow, text, &scan);
+                tracing::info!("{detail}");
                 events.send(Event::Progress {
                     run,
                     page: shown,
                     stage: Stage::Detect,
                     completed: 1,
                     total: 1,
-                    detail: summary,
+                    detail,
                 });
             }
             Ok((scan, detected))
@@ -290,6 +216,117 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
             ops(&project, page, &layout, &typography, &kernels, masks, &name)
         })
         .await
+}
+
+/// What Actividad shows for the shadow comparison: the regions the
+/// western models found, or the warning saying why they could not
+/// run. Either way it is only a report — Koharu's layers are applied
+/// from its own detection, untouched by the shadow.
+fn shadow_detail(
+    shadow: &model::Shadow<ComicLayout>,
+    text: &Option<model::Shadow<Ogkalu>>,
+    scan: &DynamicImage,
+) -> String {
+    let shadow = match shadow {
+        Ok(shadow) => shadow,
+        Err(warning) => return warning.clone(),
+    };
+    let regions = match model::isolate("occidental en sombra no pudo ejecutarse", || {
+        shadow.inference(scan)
+    }) {
+        Ok(regions) => regions,
+        Err(warning) => return warning,
+    };
+    let count = |kind| regions.iter().filter(|region| region.kind == kind).count();
+    let mut summary = format!(
+        "occidental en sombra · {} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas",
+        shadow.provider(),
+        count(RegionKind::Balloon),
+        count(RegionKind::Narration),
+        count(RegionKind::Onomatopoeia),
+        count(RegionKind::Panel),
+    );
+    // Occidental Completo: ogkalu adds the text, and the summary
+    // says how the two western models agree — bubbles both found,
+    // and texts sitting in a balloon or narration block of the
+    // layout model. If ogkalu fails, the western summary stands
+    // and the warning rides along with it.
+    if let Some(text) = text {
+        match text {
+            Err(warning) => summary = format!("{summary} · {warning}"),
+            Ok(text) => {
+                match model::isolate("ogkalu en sombra no pudo ejecutarse", || {
+                    text.inference(scan)
+                }) {
+                    Err(warning) => summary = format!("{summary} · {warning}"),
+                    Ok(boxes) => {
+                        let texts = |kind| boxes.iter().filter(|found| found.kind == kind).count();
+                        let containers: Vec<_> = regions
+                            .iter()
+                            .filter(|region| {
+                                matches!(region.kind, RegionKind::Balloon | RegionKind::Narration)
+                            })
+                            .collect();
+                        let agreed = boxes
+                            .iter()
+                            .filter(|found| found.kind == TextKind::Bubble)
+                            .filter(|found| {
+                                containers
+                                    .iter()
+                                    .any(|region| overlap(region.bbox, found.bbox) > 0.5)
+                            })
+                            .count();
+                        let inside = boxes
+                            .iter()
+                            .filter(|found| found.kind != TextKind::Bubble)
+                            .filter(|found| {
+                                let center = [
+                                    (found.bbox[0] + found.bbox[2]) / 2.0,
+                                    (found.bbox[1] + found.bbox[3]) / 2.0,
+                                ];
+                                containers.iter().any(|region| {
+                                    center[0] >= region.bbox[0]
+                                        && center[0] <= region.bbox[2]
+                                        && center[1] >= region.bbox[1]
+                                        && center[1] <= region.bbox[3]
+                                })
+                            })
+                            .count();
+                        summary = format!(
+                            "Occidental Completo en sombra · {} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas · {} textos en globo · {} textos libres · {} globos de acuerdo · {} textos dentro",
+                            shadow.provider(),
+                            count(RegionKind::Balloon),
+                            count(RegionKind::Narration),
+                            count(RegionKind::Onomatopoeia),
+                            count(RegionKind::Panel),
+                            texts(TextKind::TextBubble),
+                            texts(TextKind::TextFree),
+                            agreed,
+                            inside,
+                        );
+                        for found in &boxes {
+                            tracing::info!(
+                                kind = found.kind.label(),
+                                score = found.score,
+                                bbox = ?found.bbox,
+                                "shadow text"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for region in &regions {
+        tracing::info!(
+            kind = region.kind.label(),
+            score = region.score,
+            bbox = ?region.bbox,
+            mask_pixels = region.mask_pixels,
+            "shadow region"
+        );
+    }
+    summary
 }
 
 /// The ops putting the layout's parts in place of the page's, but the blocks
@@ -448,5 +485,16 @@ mod tests {
         assert!(found.contains(&kept) && !found.contains(&beside));
         assert!(session.project().page(page)?.bottom_raster().is_some());
         Ok(())
+    }
+
+    /// A shadow model that could not load is only the warning
+    /// Actividad shows; Koharu's detection is applied regardless.
+    #[test]
+    fn shadow_load_failure_is_only_a_warning() {
+        let warning = "occidental en sombra no pudo cargarse (sin modelo); \
+                       la detección de Koharu sigue sin la comparación en sombra"
+            .to_owned();
+        let detail = shadow_detail(&Err(warning.clone()), &None, &DynamicImage::new_rgb8(1, 1));
+        assert_eq!(detail, warning);
     }
 }
