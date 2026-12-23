@@ -487,8 +487,10 @@ fn target<'de, D: Deserializer<'de>>(deserializer: D) -> Result<LanguageIdentifi
 /// A page's texts, the page as a JPEG in base 64 when the model sees it, and
 /// the pages before it.
 struct Page {
-    /// Each block and its source's language.
-    blocks: Vec<(LayerId, LanguageIdentifier)>,
+    /// Each block, its source's language, and the translation it held
+    /// when the page was read, so an edit made while the model works
+    /// isn't overwritten when the answer lands.
+    blocks: Vec<(LayerId, LanguageIdentifier, Option<String>)>,
     texts: Vec<String>,
     image: Option<String>,
     history: Vec<Exchange>,
@@ -587,10 +589,11 @@ pub(crate) async fn translate(
         .into_iter()
         .zip(page.texts)
         .zip(translations)
-        .map(|(((block, source), original), text)| Translated {
+        .map(|(((block, source, before), original), text)| Translated {
             block,
             source,
             original,
+            before,
             text,
             placed: None,
         })
@@ -627,7 +630,11 @@ fn page(member: &Member, vision: bool, target: &LanguageIdentifier) -> Result<Op
         .into_iter()
         .map(|(id, block)| {
             let text = block.source.content.text();
-            ((id, block.source.language.clone()), text)
+            let before = block
+                .translation
+                .as_ref()
+                .map(|translation| translation.content.text());
+            ((id, block.source.language.clone(), before), text)
         })
         .filter(|(_, text)| !text.trim().is_empty())
         .unzip();
@@ -667,6 +674,8 @@ struct Translated {
     source: LanguageIdentifier,
     /// Its source text, as the memory records it beside the translation.
     original: String,
+    /// The translation it held when the page was read.
+    before: Option<String>,
     text: String,
     /// The patch placing it, unless it isn't written.
     placed: Option<Value>,
@@ -676,6 +685,18 @@ struct Translated {
 /// the lettering for the translation to redraw it in another hand.
 fn unchanged(block: &Block, text: &str) -> bool {
     text.trim() == block.source.content.text().trim()
+}
+
+/// Whether `block` changed since the page was read: its source or its
+/// translation edited while the model worked, so writing the answer
+/// would lose the user's edit.
+fn edited(block: &Block, each: &Translated) -> bool {
+    block.source.content.text() != each.original
+        || block
+            .translation
+            .as_ref()
+            .map(|translation| translation.content.text())
+            != each.before
 }
 
 /// `translated` placed on `page`, as it is now.
@@ -688,7 +709,8 @@ fn placed(
     let texts: Vec<(LayerId, String)> = translated
         .iter()
         .filter(|each| {
-            writable(project, each.block).is_some_and(|block| !unchanged(block, &each.text))
+            writable(project, each.block)
+                .is_some_and(|block| !unchanged(block, &each.text) && !edited(block, each))
         })
         .map(|each| (each.block, each.text.clone()))
         .collect();
@@ -715,6 +737,12 @@ fn written(project: &Project, translated: Vec<Translated>, config: &TranslatorCo
         let Some(found) = writable(project, block) else {
             continue;
         };
+        if edited(found, &each) {
+            tracing::warn!(
+                "un bloque se editó mientras se traducía; se conserva tu edición y no se aplica la traducción de ese bloque"
+            );
+            continue;
+        }
         let Some(placed) = each.placed else {
             if unchanged(found, &each.text) {
                 ops.push(Op::UpdateLayer {
@@ -840,6 +868,58 @@ mod tests {
                 block,
                 source: langid!("ja"),
                 original: "猫".to_owned(),
+                before: None,
+                text: "Cat".to_owned(),
+                placed: Some(json!({})),
+            })
+            .collect();
+        let ops = written(&project, translated, &TranslatorConfig::default());
+        session.apply(Edit {
+            label: "translate".to_owned(),
+            ops,
+        })?;
+        let translations: Vec<Option<String>> = session
+            .project()
+            .blocks(page)?
+            .into_iter()
+            .map(|(_, block)| block.translation.as_ref().map(|text| text.content.text()))
+            .collect();
+        assert_eq!(translations, [None, Some("Cat".to_owned())]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_block_edited_while_translating_keeps_the_users_edit() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut session =
+            Session::create(dir.path().join("test.khr"), koharu_scene::Meta::default())?;
+        let block = |x: f64| {
+            json!({"kind": "block", "source": {
+                "content": "猫", "language": "ja",
+                "frame": {"box": {"bounds": {"x": x, "y": 20.0, "width": 40.0, "height": 120.0}}},
+            }})
+        };
+        session.apply(Edit {
+            label: "test".to_owned(),
+            ops: serde_json::from_value(json!([
+                {"op": "add_page", "id": "$p", "index": 0, "size": {"width": 400, "height": 400}},
+                {"op": "add_layer", "page": "$p", "index": 0, "layer": block(20.0)},
+                {"op": "add_layer", "page": "$p", "index": 1, "layer": block(220.0)},
+            ]))?,
+        })?;
+        let project = session.project();
+        let page = project.pages().next().context("a page")?.id;
+        // The first block held a translation when the page was read and
+        // holds none now: it was edited while the model worked.
+        let translated = project
+            .blocks(page)?
+            .into_iter()
+            .enumerate()
+            .map(|(at, (block, _))| Translated {
+                block,
+                source: langid!("ja"),
+                original: "猫".to_owned(),
+                before: (at == 0).then(|| "Gato".to_owned()),
                 text: "Cat".to_owned(),
                 placed: Some(json!({})),
             })
