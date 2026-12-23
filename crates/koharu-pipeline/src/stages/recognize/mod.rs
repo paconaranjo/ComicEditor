@@ -121,9 +121,7 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
 
 /// Each of the page's blocks the task works on, and the scan inside its
 /// source's frame; `None` when there's none.
-fn crops(
-    member: &Member,
-) -> anyhow::Result<Option<Vec<(LayerId, String, DynamicImage)>>> {
+fn crops(member: &Member) -> anyhow::Result<Option<Vec<(LayerId, String, DynamicImage)>>> {
     let Some((project, scan)) = member.scan()? else {
         return Ok(None);
     };
