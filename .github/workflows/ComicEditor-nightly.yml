@@ -50,9 +50,11 @@ jobs:
           short=${GITHUB_SHA::7}
           tag="nightly-$date-$short"
 
-          # Latest published (non-draft) nightly release, if any.
+          # Latest published (non-draft) Windows nightly release, if any.
+          # macOS nightlies (nightly-mac-*) have their own workflow and
+          # gate; they must not move this one.
           prev_tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '[.[] | select(.draft == false and (.tag_name | startswith("nightly-")))][0].tag_name // empty')
+            --jq '[.[] | select(.draft == false and (.tag_name | startswith("nightly-")) and (.tag_name | startswith("nightly-mac-") | not))][0].tag_name // empty')
           prev_sha=""
           if [ -n "$prev_tag" ]; then
             obj_type=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$prev_tag" --jq '.object.type')
