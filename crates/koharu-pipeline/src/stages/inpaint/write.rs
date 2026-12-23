@@ -590,10 +590,10 @@ mod tests {
             windows: Vec::new(),
         };
         // Named, as a fill with the Restored layer selected asks.
-        let ops = ops(&session, page, work(8), Onto::Layer(base), &json!({}), "")?;
+        let fill = ops(&session, page, work(8), Onto::Layer(base), &json!({}), "")?;
         session.apply(Edit {
             label: "inpaint".to_owned(),
-            ops,
+            ops: fill,
         })?;
         let project = session.project();
         let [kept, over] = &project.page(page)?.layers[..] else {
@@ -610,10 +610,10 @@ mod tests {
             eprintln!("skipped the shown fill without a GPU");
             return Ok(());
         }
-        let ops = ops(&session, page, work(24), Onto::Shown, &json!({}), "")?;
+        let fill = ops(&session, page, work(24), Onto::Shown, &json!({}), "")?;
         session.apply(Edit {
             label: "inpaint".to_owned(),
-            ops,
+            ops: fill,
         })?;
         assert_eq!(session.project().page(page)?.layers.len(), 2);
         assert_eq!(
