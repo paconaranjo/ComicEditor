@@ -19,7 +19,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: nightly
@@ -94,6 +94,8 @@ jobs:
 
   build:
     name: Windows nightly
+    permissions:
+      contents: write
     needs: gate
     if: needs.gate.outputs.changed == 'true'
     runs-on: windows-latest
@@ -103,14 +105,15 @@ jobs:
       SHORT: ${{ needs.gate.outputs.short }}
       PREVIOUS_SHA: ${{ needs.gate.outputs.previous_sha }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           ref: ${{ github.sha }}
           fetch-depth: 0
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: koharu-app-windows-latest
           save-if: false
@@ -123,7 +126,7 @@ jobs:
           version: '22.1.8'
 
       - name: Install NASM
-        uses: ilammy/setup-nasm@v1
+        uses: ilammy/setup-nasm@72793074d3c8cdda771dba85f6deafe00623038b # v1
 
       - name: Install dependencies
         run: bun install
