@@ -725,7 +725,9 @@
       "state": "Estado",
       "stateDescription": "El panel se conecta a 127.0.0.1:{{port}}, solo en este equipo.",
       "paired": "Panel emparejado",
-      "unpaired": "Sin emparejar todavía"
+      "unpaired": "Sin emparejar todavía",
+      "blocked": "Emparejamiento bloqueado por demasiados códigos incorrectos",
+      "reset": "Desemparejar y código nuevo"
     }
   },
   "start": {

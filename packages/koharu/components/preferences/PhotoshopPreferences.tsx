@@ -28,6 +28,13 @@ export function PhotoshopPreferences() {
 
   useEffect(read, [read])
 
+  const reset = useCallback(() => {
+    commands
+      .resetPhotoshopBridge()
+      .then(setBridge)
+      .catch(() => setBridge(null))
+  }, [])
+
   return (
     <PreferencePage
       title={t('settings.photoshop.title')}
@@ -53,9 +60,18 @@ export function PhotoshopPreferences() {
             port: bridge?.port ?? 7879,
           })}
         >
-          <span className='text-[12px]'>
-            {bridge?.paired ? t('settings.photoshop.paired') : t('settings.photoshop.unpaired')}
-          </span>
+          <div className='flex items-center gap-3'>
+            <span className='text-[12px]'>
+              {bridge?.blocked
+                ? t('settings.photoshop.blocked')
+                : bridge?.paired
+                  ? t('settings.photoshop.paired')
+                  : t('settings.photoshop.unpaired')}
+            </span>
+            <Button type='button' variant='outline' size='sm' onClick={reset}>
+              {t('settings.photoshop.reset')}
+            </Button>
+          </div>
         </PreferenceRow>
       </PreferenceSection>
     </PreferencePage>
