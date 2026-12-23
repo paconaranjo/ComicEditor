@@ -177,6 +177,14 @@ pub fn local(spec: &ModelSpec) -> Option<Local> {
     })
 }
 
+/// Whether Koharu's catalog holds the model `id` names, so a caller that
+/// loads one by a fixed reference can check the reference resolves before
+/// anyone picks it.
+#[must_use]
+pub fn catalogued(id: &str) -> bool {
+    catalog::entry(id).is_ok()
+}
+
 /// Every model of Koharu's catalog that the translator or the agent can
 /// use, so none that only reads the text in an image, as rig describes a
 /// model; how much context one gets is known once it loads.

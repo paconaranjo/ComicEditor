@@ -46,17 +46,35 @@ pub enum Recognizer {
     /// Surya OCR 2.5, a small VLM trained for document OCR and layout, run
     /// locally on llama.cpp. Its weights are modified OpenRAIL-M (free for
     /// research, personal use and startups under $5M) and download on
-    /// first use; the label says so before anyone picks it.
-    #[strum(to_string = "Surya OCR 2.5 (pesos OpenRAIL-M)")]
+    /// first use.
+    #[strum(to_string = "Surya OCR 2.5")]
     SuryaOcr,
     /// Qwen3-VL 4B as a rescue reader: slower, but it reads lettering the
     /// dedicated recognizers give up on.
-    #[strum(to_string = "Qwen3-VL 4B (rescate)")]
+    #[strum(to_string = "Qwen3-VL 4B")]
     VisionOcr,
     /// Mistral OCR in the cloud, BYOK: only each block's crop leaves the
     /// machine, under the user's own API key from Opciones → Proveedores.
-    #[strum(to_string = "Mistral OCR nube BYOK")]
+    #[strum(to_string = "Mistral OCR nube")]
     MistralOcr,
+}
+
+impl Recognizer {
+    /// The catalog model this recognizer loads, for the ones that run on
+    /// the local llama.cpp engine; the rest load their own weights or call
+    /// the cloud.
+    fn catalog_id(self) -> Option<&'static str> {
+        match self {
+            Self::PaddleOcrVl => Some("paddleocr-vl-1.8-manga"),
+            Self::SuryaOcr => Some("surya-ocr-2.5"),
+            Self::VisionOcr => Some("qwen3-vl-4b"),
+            Self::MangaOcrAr
+            | Self::BaberuOcr
+            | Self::HayaiOcr
+            | Self::RapidOcr
+            | Self::MistralOcr => None,
+        }
+    }
 }
 
 /// A recognizer, loaded.
@@ -118,7 +136,7 @@ struct Vision {
 }
 
 impl Vision {
-    async fn load(reference: &str) -> anyhow::Result<Self> {
+    async fn load(id: &str) -> anyhow::Result<Self> {
         let size = Size {
             sequences: 1,
             // A block's crop and its transcription, not a conversation.
@@ -126,7 +144,7 @@ impl Vision {
             images: true,
         };
         Ok(Self {
-            model: koharu_llm::connect(reference, size).await?,
+            model: koharu_llm::connect(&format!("koharu/{id}"), size).await?,
         })
     }
 }
@@ -183,14 +201,14 @@ struct PaddleOcrVl {
 }
 
 impl PaddleOcrVl {
-    async fn load() -> anyhow::Result<Self> {
+    async fn load(id: &str) -> anyhow::Result<Self> {
         let size = Size {
             sequences: 1,
             context: 4096,
             images: true,
         };
         Ok(Self {
-            model: koharu_llm::connect("koharu/paddleocr-vl-1.8-manga", size).await?,
+            model: koharu_llm::connect(&format!("koharu/{id}"), size).await?,
         })
     }
 }
@@ -399,21 +417,42 @@ fn markdown_text(value: &serde_json::Value) -> String {
 }
 
 pub(super) async fn load(model: Recognizer, device: &'static Device) -> anyhow::Result<Model> {
+    let catalog_id = model.catalog_id();
     Ok(match model {
         Recognizer::MangaOcrAr => Box::new(MangaOcrAr::load(device).await?),
         Recognizer::BaberuOcr => Box::new(BaberuOcr::load(device).await?),
         Recognizer::HayaiOcr => Box::new(HayaiOcr::load(device).await?),
-        Recognizer::PaddleOcrVl => Box::new(PaddleOcrVl::load().await?),
+        Recognizer::PaddleOcrVl => Box::new(
+            PaddleOcrVl::load(catalog_id.expect("PaddleOCR-VL loads a catalog model")).await?,
+        ),
         Recognizer::RapidOcr => Box::new(WesternOcr::load(device).await?),
-        Recognizer::SuryaOcr => Box::new(Vision::load("koharu/surya-ocr-2.5").await?),
-        Recognizer::VisionOcr => Box::new(Vision::load("koharu/qwen3-vl-4b").await?),
+        Recognizer::SuryaOcr | Recognizer::VisionOcr => Box::new(
+            Vision::load(catalog_id.expect("a vision recognizer loads a catalog model")).await?,
+        ),
         Recognizer::MistralOcr => Box::new(Mistral::load().await?),
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{markdown_text, paddle_plain, plain};
+    use strum::VariantArray as _;
+
+    use super::{Recognizer, markdown_text, paddle_plain, plain};
+
+    /// Every recognizer that loads a catalog model names one the catalog
+    /// holds, so picking it cannot fail with «the catalog has no …» as
+    /// Surya and Qwen3-VL did when their entries were missing.
+    #[test]
+    fn catalog_recognizers_are_catalogued() {
+        for recognizer in Recognizer::VARIANTS {
+            if let Some(id) = recognizer.catalog_id() {
+                assert!(
+                    koharu_llm::catalogued(id),
+                    "{recognizer} loads {id}, which the catalog has not"
+                );
+            }
+        }
+    }
 
     #[test]
     fn surya_html_becomes_plain_text() {
