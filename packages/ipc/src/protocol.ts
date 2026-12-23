@@ -109,6 +109,7 @@ export type BridgeInfo = {
   port: number
   code: string
   paired: boolean
+  blocked: boolean
 }
 
 export type Blend =
@@ -1965,6 +1966,12 @@ export const commands = {
   getPhotoshopBridge: () =>
     runner('get_photoshop_bridge', (options) =>
       invoke<BridgeInfo>('get_photoshop_bridge', {}, options),
+    ),
+  /** Unpairs the Photoshop panel, gives pairing a fresh code, and clears
+   * any wait or block wrong codes earned. */
+  resetPhotoshopBridge: () =>
+    runner('reset_photoshop_bridge', (options) =>
+      invoke<BridgeInfo>('reset_photoshop_bridge', {}, options),
     ),
   /** The canvas element's rectangle, or none while the interface lays out no canvas element. */
   setViewport: (viewport: Viewport | null) =>
