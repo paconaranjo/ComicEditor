@@ -11,7 +11,7 @@ import type { CorrectionRule, LayerId, PageId } from '@koharu/ipc/protocol'
 export type SearchField = 'source' | 'translation'
 
 /** One text the search reads, with where it sits: its page, and its
- * hierarchical number there, as the Story panel badges it. */
+ * simple number there, as the Story panel badges it. */
 export interface SearchEntry {
   page: PageId
   pageNumber: number

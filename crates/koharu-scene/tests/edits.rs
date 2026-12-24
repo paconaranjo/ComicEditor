@@ -933,10 +933,10 @@ fn removing_a_container_takes_its_texts_and_renumbers_the_rest() {
 
     let numbering = session.project().numbering(page).expect("numbers");
     assert_eq!(numbering[&panel], "1");
-    assert_eq!(numbering[&balloon], "1.1");
-    assert_eq!(numbering[&first], "1.1.1");
-    assert_eq!(numbering[&second], "1.1.2");
-    assert_eq!(numbering[&kept], "2.1.1");
+    assert!(!numbering.contains_key(&balloon));
+    assert_eq!(numbering[&first], "1");
+    assert_eq!(numbering[&second], "2");
+    assert_eq!(numbering[&kept], "3");
 
     // Removing a block leaves its siblings, source and translation included.
     session
@@ -980,7 +980,7 @@ fn removing_a_container_takes_its_texts_and_renumbers_the_rest() {
         .expect("a removal");
     let numbering = session.project().numbering(page).expect("numbers");
     assert_eq!(numbering[&other], "1");
-    assert_eq!(numbering[&other_balloon], "1.1");
-    assert_eq!(numbering[&kept], "1.1.1");
-    assert_eq!(numbering.len(), 3);
+    assert!(!numbering.contains_key(&other_balloon));
+    assert_eq!(numbering[&kept], "1");
+    assert_eq!(numbering.len(), 2);
 }

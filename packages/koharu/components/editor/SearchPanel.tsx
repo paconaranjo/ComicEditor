@@ -43,7 +43,7 @@ export interface SearchSeed {
 
 /** Find and fix, above the story list: literal search across the shown page
  * or the whole project, in the OCR source, the translation, or both, with
- * every change previewed by its hierarchical number before one or all are
+ * every change previewed by its simple number before one or all are
  * applied as a single undo step; a spelling pass over the same texts that
  * suggests and never corrects on its own; and the persistent corrections,
  * the rules OCR and translation apply themselves from then on, which can
@@ -90,7 +90,7 @@ export function SearchPanel({
   }, [seed])
 
   /** The texts in scope, each page read as Story reads it, in reading
-   * order with its hierarchical number. A whole project loads its pages
+   * order with its simple number. A whole project loads its pages
    * here, on the click, not before. */
   const entries = async (): Promise<SearchEntry[]> => {
     const wanted = scope === 'page' ? pages.filter((page) => page.id === shown) : pages

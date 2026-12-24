@@ -102,7 +102,7 @@ export function MemoryPanel({
     }
   }
   /** The whole volume as a transcript: every balloon in reading order
-   * with its page-panel-balloon-text number, the OCR as source and the
+   * with its page-text number, the OCR as source and the
    * reviewed text as target (the source itself until it is reviewed),
    * for building a series glossary outside the app. */
   const exportTranscript = async () => {
