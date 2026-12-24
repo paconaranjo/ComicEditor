@@ -25,12 +25,12 @@ pub struct Snapshot {
     /// Every panel's and balloon's outline, parsed once.
     outlines: HashMap<LayerId, BezPath>,
     /// The page's texts in the scene's reading order, each with its
-    /// hierarchical number and whether it's a sound effect, which Story
-    /// numbers apart.
+    /// simple number and whether it's a sound effect.
     story: Vec<(LayerId, String, bool)>,
-    /// The shown panels and balloons, each with its hierarchical number,
-    /// which Story draws on its outline's corner.
-    containers: Vec<(LayerId, String)>,
+    /// The shown panels, each with its simple number and whether it
+    /// holds any text, hidden ones included, which Story draws as a
+    /// thin frame on the panel's real outline, dashed when empty.
+    containers: Vec<(LayerId, String, bool)>,
 }
 
 impl Snapshot {
@@ -76,7 +76,7 @@ impl Snapshot {
         &self.story
     }
 
-    pub(crate) fn containers(&self) -> &[(LayerId, String)] {
+    pub(crate) fn containers(&self) -> &[(LayerId, String, bool)] {
         &self.containers
     }
 
@@ -291,23 +291,28 @@ impl Walk<'_> {
     }
 }
 
-/// The panels and balloons in `layers` that show, with every layer they're
-/// in, each with its number from `numbering`.
+/// The panels in `layers` that show, with every layer they're in, each
+/// with its number from `numbering` and whether any text sits inside it,
+/// hidden texts included, so an emptied panel reads as empty only when
+/// it truly holds nothing.
 fn containers_of(
     layers: &[Layer],
     numbering: &HashMap<LayerId, String>,
-    containers: &mut Vec<(LayerId, String)>,
+    containers: &mut Vec<(LayerId, String, bool)>,
 ) {
+    fn holds_text(layer: &Layer) -> bool {
+        matches!(layer.content, Content::Block(_) | Content::Text(_))
+            || layer.children.iter().any(holds_text)
+    }
     for layer in layers.iter().filter(|layer| layer.visible) {
-        if matches!(layer.content, Content::Panel(_) | Content::Balloon(_))
+        if matches!(layer.content, Content::Panel(_))
             && let Some(label) = numbering.get(&layer.id)
         {
-            containers.push((layer.id, label.clone()));
+            containers.push((layer.id, label.clone(), holds_text(layer)));
         }
         containers_of(&layer.children, numbering, containers);
     }
 }
-
 /// Every panel's and balloon's outline in `layers`, hidden ones too, which
 /// the Layers panel can still select, and every block's mask's: its
 /// source's frame, where the mask was made, since a mask draws nothing to

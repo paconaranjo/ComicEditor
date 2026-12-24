@@ -1379,8 +1379,9 @@ impl Canvas {
             .collect()
     }
 
-    /// Each panel's and balloon's number on its outline's top-left corner,
-    /// and each text's on its frame's, in the scene's reading order.
+    /// Each panel's thin frame on its real outline and its number on the
+    /// outline's top-left corner, and each text's number on its frame's,
+    /// in the scene's reading order.
     fn story_numbers(
         &self,
         cx: &Context,
@@ -1388,10 +1389,11 @@ impl Canvas {
         overlay: &mut Overlay,
     ) -> anyhow::Result<()> {
         let mut numbers = self.numbers.borrow_mut();
-        for (layer, label) in cx.snapshot.containers() {
+        for (layer, label, holds_text) in cx.snapshot.containers() {
             let Some(outline) = cx.snapshot.outline(*layer) else {
                 continue;
             };
+            overlay.panel_frame(outline, !holds_text);
             let Some(label) = laid(&mut numbers, label, true, self.colors.selection)? else {
                 continue;
             };

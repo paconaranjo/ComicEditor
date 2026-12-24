@@ -228,13 +228,32 @@ impl<'a, 'g> Overlay<'a, 'g> {
         Ok(())
     }
 
-    /// A panel's or a balloon's number in an outlined pill centred on its
-    /// outline's top-left corner, as a sound effect's number is outlined.
+    /// A panel's number in an outlined pill centred on its outline's
+    /// top-left corner, as a sound effect's number is outlined.
     pub fn outline_number(&mut self, path: &BezPath, label: &Label) -> anyhow::Result<()> {
         let bounds = path.bounding_box();
         let corner = self.view.to_screen() * Point::new(bounds.x0, bounds.y0);
         self.pill(corner, label, true)?;
         Ok(())
+    }
+
+    /// A panel's thin frame following its real outline, so a slanted
+    /// western panel keeps its shape; dashed amber when the panel holds
+    /// no text, never colour alone.
+    pub fn panel_frame(&mut self, path: &BezPath, empty: bool) {
+        let path = self.view.to_screen() * path.clone();
+        let scale = self.view.scale();
+        match empty {
+            true => {
+                let dashed =
+                    Stroke::new(scale).with_dashes(0.0, [6.0 * scale, 4.0 * scale]);
+                self.stroked(dashed, Color::from_rgb8(245, 158, 11), &path);
+            }
+            false => {
+                let selection = color(self.colors.selection);
+                self.stroked(Stroke::new(scale), selection.with_alpha(0.55), &path);
+            }
+        }
     }
 
     /// `label` in a pill centred on `corner` in the viewport: filled, or
