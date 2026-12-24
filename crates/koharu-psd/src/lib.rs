@@ -220,9 +220,10 @@ impl Export<'_> {
                 return Ok(());
             }
             Content::Balloon(balloon) => {
-                let name = match layer.name.is_empty() || layer.name == self.labels.balloon {
-                    true => self.labels.balloon.clone(),
-                    false => format!("{} \u{b7} {}", self.labels.balloon, layer.name),
+                let name = if layer.name.is_empty() || layer.name == self.labels.balloon {
+                    self.labels.balloon.clone()
+                } else {
+                    format!("{} \u{b7} {}", self.labels.balloon, layer.name)
                 };
                 self.folder(layer, &name, blocks, |export| {
                     export.outline(balloon)?;
@@ -275,9 +276,10 @@ impl Export<'_> {
     /// `#2 · Panel`, keeping a custom name after the type.
     fn numbered(&self, layer: &Layer, kind: &str) -> String {
         let number = self.numbering.get(&layer.id).cloned().unwrap_or_default();
-        match layer.name.is_empty() || layer.name == kind {
-            true => format!("#{number} \u{b7} {kind}"),
-            false => format!("#{number} \u{b7} {kind} \u{b7} {}", layer.name),
+        if layer.name.is_empty() || layer.name == kind {
+            format!("#{number} \u{b7} {kind}")
+        } else {
+            format!("#{number} \u{b7} {kind} \u{b7} {}", layer.name)
         }
     }
 

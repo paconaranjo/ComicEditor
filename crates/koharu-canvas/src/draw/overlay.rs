@@ -243,16 +243,12 @@ impl<'a, 'g> Overlay<'a, 'g> {
     pub fn panel_frame(&mut self, path: &BezPath, empty: bool) {
         let path = self.view.to_screen() * path.clone();
         let scale = self.view.scale();
-        match empty {
-            true => {
-                let dashed =
-                    Stroke::new(scale).with_dashes(0.0, [6.0 * scale, 4.0 * scale]);
-                self.stroked(dashed, Color::from_rgb8(245, 158, 11), &path);
-            }
-            false => {
-                let selection = color(self.colors.selection);
-                self.stroked(Stroke::new(scale), selection.with_alpha(0.55), &path);
-            }
+        if empty {
+            let dashed = Stroke::new(scale).with_dashes(0.0, [6.0 * scale, 4.0 * scale]);
+            self.stroked(dashed, Color::from_rgb8(245, 158, 11), &path);
+        } else {
+            let selection = color(self.colors.selection);
+            self.stroked(Stroke::new(scale), selection.with_alpha(0.55), &path);
         }
     }
 
