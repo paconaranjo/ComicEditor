@@ -24,7 +24,7 @@ export default function GlobalError({
       <body className='grid min-h-screen place-items-center bg-background text-foreground'>
         <main className='max-w-lg rounded-xl border border-border bg-card p-6 text-center'>
           <h1 className='text-lg font-semibold'>{t('errors.fatalTitle')}</h1>
-          <p className='mt-2 text-sm whitespace-pre-wrap text-muted-foreground'>
+          <p className='mt-2 text-sm text-muted-foreground whitespace-pre-wrap'>
             {formatError(error, t)}
           </p>
           <button
