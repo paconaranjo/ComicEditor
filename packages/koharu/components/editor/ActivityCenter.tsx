@@ -119,9 +119,7 @@ export function ActivityCenter() {
           <Failure
             key={download.id}
             message={
-              failure(download)
-                ? formatError(failure(download), t)
-                : t('activity.downloadFailed')
+              failure(download) ? formatError(failure(download), t) : t('activity.downloadFailed')
             }
             onDismiss={() => dismissDownload(download.id)}
           />

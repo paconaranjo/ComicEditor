@@ -1,10 +1,12 @@
 'use client'
 
-import { formatError } from '@/lib/errors'
-import '@/lib/i18n'
 import * as Sentry from '@sentry/nextjs'
+
+import '@/lib/i18n'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+
+import { formatError } from '@/lib/errors'
 
 export default function GlobalError({
   error,
