@@ -5,6 +5,7 @@ import { ChevronDown, CircleAlert, Download, LoaderCircle, Square, X } from 'luc
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { formatError } from '@/lib/errors'
 import { cldrLocales } from '@/lib/i18n'
 import { send, usePages } from '@/lib/queries'
 import { useKoharuStore, type Job } from '@/lib/store'
@@ -117,7 +118,11 @@ export function ActivityCenter() {
         {failedDownloads.map((download) => (
           <Failure
             key={download.id}
-            message={failure(download) || t('activity.downloadFailed')}
+            message={
+              failure(download)
+                ? formatError(failure(download), t)
+                : t('activity.downloadFailed')
+            }
             onDismiss={() => dismissDownload(download.id)}
           />
         ))}
@@ -275,7 +280,7 @@ function JobItem({ job }: { job: Job }) {
   if (job.state === 'failed') {
     return (
       <Failure
-        message={job.error || t('activity.processingFailed')}
+        message={job.error ? formatError(job.error, t) : t('activity.processingFailed')}
         detail={detail}
         onDismiss={() => dismiss(String(job.id))}
       />

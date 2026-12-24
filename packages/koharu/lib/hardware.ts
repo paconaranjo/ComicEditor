@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 
 import type { Gpu, Memory, Reason, Status } from '@koharu/ipc/protocol'
 
+import { formatError } from './errors'
 import i18n, { cldrLocales } from './i18n'
 
 /** The GPUs worth listing: the one the runtime is getting ready on, started on or failed to, and
@@ -40,7 +41,7 @@ export function describeProblem(
   t: TFunction,
 ): string {
   return status.kind === 'failed'
-    ? t('settings.hardware.failed', { error: status.error })
+    ? t('settings.hardware.failed', { error: formatError(status.error, t) })
     : describeReason(status.reason, t)
 }
 

@@ -73,6 +73,17 @@
   "errors": {
     "actionFailed": "No se pudo completar la acción",
     "fatalTitle": "Koharu no pudo continuar",
+    "alreadyExists": "Eso ya existe.",
+    "cancelled": "La operación se canceló.",
+    "fileFailed": "No se pudo leer o escribir el archivo.",
+    "invalidData": "Los datos no son válidos o están dañados.",
+    "modelFailed": "No se pudo cargar el modelo o no respondió.",
+    "networkFailed": "Falló la conexión o la descarga.",
+    "noProject": "Abre un proyecto y elige un modelo primero.",
+    "notFound": "No se encontró lo solicitado.",
+    "outOfMemory": "No hay memoria suficiente para esa operación.",
+    "permissionDenied": "Se denegó el acceso. Revisa la clave o el inicio de sesión.",
+    "technicalDetail": "Detalle técnico",
     "tryAgain": "Intentar de nuevo",
     "unknown": "La aplicación nativa devolvió un error desconocido."
   },

@@ -17,6 +17,7 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { formatError } from '@/lib/errors'
 import { useGallery } from '@/lib/gallery'
 import { pageKey, projectKey, queryClient, refresh } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
@@ -849,7 +850,11 @@ function AddPageDialog({
             {inspect.isPending ? t('gallery.inspecting') : t('gallery.inspect')}
           </Button>
         </form>
-        {inspect.isError && <p className='text-[11px] text-destructive'>{String(inspect.error)}</p>}
+        {inspect.isError && (
+          <p className='text-[11px] whitespace-pre-wrap text-destructive'>
+            {formatError(inspect.error, t)}
+          </p>
+        )}
         {page && (
           <>
             <div className='flex items-center gap-3'>
