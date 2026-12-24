@@ -5,13 +5,16 @@
 
 use std::{
     collections::HashSet,
-    io::Write as _,
+    fs::File,
+    io::{self, Write as _},
     path::{Path, PathBuf},
-    sync::{Arc, OnceLock},
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 use anyhow::{Context as _, anyhow, ensure};
-use fs_err::File;
 use image::{
     ColorType, DynamicImage, Rgba, RgbaImage,
     codecs::{
@@ -494,7 +497,7 @@ fn write(
     // names them.
     let mut file = |name: String, bytes: anyhow::Result<Vec<u8>>| {
         bytes
-            .and_then(|bytes| Ok(fs_err::write(destination.join(&name), bytes)?))
+            .and_then(|bytes| Ok(write_file(&destination.join(&name), &bytes)?))
             .with_context(|| format!("wrote {written:?}, then failed on {name}"))?;
         written.push(name);
         anyhow::Ok(())
@@ -533,22 +536,37 @@ fn write(
         }
         ExportFormat::Cbz(format) => {
             let runs = runs(&project, pages, format)?;
-            let mut archive = ::zip::ZipWriter::new(File::create(destination)?);
-            // Already-compressed images gain nothing from deflate.
-            let options = ::zip::write::SimpleFileOptions::default()
-                .compression_method(::zip::CompressionMethod::Stored);
-            for batch in runs.chunks(rayon::current_num_threads()) {
-                let drawn: Vec<_> = batch.iter().map(&join).collect();
-                let encoded: Vec<_> = (drawn.into_par_iter())
-                    .map(|image| image.and_then(|image| format.encode(image)))
-                    .collect();
-                for (run, image) in batch.iter().zip(encoded) {
-                    archive
-                        .start_file(format!("{}.{}", run.number, format.extension()), options)?;
-                    archive.write_all(&image?)?;
+            let (temporary, file) = temporary_sibling(destination)?;
+            let archive = (|| -> anyhow::Result<()> {
+                let mut archive = ::zip::ZipWriter::new(file);
+                // Already-compressed images gain nothing from deflate.
+                let options = ::zip::write::SimpleFileOptions::default()
+                    .compression_method(::zip::CompressionMethod::Stored);
+                for batch in runs.chunks(rayon::current_num_threads()) {
+                    let drawn: Vec<_> = batch.iter().map(&join).collect();
+                    let encoded: Vec<_> = (drawn.into_par_iter())
+                        .map(|image| image.and_then(|image| format.encode(image)))
+                        .collect();
+                    for (run, image) in batch.iter().zip(encoded) {
+                        archive.start_file(
+                            format!("{}.{}", run.number, format.extension()),
+                            options,
+                        )?;
+                        archive.write_all(&image?)?;
+                    }
+                }
+                // Closed before the rename, which Windows won't do over an
+                // open file.
+                drop(archive.finish()?);
+                Ok(())
+            })();
+            match archive {
+                Ok(()) => replace(&temporary, destination)?,
+                Err(error) => {
+                    let _ = std::fs::remove_file(&temporary);
+                    return Err(error);
                 }
             }
-            archive.finish()?;
             written.extend(file_name(destination));
         }
         ExportFormat::Pdf => {
@@ -564,11 +582,74 @@ fn write(
                     .surface()
                     .draw_image(Image::from_rgba8(image.into_raw(), width, height), size);
             }
-            fs_err::write(destination, document.finish()?)?;
+            write_file(destination, &document.finish()?)?;
             written.extend(file_name(destination));
         }
     }
     Ok(written)
+}
+
+/// Writes `bytes` to `path` through a temporary file beside it, renamed
+/// over it: a symbolic link already at `path` is replaced itself, never
+/// written through to what it points at.
+fn write_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let (temporary, mut file) = temporary_sibling(path)?;
+    let written = file.write_all(bytes);
+    drop(file);
+    match written {
+        Ok(()) => replace(&temporary, path),
+        Err(error) => {
+            let _ = std::fs::remove_file(&temporary);
+            Err(error)
+        }
+    }
+}
+
+/// A new empty file beside `path`, for writing what then replaces it.
+/// `create_new` keeps a link planted at the temporary's name from being
+/// followed either; another name is tried instead.
+fn temporary_sibling(path: &Path) -> io::Result<(PathBuf, File)> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let folder = path
+        .parent()
+        .filter(|folder| !folder.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    if path.file_name().is_none() {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "no file name"));
+    }
+    loop {
+        let count = NEXT.fetch_add(1, Ordering::Relaxed);
+        let temporary = folder.join(format!(
+            ".comiceditor-export-{}-{count}.tmp",
+            std::process::id()
+        ));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)
+        {
+            Ok(file) => return Ok((temporary, file)),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+/// Renames the finished `temporary` over `path`, replacing a file or a
+/// symbolic link there itself. The temporary is removed when it can't.
+fn replace(temporary: &Path, path: &Path) -> io::Result<()> {
+    let renamed = match std::fs::rename(temporary, path) {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            // Where a rename won't replace what's there, removing it first
+            // still removes the link itself, not what it points at.
+            std::fs::remove_file(path).and_then(|()| std::fs::rename(temporary, path))
+        }
+        renamed => renamed,
+    };
+    if renamed.is_err() {
+        let _ = std::fs::remove_file(temporary);
+    }
+    renamed
 }
 
 /// Pages that go out as one image: a page, or a run of the pages a long strip
@@ -659,4 +740,68 @@ fn page_file(
         file = format!("{stem}-{copy}.{extension}");
     }
     file
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder() -> PathBuf {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let folder = std::env::temp_dir().join(format!(
+            "comiceditor-export-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    #[test]
+    fn writing_replaces_a_file_and_leaves_no_temporary() {
+        let folder = folder();
+        let path = folder.join("001.png");
+        write_file(&path, b"first").unwrap();
+        write_file(&path, b"second").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"second");
+        let left: Vec<_> = std::fs::read_dir(&folder).unwrap().collect();
+        assert_eq!(left.len(), 1);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn writing_over_a_link_replaces_the_link_not_its_target() {
+        let folder = folder();
+        let target = folder.join("target.png");
+        std::fs::write(&target, b"original").unwrap();
+        let path = folder.join("001.png");
+        // Creating a link can need a privilege on Windows; without one
+        // there is nothing to check here.
+        if link(&target, &path).is_err() {
+            std::fs::remove_dir_all(&folder).unwrap();
+            return;
+        }
+        write_file(&path, b"exported").unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"original");
+        assert_eq!(std::fs::read(&path).unwrap(), b"exported");
+        assert!(!path.symlink_metadata().unwrap().file_type().is_symlink());
+        // The CBZ path writes its temporary itself, then replaces.
+        let (temporary, mut file) = temporary_sibling(&path).unwrap();
+        file.write_all(b"archive").unwrap();
+        drop(file);
+        replace(&temporary, &path).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"archive");
+        assert_eq!(std::fs::read(&target).unwrap(), b"original");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[cfg(unix)]
+    fn link(target: &Path, path: &Path) -> io::Result<()> {
+        std::os::unix::fs::symlink(target, path)
+    }
+
+    #[cfg(windows)]
+    fn link(target: &Path, path: &Path) -> io::Result<()> {
+        std::os::windows::fs::symlink_file(target, path)
+    }
 }
