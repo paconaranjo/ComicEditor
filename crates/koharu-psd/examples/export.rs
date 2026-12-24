@@ -63,6 +63,11 @@ fn main() -> Result<()> {
         background: "Background".into(),
         cleanup: "Clean-up".into(),
         outline: "Balloon outline".into(),
+        panel: "Panel".into(),
+        balloon: "Balloon".into(),
+        caption: "Caption".into(),
+        sfx: "Sound effect".into(),
+        text: "Text".into(),
     };
     let bytes = export(&session, &renderer, change.pages.added[0], &labels)?;
     let file = PsdFile::from_bytes(&bytes)?;
