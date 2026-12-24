@@ -95,11 +95,19 @@ pub(super) fn masks(
 /// The ops adding the layout's parts to `page`'s own layers from index `at`
 /// on, with each block's mask; no block for a lettering one of the `kept`
 /// boxes holds.
+/// What was read of each lettering, beside the layout: its
+/// typography, its font kernels, its grown mask, and whether
+/// ogkalu rescued it.
+pub(super) struct Readings<'a> {
+    pub(super) typography: &'a [Option<Typography>],
+    pub(super) kernels: &'a [Option<Kernels>],
+    pub(super) masks: Vec<Option<Grown>>,
+    pub(super) rescued: &'a [bool],
+}
+
 pub(super) fn additions(
     layout: &Layout,
-    typography: &[Option<Typography>],
-    kernels: &[Option<Kernels>],
-    masks: Vec<Option<Grown>>,
+    readings: Readings<'_>,
     kept: &[kurbo::Rect],
     (page, at): (PageId, usize),
     model: &str,
@@ -107,9 +115,10 @@ pub(super) fn additions(
     let tree = Tree::new(layout, kept);
     let mut adding = Adding {
         layout,
-        typography,
-        kernels,
-        masks,
+        typography: readings.typography,
+        kernels: readings.kernels,
+        masks: readings.masks,
+        rescued: readings.rescued,
         page,
         model,
         ops: Vec::new(),
@@ -124,6 +133,7 @@ struct Adding<'a> {
     typography: &'a [Option<Typography>],
     kernels: &'a [Option<Kernels>],
     masks: Vec<Option<Grown>>,
+    rescued: &'a [bool],
     page: PageId,
     model: &'a str,
     ops: Vec<Op>,
@@ -173,9 +183,24 @@ impl Adding<'_> {
             // The font model read the kernels beside the detector.
             let parameters = (!detection.kernels.is_empty())
                 .then(|| json!({"fonts": "YuzuMarker.FontDetection"}));
+            // A block ogkalu rescued is doubtful until reviewed, and
+            // its origin is recorded beside its detection, so a
+            // false positive is easy to spot and delete.
+            let rescued = matches!(node.part, Part::Lettering(at) if self.rescued[at]);
+            if rescued {
+                layer["doubtful"] = json!(true);
+            }
+            let mut koharu = json!({"detection": detection});
+            if rescued {
+                koharu["origin"] = json!("ogkalu");
+            }
             layer["attributes"] = json!({
-                "c2pa": {"detection": action("c2pa.created", self.model, parameters)},
-                "koharu": {"detection": detection},
+                "c2pa": {"detection": action(
+                    "c2pa.created",
+                    if rescued { "ogkalu" } else { self.model },
+                    parameters,
+                )},
+                "koharu": koharu,
             });
             self.ops.push(serde_json::from_value(json!({
                 "op": "add_layer",

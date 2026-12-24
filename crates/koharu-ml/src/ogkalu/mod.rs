@@ -1,8 +1,8 @@
 //! ogkalu's comic text and bubble detector: RT-DETR v2 boxes for
 //! bubbles, the text inside them, and free text, trained on manga,
-//! webtoon, manhua, and western comics. In «Occidental Completo» it
-//! supplies the text the western layout model cannot see, still in
-//! shadow beside Koharu Layout HighRes.
+//! webtoon, manhua, and western comics. In «Occidental Completo»
+//! its text boxes rescue the texts Koharu Layout HighRes missed:
+//! they become blocks of their own, marked doubtful.
 //!
 //! Checkpoint (Apache-2.0; downloaded on first use, never bundled):
 //! https://huggingface.co/ogkalu/comic-text-and-bubble-detector/tree/16e8a622f91fabc6b5b65c96d32d1183f8843546

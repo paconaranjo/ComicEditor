@@ -25,13 +25,12 @@ pub enum Detector {
     /// academic and non-commercial only, which the selector says.
     #[strum(to_string = "Koharu + occidental en sombra (no comercial)")]
     KoharuWesternShadow,
-    /// The western layout model plus ogkalu's text boxes — together
-    /// they cover balloons, narration, sound effects, panels, and
-    /// text — still in shadow beside Koharu while the fusion is
-    /// compared on western pages. The layout model's weights are
-    /// academic and non-commercial only, which the selector says;
-    /// ogkalu's are Apache-2.0.
-    #[strum(to_string = "Occidental Completo (sombra, no comercial)")]
+    /// The western layout model in shadow, plus ogkalu's text
+    /// boxes: the texts Koharu missed become blocks of their own,
+    /// marked doubtful, while the layout regions only report. The
+    /// layout model's weights are academic and non-commercial
+    /// only, which the selector says; ogkalu's are Apache-2.0.
+    #[strum(to_string = "Occidental Completo (rescata textos de ogkalu, no comercial)")]
     OccidentalCompleto,
 }
 
@@ -69,7 +68,7 @@ pub(super) async fn isolate_async<T>(
 }
 
 fn warning(what: &str, error: &anyhow::Error) -> String {
-    format!("{what} ({error:#}); la detección de Koharu sigue sin la comparación en sombra")
+    format!("{what} ({error:#}); la detección de Koharu sigue")
 }
 
 /// The detector, the shadow model when the choice runs one, and with
@@ -94,7 +93,7 @@ pub(super) async fn load(
         false => None,
     };
     let text = match model.complete() {
-        true => Some(isolate_async("ogkalu en sombra no pudo cargarse", Ogkalu::load()).await),
+        true => Some(isolate_async("ogkalu no pudo cargarse", Ogkalu::load()).await),
         false => None,
     };
     let fonts = match style {
