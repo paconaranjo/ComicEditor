@@ -29,8 +29,10 @@ import {
   findLayer,
   isBlockLayer,
   isLockedLayer,
+  hasEmptyPanel,
   isTextLayer,
   numbering,
+  panelOf,
   plainText,
   reviewIssues,
   type BlockLayer,
@@ -534,6 +536,11 @@ function StoryPage({
     () => (data ? numbering(data.page.layers) : new Map<LayerId, string>()),
     [data],
   )
+  const panels = useMemo(
+    () => (data ? panelOf(data.page.layers) : new Map<LayerId, string>()),
+    [data],
+  )
+  const emptyPanel = data ? hasEmptyPanel(data.page.layers) : false
 
   const issues = useMemo(
     () =>
@@ -584,13 +591,25 @@ function StoryPage({
           )}
         </Button>
       </h3>
+      {emptyPanel && (
+        <p className='px-3 py-1 text-[10px] leading-4 text-muted-foreground'>
+          {t('story.emptyPanelLegend')}
+        </p>
+      )}
       {visible.map(({ layer, locked, index }, at) => (
         <StoryText
           key={layer.id}
           page={page}
           shown={shown}
           first={at === 0}
-          number={labels.get(layer.id) ?? String(index + 1)}
+          number={
+            panels.has(layer.id)
+              ? t('story.placement', {
+                  panel: panels.get(layer.id),
+                  number: labels.get(layer.id) ?? String(index + 1),
+                })
+              : (labels.get(layer.id) ?? String(index + 1))
+          }
           layer={layer}
           locked={locked}
           issues={isBlockLayer(layer) ? (issues.get(layer.id) ?? []) : []}
@@ -684,7 +703,7 @@ function StoryText({
   shown: boolean
   /** The page's first shown text, which carries no line above it. */
   first: boolean
-  /** Its hierarchical number, as the canvas draws it. */
+  /** Its simple number, or its panel placement, as the canvas draws it. */
   number: string
   layer: BlockLayer | TextLayer
   locked: boolean

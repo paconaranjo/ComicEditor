@@ -547,7 +547,7 @@ function LabelSample({ id }: { id: LabelId }) {
   if (id === 'numbering') {
     return (
       <span className='inline-grid h-5 min-w-5 place-items-center rounded-full border border-primary bg-primary px-1.5 text-[10px] leading-none font-semibold text-primary-foreground tabular-nums'>
-        2.1.1
+        4
       </span>
     )
   }

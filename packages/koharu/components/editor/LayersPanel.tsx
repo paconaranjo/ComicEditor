@@ -291,7 +291,7 @@ function LayerRow({
   ref: Ref<HTMLDivElement> | undefined
   layer: Layer
   index: number
-  /** Its hierarchical number, for a panel, a balloon, or a text. */
+  /** Its simple number, for a panel or a text; balloons carry none. */
   label: string | undefined
   depth: number
   selected: boolean
@@ -626,10 +626,9 @@ function localizedLayerName(
   return t(`layers.kinds.${layer.kind}`)
 }
 
-/** A layer's name with its hierarchical number before it, as `2.1.1 · Hola`, so a panel, a
- * balloon, and a text carry the same number in Layers, Story, the canvas, and the PSD. The kind
- * beside it tells apart a balloon and a text that share a label, as a panel's first balloon and
- * its first direct text both read `2.1`. */
+/** A layer's name with its simple number before it, as `4 · Hola`, so a panel and a text
+ * carry the same number in Layers, Story, the canvas, and the PSD; a balloon carries none
+ * and reads by its kind. The kind beside the name tells a panel `1` from a text `1`. */
 function numberedName(
   layer: Layer,
   index: number,
