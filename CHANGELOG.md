@@ -1,3 +1,7 @@
+# Registro de cambios
+
+Las novedades de ComicEditor se publican en las [notas de cada versión](https://github.com/paconaranjo/ComicEditor/releases). El historial siguiente corresponde a Koharu, el proyecto original, y se conserva como referencia hasta su versión 0.123.0; no describe las versiones de ComicEditor.
+
 ## [0.123.0](https://github.com/koharu-rs/koharu/compare/0.122.5..0.123.0) - 2026-12-15
 
 ### ⛰️  Features
