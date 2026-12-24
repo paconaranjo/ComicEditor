@@ -30,6 +30,7 @@ import {
   type SpellIssue,
   type SpellLanguage,
 } from '@/lib/search'
+import { languageName } from '@/lib/translation'
 import type { PageId, PageSummary } from '@koharu/ipc/protocol'
 import { commands } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
@@ -59,7 +60,7 @@ export function SearchPanel({
   /** Unfolded from Story's tool line, which owns which tool is open. */
   open: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const project = useProject().data
   const target = usePreferences().data?.pipeline?.translator?.target ?? 'es'
   const [query, setQuery] = useState('')
@@ -215,6 +216,9 @@ export function SearchPanel({
   const field =
     'h-6 min-w-0 flex-1 rounded-none border-b border-border/60 bg-transparent px-1 text-[11px] leading-4 outline-none focus-visible:border-primary disabled:opacity-50'
   const check = 'flex items-center gap-0.5 text-[9px] text-muted-foreground'
+  // A native popup keeps the system surface, so its options take Canvas colours
+  // instead of inheriting the panel's light-on-dark text.
+  const option = 'bg-[Canvas] text-[CanvasText]'
   return (
     <section className={open ? 'px-3 pt-0.5 pb-2.5' : undefined}>
       {open && (
@@ -243,9 +247,15 @@ export function SearchPanel({
               value={fields}
               onChange={(event) => setFields(event.target.value as typeof fields)}
             >
-              <option value='both'>{t('story.search.both')}</option>
-              <option value='source'>{t('inspector.source')}</option>
-              <option value='translation'>{t('inspector.translation')}</option>
+              <option value='both' className={option}>
+                {t('story.search.both')}
+              </option>
+              <option value='source' className={option}>
+                {t('inspector.source')}
+              </option>
+              <option value='translation' className={option}>
+                {t('inspector.translation')}
+              </option>
             </select>
             <select
               aria-label={t('story.search.scope')}
@@ -253,8 +263,12 @@ export function SearchPanel({
               value={scope}
               onChange={(event) => setScope(event.target.value as typeof scope)}
             >
-              <option value='page'>{t('story.search.page')}</option>
-              <option value='project'>{t('story.search.project')}</option>
+              <option value='page' className={option}>
+                {t('story.search.page')}
+              </option>
+              <option value='project' className={option}>
+                {t('story.search.project')}
+              </option>
             </select>
             <select
               aria-label={t('story.search.sourceLanguage')}
@@ -262,9 +276,14 @@ export function SearchPanel({
               value={sourceLanguage}
               onChange={(event) => setSourceLanguage(event.target.value as SpellLanguage)}
             >
-              <option value='en'>EN</option>
-              <option value='es'>ES</option>
-              <option value='fr'>FR</option>
+              {(['en', 'es', 'fr'] as const).map((language) => {
+                const name = languageName(language, i18n.language)
+                return (
+                  <option key={language} value={language} className={option}>
+                    {name.charAt(0).toLocaleUpperCase(i18n.language) + name.slice(1)}
+                  </option>
+                )
+              })}
             </select>
           </div>
           <div className='flex flex-wrap gap-x-2 gap-y-0.5'>
@@ -473,9 +492,15 @@ export function SearchPanel({
                   )
                 }
               >
-                <option value='both'>{t('story.search.both')}</option>
-                <option value='source'>{t('inspector.source')}</option>
-                <option value='translation'>{t('inspector.translation')}</option>
+                <option value='both' className={option}>
+                  {t('story.search.both')}
+                </option>
+                <option value='source' className={option}>
+                  {t('inspector.source')}
+                </option>
+                <option value='translation' className={option}>
+                  {t('inspector.translation')}
+                </option>
               </select>
               <Button
                 type='button'
