@@ -851,7 +851,7 @@ function AddPageDialog({
           </Button>
         </form>
         {inspect.isError && (
-          <p className='text-[11px] text-destructive whitespace-pre-wrap'>
+          <p className='text-[11px] whitespace-pre-wrap text-destructive'>
             {formatError(inspect.error, t)}
           </p>
         )}
