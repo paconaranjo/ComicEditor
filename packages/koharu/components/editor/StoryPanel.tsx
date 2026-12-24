@@ -7,11 +7,13 @@ import {
   Brain,
   Check,
   ChevronDown,
+  Eraser,
   Eye,
   Languages,
-  MoreHorizontal,
   Plus,
+  ScanText,
   Search,
+  Trash2,
   TriangleAlert,
   X,
 } from 'lucide-react'
@@ -50,12 +52,6 @@ import { useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore } from '@/lib/store'
 import { commands, type LayerId, type PageId, type PageSummary } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@koharu/ui/components/dropdown-menu'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
 import { toast } from '@koharu/ui/components/toast'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
@@ -671,8 +667,8 @@ function ReadingNumber({ number, sfx }: { number: string; sfx: boolean }) {
  * state and kind on one line, the source small and dimmed under it and the
  * translation leading. Highlighted while its layer, or one of a block's
  * parts, is selected. While the pointer is on it, it is selected or it holds
- * the focus, a block shows a button that translates it alone, and every text
- * a menu that deletes it, and reads or cleans up a block alone. */
+ * the focus, a block shows buttons that translate, read or clean it up alone,
+ * and every text a button that deletes it. */
 function StoryText({
   page,
   shown,
@@ -741,7 +737,7 @@ function StoryText({
   const field =
     '-mx-1.5 min-h-6 w-[calc(100%+0.75rem)] max-w-none min-w-0 resize-none overflow-hidden rounded-md border-transparent bg-transparent px-1.5 py-0.5 shadow-none hover:bg-accent/50 focus:bg-accent/50 focus:shadow-[inset_0_0_0_1px_var(--border)] focus-visible:border-transparent focus-visible:ring-0 disabled:bg-transparent dark:bg-transparent dark:hover:bg-accent/50 dark:focus:bg-accent/50 dark:disabled:bg-transparent'
   const secondary =
-    'pointer-events-none size-6 rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-data-[selected=true]:pointer-events-auto group-data-[selected=true]:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 hover:text-foreground focus-visible:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100'
+    'pointer-events-none size-6 rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-data-[selected=true]:pointer-events-auto group-data-[selected=true]:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 hover:text-foreground focus-visible:opacity-100'
   return (
     <div
       data-selected={selected}
@@ -789,40 +785,49 @@ function StoryText({
             </TooltipContent>
           </Tooltip>
         )}
-        <DropdownMenu>
-          <DropdownMenuTrigger
+        {isBlockLayer(layer) &&
+          (['recognize', 'inpaint'] as const).map((stage) => (
+            <Tooltip key={stage}>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon-xs'
+                    aria-label={t(`navigator.run.${stage}`)}
+                    disabled={locked}
+                    className={secondary}
+                    onClick={() => send(commands.runPipeline, { blocks: [layer.id] }, [stage])}
+                  />
+                }
+              >
+                {stage === 'recognize' ? (
+                  <ScanText className='size-3' />
+                ) : (
+                  <Eraser className='size-3' />
+                )}
+              </TooltipTrigger>
+              <TooltipContent side='left'>{t(`navigator.run.${stage}`)}</TooltipContent>
+            </Tooltip>
+          ))}
+        <Tooltip>
+          <TooltipTrigger
             render={
               <Button
                 type='button'
                 variant='ghost'
                 size='icon-xs'
-                aria-label={t('navigator.actionsFor', { page: name })}
-                className={secondary}
+                aria-label={t('navigator.delete')}
+                disabled={locked}
+                className={cn(secondary, 'hover:text-destructive')}
+                onClick={() => removal.mutate()}
               />
             }
           >
-            <MoreHorizontal className='size-3' />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align='end' className='w-auto min-w-20'>
-            {isBlockLayer(layer) &&
-              (['recognize', 'inpaint'] as const).map((stage) => (
-                <DropdownMenuItem
-                  key={stage}
-                  disabled={locked}
-                  onClick={() => send(commands.runPipeline, { blocks: [layer.id] }, [stage])}
-                >
-                  {t(`phase.${stage}`)}
-                </DropdownMenuItem>
-              ))}
-            <DropdownMenuItem
-              variant='destructive'
-              disabled={locked}
-              onClick={() => removal.mutate()}
-            >
-              {t('navigator.delete')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            <Trash2 className='size-3' />
+          </TooltipTrigger>
+          <TooltipContent side='left'>{t('navigator.delete')}</TooltipContent>
+        </Tooltip>
       </div>
       {isBlockLayer(layer) ? (
         <>
