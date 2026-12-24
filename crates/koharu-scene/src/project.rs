@@ -402,12 +402,7 @@ impl Project {
             }
         }
         let mut labels = HashMap::new();
-        walk(
-            &self.page(page)?.layers,
-            &mut 0,
-            &mut 0,
-            &mut labels,
-        );
+        walk(&self.page(page)?.layers, &mut 0, &mut 0, &mut labels);
         Ok(labels)
     }
     /// The blocks of `page`, in reading order.
