@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use anyhow::{Context as _, anyhow, ensure};
-use koharu_scene::PageId;
+use koharu_scene::{LayerId, PageId, Rect};
 use tauri::State;
 
 use super::{Bytes, Result};
@@ -133,4 +133,55 @@ pub async fn show(
         }
     })
     .await??)
+}
+
+/// A block's original lettering as WebP: the page background inside the
+/// source frame, padded a little so glyphs at its edge stay readable, for
+/// checking the OCR against what was actually printed. The rendered page
+/// would show the clean-up and translation instead, so this reads the
+/// background file directly.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_block_crop(
+    app: State<'_, Arc<App>>,
+    page: PageId,
+    block: LayerId,
+) -> Result<Bytes> {
+    let app = Arc::clone(&app);
+    Ok(tokio::task::spawn_blocking(move || block_crop(&app, page, block).map(Bytes)).await??)
+}
+
+fn block_crop(app: &App, page: PageId, block: LayerId) -> anyhow::Result<Vec<u8>> {
+    let session = app.session()?;
+    let (background, bounds, bytes) = {
+        let session = session.lock();
+        let project = session.project();
+        let background = project
+            .page(page)?
+            .background
+            .context("the page has no background")?;
+        let bounds = project
+            .blocks(page)?
+            .into_iter()
+            .find(|(id, _)| *id == block)
+            .and_then(|(_, block)| block.source.bounds())
+            .context("the block has no source frame")?;
+        let bytes = session.file(&background.file)?;
+        (background, bounds, bytes)
+    };
+    let scan = background.crop(&image::load_from_memory(&bytes)?);
+    let rect = Rect::covering(bounds, scan.width(), scan.height())
+        .context("the block is outside the page")?;
+    let pad_x = (rect.width / 8).max(8);
+    let pad_y = (rect.height / 8).max(8);
+    let x = (rect.x as u32).saturating_sub(pad_x);
+    let y = (rect.y as u32).saturating_sub(pad_y);
+    let width = (rect.width + pad_x * 2).min(scan.width() - x);
+    let height = (rect.height + pad_y * 2).min(scan.height() - y);
+    let crop = scan.crop_imm(x, y, width, height).to_rgba8();
+    let encoder = webp::Encoder::from_rgba(crop.as_raw(), crop.width(), crop.height());
+    let encoded = encoder
+        .encode_simple(false, 90.0)
+        .map_err(|error| anyhow!("libwebp failed with {error:?}"))?;
+    Ok(encoded.to_vec())
 }

@@ -94,7 +94,16 @@
     "replace": "바꾸기",
     "replaceDescription": "{{folder}}에 이 형식의 파일이 이미 있습니다. 내보낸 파일이 이름이 같은 파일을 바꾸며, 되돌릴 수 없습니다.",
     "replaceTitle": "이름이 같은 파일을 바꿀까요?",
-    "title": "{{format}} 내보내기"
+    "title": "{{format}} 내보내기",
+    "opacityTitle": "Blocks below 100% opacity",
+    "opacityDescription_one": "{{count}} block is not at 100% opacity and will export semitransparent.",
+    "opacityDescription_other": "{{count}} blocks are not at 100% opacity and will export semitransparent.",
+    "opacityPsd_one": "{{count}} block is not at 100% opacity. In the PSD the opacity stays on its folder and can be recovered in Photoshop.",
+    "opacityPsd_other": "{{count}} blocks are not at 100% opacity. In the PSD the opacity stays on their folders and can be recovered in Photoshop.",
+    "opacityBlock": "Page {{page}} · Text {{number}} · {{opacity}}%",
+    "opacityMore": "…and {{count}} more",
+    "opacityBack": "Go back",
+    "opacityExportAnyway": "Export anyway"
   },
   "feedback": {
     "cancel": "취소",
@@ -902,7 +911,15 @@
       "doubleClickHintAll": "Double-click: show all texts",
       "onlyStatus": "Only {{name}} ×",
       "clearFilter": "Clear the filter and show all texts",
-      "alternativeTag": "Alt."
+      "alternativeTag": "Alt.",
+      "ocr": {
+        "toggle": "Review OCR",
+        "correct": "Correct",
+        "nextDoubtful": "Next doubtful",
+        "progress": "{{reviewed}}/{{total}} reviewed",
+        "crop": "Original crop of the block",
+        "cropError": "The original crop could not be read."
+      }
     },
     "pageTextCount_one": "{{count}} text",
     "pageTextCount_other": "{{count}} texts",

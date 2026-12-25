@@ -94,7 +94,16 @@
     "replace": "Reemplazar",
     "replaceDescription": "{{folder}} ya contiene archivos de este tipo. Los archivos exportados reemplazan a los que tengan el mismo nombre, y no se puede deshacer.",
     "replaceTitle": "¿Reemplazar los archivos con el mismo nombre?",
-    "title": "Exportar {{format}}"
+    "title": "Exportar {{format}}",
+    "opacityTitle": "Bloques con opacidad menor al 100%",
+    "opacityDescription_one": "{{count}} bloque no está al 100% de opacidad y se exportará semitransparente.",
+    "opacityDescription_other": "{{count}} bloques no están al 100% de opacidad y se exportarán semitransparentes.",
+    "opacityPsd_one": "{{count}} bloque no está al 100% de opacidad. En el PSD la opacidad queda en su carpeta y puede recuperarse en Photoshop.",
+    "opacityPsd_other": "{{count}} bloques no están al 100% de opacidad. En el PSD la opacidad queda en sus carpetas y puede recuperarse en Photoshop.",
+    "opacityBlock": "Página {{page}} · Texto {{number}} · {{opacity}}%",
+    "opacityMore": "…y {{count}} más",
+    "opacityBack": "Volver",
+    "opacityExportAnyway": "Exportar así"
   },
   "feedback": {
     "cancel": "Cancelar",
@@ -902,7 +911,15 @@
       "doubleClickHintAll": "Doble clic: ver todos los textos",
       "onlyStatus": "Solo {{name}} ×",
       "clearFilter": "Quitar el filtro y ver todos los textos",
-      "alternativeTag": "Alt."
+      "alternativeTag": "Alt.",
+      "ocr": {
+        "toggle": "Revisar OCR",
+        "correct": "Correcto",
+        "nextDoubtful": "Siguiente dudoso",
+        "progress": "{{reviewed}}/{{total}} revisados",
+        "crop": "Recorte original del bloque",
+        "cropError": "No se pudo leer el recorte original."
+      }
     },
     "pageTextCount_one": "{{count}} texto",
     "pageTextCount_other": "{{count}} textos",

@@ -94,7 +94,16 @@
     "replace": "Replace",
     "replaceDescription": "{{folder}} already holds files of this type. Exported files replace any with the same names, and that can’t be undone.",
     "replaceTitle": "Replace files with the same names?",
-    "title": "Export {{format}}"
+    "title": "Export {{format}}",
+    "opacityTitle": "Blocks below 100% opacity",
+    "opacityDescription_one": "{{count}} block is not at 100% opacity and will export semitransparent.",
+    "opacityDescription_other": "{{count}} blocks are not at 100% opacity and will export semitransparent.",
+    "opacityPsd_one": "{{count}} block is not at 100% opacity. In the PSD the opacity stays on its folder and can be recovered in Photoshop.",
+    "opacityPsd_other": "{{count}} blocks are not at 100% opacity. In the PSD the opacity stays on their folders and can be recovered in Photoshop.",
+    "opacityBlock": "Page {{page}} · Text {{number}} · {{opacity}}%",
+    "opacityMore": "…and {{count}} more",
+    "opacityBack": "Go back",
+    "opacityExportAnyway": "Export anyway"
   },
   "feedback": {
     "cancel": "Cancel",
@@ -902,7 +911,15 @@
       "doubleClickHintAll": "Double-click: show all texts",
       "onlyStatus": "Only {{name}} ×",
       "clearFilter": "Clear the filter and show all texts",
-      "alternativeTag": "Alt."
+      "alternativeTag": "Alt.",
+      "ocr": {
+        "toggle": "Review OCR",
+        "correct": "Correct",
+        "nextDoubtful": "Next doubtful",
+        "progress": "{{reviewed}}/{{total}} reviewed",
+        "crop": "Original crop of the block",
+        "cropError": "The original crop could not be read."
+      }
     },
     "pageTextCount_one": "{{count}} text",
     "pageTextCount_other": "{{count}} texts",

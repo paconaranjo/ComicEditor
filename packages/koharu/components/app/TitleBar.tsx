@@ -12,9 +12,11 @@ import { AboutDialog } from '@/components/app/AboutDialog'
 import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
 import { Choice } from '@/components/controls/Choice'
 import { zoomStep } from '@/components/editor/CanvasWorkspace'
-import { allLayers, removableLayers } from '@/lib/document'
+import { allLayers, removableLayers, translucentBlocks } from '@/lib/document'
 import { logoStatic } from '@/lib/logo'
 import {
+  pageStoryQuery,
+  queryClient,
   send,
   useCommand,
   useImportPages,
@@ -28,7 +30,13 @@ import { applyDefaultStyles, deleteSelection } from '@/lib/scene'
 import { useKeyboard, type Shortcut } from '@/lib/shortcuts'
 import { useKoharuStore } from '@/lib/store'
 import { checkForUpdate, checkSignedUpdate, type Release, type SignedUpdate } from '@/lib/updates'
-import { commands, type ExportFormat, type ImageFormat, type PageId } from '@koharu/ipc/protocol'
+import {
+  commands,
+  type ExportFormat,
+  type ImageFormat,
+  type LayerId,
+  type PageId,
+} from '@koharu/ipc/protocol'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -100,6 +108,33 @@ export function TitleBar() {
   const askReplace = (replacing: Replacing) => {
     setReplacing(replacing)
     setReplaceOpen(true)
+  }
+  // An export stopped by blocks under full opacity, to run as it is or go
+  // back to the first of them. Opacity set from Layers reaches the export,
+  // so it is asked about, never silently flattened.
+  const [opacityExport, setOpacityExport] = useState<OpacityExport>()
+  const [opacityOpen, setOpacityOpen] = useState(false)
+  const guardExport = async (
+    exportPages: PageId[] | null,
+    format: ExportFormat,
+    run: () => void,
+  ) => {
+    const scope = exportPages ?? pages.map(({ id }) => id)
+    const affected: OpacityExport['affected'] = []
+    for (const id of scope) {
+      const data = await queryClient.fetchQuery(pageStoryQuery(id)).catch(() => null)
+      if (!data) continue
+      const number = pages.findIndex((candidate) => candidate.id === id) + 1
+      for (const block of translucentBlocks(data.page.layers)) {
+        affected.push({ page: id, pageNumber: number, ...block })
+      }
+    }
+    if (affected.length === 0) {
+      run()
+      return
+    }
+    setOpacityExport({ affected, psd: typeof format === 'object' && 'psd' in format, run })
+    setOpacityOpen(true)
   }
   const macOS = useMacOS()
   const project = useProject().data
@@ -209,6 +244,7 @@ export function TitleBar() {
                 disabled={pages.length === 0}
                 onOptions={askExportOptions}
                 onReplacing={askReplace}
+                onGuard={guardExport}
               />
               <ExportMenu
                 label='menu.exportSelected'
@@ -216,6 +252,7 @@ export function TitleBar() {
                 disabled={exportable.length === 0}
                 onOptions={askExportOptions}
                 onReplacing={askReplace}
+                onGuard={guardExport}
               />
               <MenubarSeparator />
               {/* Google Docs' Use my default styles and Save as my default styles: a project keeps
@@ -445,16 +482,29 @@ export function TitleBar() {
           open={exportOpen}
           onOpenChange={setExportOpen}
           onReplacing={askReplace}
+          onGuard={guardExport}
         />
       )}
       {replacing && (
         <ReplaceDialog replacing={replacing} open={replaceOpen} onOpenChange={setReplaceOpen} />
+      )}
+      {opacityExport && (
+        <OpacityDialog pending={opacityExport} open={opacityOpen} onOpenChange={setOpacityOpen} />
       )}
     </>
   )
 }
 
 type ExportLabel = 'menu.export' | 'menu.exportSelected'
+
+/** An export held by blocks under full opacity, with the run it would make. */
+type OpacityExport = {
+  affected: { page: PageId; pageNumber: number; id: LayerId; number: string; opacity: number }[]
+  psd: boolean
+  run: () => void
+}
+
+type GuardExport = (pages: PageId[] | null, format: ExportFormat, run: () => void) => Promise<void>
 
 /** An export whose options its dialog asks for. */
 type ExportOptions = {
@@ -493,26 +543,28 @@ function ExportMenu({
   disabled,
   onOptions,
   onReplacing,
+  onGuard,
 }: {
   label: ExportLabel
   pages: PageId[] | null
   disabled: boolean
   onOptions: (options: ExportOptions) => void
   onReplacing: (replacing: Replacing) => void
+  onGuard: GuardExport
 }) {
   const { t } = useTranslation()
   const { run, busy } = useExport(label, onReplacing)
   const exporting = useIsMutating({ mutationKey: ['export'] }) > 0
   const formats = [
-    ['PNG', () => run(pages, { images: 'png' })],
+    ['PNG', () => void onGuard(pages, { images: 'png' }, () => run(pages, { images: 'png' }))],
     ['JPEG', () => onOptions({ label, pages, format: 'jpeg' })],
     ['WebP', () => onOptions({ label, pages, format: 'webp' })],
     ['AVIF', () => onOptions({ label, pages, format: 'avif' })],
     ['JPEG XL', () => onOptions({ label, pages, format: 'jxl' })],
     [
       'PSD',
-      () =>
-        run(pages, {
+      () => {
+        const format: ExportFormat = {
           psd: {
             background: t('psd.background'),
             cleanup: t('psd.cleanup'),
@@ -523,10 +575,12 @@ function ExportMenu({
             sfx: t('psd.sfx'),
             text: t('psd.text'),
           },
-        }),
+        }
+        void onGuard(pages, format, () => run(pages, format))
+      },
     ],
     ['CBZ', () => onOptions({ label, pages, format: 'cbz' })],
-    ['PDF', () => run(pages, 'pdf')],
+    ['PDF', () => void onGuard(pages, 'pdf', () => run(pages, 'pdf'))],
   ] as const
 
   return (
@@ -554,11 +608,13 @@ function ExportDialog({
   open,
   onOpenChange,
   onReplacing,
+  onGuard,
 }: {
   options: ExportOptions
   open: boolean
   onOpenChange: (open: boolean) => void
   onReplacing: (replacing: Replacing) => void
+  onGuard: GuardExport
 }) {
   const { t } = useTranslation()
   const { run } = useExport(options.label, onReplacing)
@@ -622,7 +678,9 @@ function ExportDialog({
           <Button
             onClick={() => {
               onOpenChange(false)
-              run(options.pages, options.format === 'cbz' ? { cbz: format } : { images: format })
+              const chosen: ExportFormat =
+                options.format === 'cbz' ? { cbz: format } : { images: format }
+              void onGuard(options.pages, chosen, () => run(options.pages, chosen))
             }}
           >
             {t('export.export')}
@@ -630,6 +688,73 @@ function ExportDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Asks before exporting blocks under full opacity, which the export would
+ * draw semitransparent: export as it is, or go back to the first affected
+ * block in Story. A PSD keeps the opacity on its folder, recoverable in
+ * Photoshop, and the dialog says so instead. */
+function OpacityDialog({
+  pending,
+  open,
+  onOpenChange,
+}: {
+  pending: OpacityExport
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const { t } = useTranslation()
+  const goBack = async () => {
+    onOpenChange(false)
+    const first = pending.affected[0]
+    if (!first) return
+    const { selectPages, selectLayers } = useKoharuStore.getState()
+    selectPages([first.page])
+    selectLayers([])
+    await commands.show(first.page, null).catch(() => undefined)
+    selectLayers([first.id])
+  }
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('export.opacityTitle')}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t(pending.psd ? 'export.opacityPsd' : 'export.opacityDescription', {
+              count: pending.affected.length,
+            })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <ul className='max-h-40 overflow-auto text-[12px] text-muted-foreground'>
+          {pending.affected.slice(0, 12).map((block) => (
+            <li key={block.id}>
+              {t('export.opacityBlock', {
+                page: block.pageNumber,
+                number: block.number,
+                opacity: Math.round(block.opacity * 100),
+              })}
+            </li>
+          ))}
+          {pending.affected.length > 12 && (
+            <li>{t('export.opacityMore', { count: pending.affected.length - 12 })}</li>
+          )}
+        </ul>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={() => void goBack()}>
+            {t('export.opacityBack')}
+          </AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              onOpenChange(false)
+              pending.run()
+            }}
+          >
+            {t('export.opacityExportAnyway')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 

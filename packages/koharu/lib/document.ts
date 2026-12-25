@@ -355,3 +355,19 @@ export function reviewIssues(
   }
   return issues
 }
+
+/** The blocks whose effective opacity is under 100%, as an export would
+ * draw them semitransparent: their own opacity or a container's, set from
+ * Layers. Hidden blocks are left out, as they don't reach the export. */
+export function translucentBlocks(
+  layers: Layer[],
+): { id: LayerId; number: string; opacity: number }[] {
+  const labels = numbering(layers)
+  return walkLayers(layers).flatMap((placed) => {
+    if (!isBlockLayer(placed.layer)) return []
+    const { visible, opacity } = effectiveLayerVisibility(placed)
+    return visible && opacity < 0.999
+      ? [{ id: placed.layer.id, number: labels.get(placed.layer.id) ?? '', opacity }]
+      : []
+  })
+}
