@@ -89,9 +89,17 @@ export interface Job {
   failed: PageId[]
 }
 
+export interface PageRunSummary {
+  updatedAt: number
+  stages: Partial<Record<Stage, { state: 'done' | 'failed'; detail: string | null }>>
+}
+
 interface KoharuStore {
   initialized: boolean
   jobs: Record<string, Job>
+  /** The last finished stage summary per page, kept for the session so it stays consultable
+   * beside the page heading after the activity card goes. */
+  pageRuns: Record<string, PageRunSummary>
   downloads: Record<string, Transfer>
   /** None while the canvas element is new, until the native canvas places the page in it. */
   camera: Camera | null
@@ -186,6 +194,7 @@ export const useKoharuStore = create<KoharuStore>()(
     (set) => ({
       initialized: false,
       jobs: {},
+      pageRuns: {},
       downloads: {},
       camera: null,
       selectionBounds: null,
@@ -305,14 +314,46 @@ export const useKoharuStore = create<KoharuStore>()(
 /** Every run's events so far, as the editor loads. */
 export function receiveRuns(events: PipelineEvent[]): void {
   const jobs: Record<string, Job> = {}
-  for (const event of events) jobs[String(event.run)] = fold(jobs[String(event.run)], event)
-  useKoharuStore.setState({ initialized: true, jobs })
+  let pageRuns: Record<string, PageRunSummary> = {}
+  for (const event of events) {
+    jobs[String(event.run)] = fold(jobs[String(event.run)], event)
+    pageRuns = foldSummary(pageRuns, event)
+  }
+  useKoharuStore.setState({ initialized: true, jobs, pageRuns })
 }
 
 export function receivePipeline(event: PipelineEvent): void {
   useKoharuStore.setState((state) => ({
     jobs: { ...state.jobs, [String(event.run)]: fold(state.jobs[String(event.run)], event) },
+    pageRuns: foldSummary(state.pageRuns, event),
   }))
+}
+
+/** Keeps each page's last stage outcome and its full detail (for example the shadow
+ * detection counts), which the activity card only shows truncated while running. */
+function foldSummary(
+  pageRuns: Record<string, PageRunSummary>,
+  event: PipelineEvent,
+): Record<string, PageRunSummary> {
+  if (event.kind === 'queued' || event.kind === 'ended' || event.kind === 'started') return pageRuns
+  const page = String(event.page)
+  const current = pageRuns[page] ?? { updatedAt: 0, stages: {} }
+  const previous = current.stages[event.stage]
+  const stage =
+    event.kind === 'progress'
+      ? { state: previous?.state ?? ('done' as const), detail: event.detail }
+      : event.kind === 'failed'
+        ? { state: 'failed' as const, detail: event.reason }
+        : { state: 'done' as const, detail: previous?.detail ?? null }
+  // Progress alone is not a finished summary yet, unless it carries the stage detail.
+  if (event.kind === 'progress' && !previous && event.stage !== 'detect') return pageRuns
+  return {
+    ...pageRuns,
+    [page]: {
+      updatedAt: Date.now(),
+      stages: { ...current.stages, [event.stage]: stage },
+    },
+  }
 }
 
 /** `job` with a page a stage failed on, which shows once the run ends. */

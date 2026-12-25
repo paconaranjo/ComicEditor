@@ -22,7 +22,10 @@
     "title": "Activité",
     "waitingForConnection": "En attente de la connexion…",
     "loadingModel": "Téléchargement ou chargement du modèle…",
-    "tileProgress": "{{model}} · tuile {{completed}} sur {{total}}"
+    "tileProgress": "{{model}} · tuile {{completed}} sur {{total}}",
+    "lastRun": "Last run",
+    "toggleSummary": "Show or hide the last run summary",
+    "done": "Done"
   },
   "agent": {
     "cancel": "Annuler",

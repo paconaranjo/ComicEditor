@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { agentDisplayName, receiveDownload, useKoharuStore } from '@/lib/store'
+import { agentDisplayName, receiveDownload, receivePipeline, useKoharuStore } from '@/lib/store'
 
 describe('editor state', () => {
   it('retains failed downloads until they are dismissed', () => {
@@ -25,6 +25,29 @@ describe('editor state', () => {
     expect(agentDisplayName('')).toBe('Koharu')
     expect(agentDisplayName('   ')).toBe('Koharu')
     expect(agentDisplayName('  Calci  ')).toBe('Calci')
+  })
+
+  it('keeps the last stage summary per page after the run', () => {
+    useKoharuStore.setState({ jobs: {}, pageRuns: {} })
+    receivePipeline({
+      kind: 'progress',
+      run: 1 as never,
+      page: 'page-1' as never,
+      stage: 'detect',
+      completed: 1,
+      total: 1,
+      detail: 'occidental en sombra · 12 globos · 2 textos rescatados por ogkalu',
+    })
+    receivePipeline({
+      kind: 'finished',
+      run: 1 as never,
+      page: 'page-1' as never,
+      stage: 'detect',
+    })
+    expect(useKoharuStore.getState().pageRuns['page-1']?.stages.detect).toEqual({
+      state: 'done',
+      detail: 'occidental en sombra · 12 globos · 2 textos rescatados por ogkalu',
+    })
   })
 
   it('defaults paint brush color to pure white (#FFFFFF)', () => {

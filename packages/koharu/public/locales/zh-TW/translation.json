@@ -22,7 +22,10 @@
     "title": "活動",
     "waitingForConnection": "正在等待連線…",
     "loadingModel": "正在下載或載入模型…",
-    "tileProgress": "{{model}} · 圖塊 {{completed}} / {{total}}"
+    "tileProgress": "{{model}} · 圖塊 {{completed}} / {{total}}",
+    "lastRun": "Last run",
+    "toggleSummary": "Show or hide the last run summary",
+    "done": "Done"
   },
   "agent": {
     "cancel": "取消",
