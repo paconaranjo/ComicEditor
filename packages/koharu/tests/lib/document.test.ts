@@ -8,6 +8,7 @@ import {
   numbering,
   removableLayers,
   reviewIssues,
+  translucentBlocks,
   type BlockLayer,
 } from '@/lib/document'
 import type { Layer } from '@koharu/ipc/protocol'
@@ -241,5 +242,20 @@ describe('layerActions', () => {
       unlock: ['panel', 'held'],
       remove: ['balloon'],
     })
+  })
+})
+
+describe('translucentBlocks', () => {
+  it('names visible blocks under full opacity, their containers included', () => {
+    const page = [
+      { ...layer('panel', 'panel', [layer('a', 'block')]), opacity: 0.5 },
+      { ...layer('b', 'block'), opacity: 0.3 },
+      layer('c', 'block'),
+      { ...layer('d', 'block'), opacity: 0.2, visible: false },
+    ]
+    expect(translucentBlocks(page)).toEqual([
+      { id: 'a', number: '1', opacity: 0.5 },
+      { id: 'b', number: '2', opacity: 0.3 },
+    ])
   })
 })
