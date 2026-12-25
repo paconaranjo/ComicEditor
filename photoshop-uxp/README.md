@@ -2,7 +2,7 @@
 
 Panel estrecho acoplable dentro de Photoshop. Lista las páginas del proyecto
 abierto en ComicEditor con su miniatura y estado, muestra los globos de la
-página abierta con su número `2.1.1` y estado, abre cada página como el PSD
+página abierta con su número sencillo y estado, abre cada página como el PSD
 editable que exporta ComicEditor. Con **Traer cambios** aplica a ese PSD los
 textos, estilos y posición cambiados en ComicEditor, y con **Enviar cambios**
 manda a ComicEditor lo editado en Photoshop, todo según las casillas de
@@ -30,7 +30,7 @@ sincronización al guardar llega en una fase siguiente.
    escríbelo en el panel. Pulsa **Emparejar**.
 5. Deben salir las páginas del proyecto con miniatura y estado. Pulsa una
    página: se abre en Photoshop como PSD editable y el panel lista sus globos.
-6. Comprueba en Photoshop que el PSD trae las carpetas numeradas `#2.1.1`, la
+6. Comprueba en Photoshop que el PSD trae las carpetas numeradas con tipo, como `#4 · Globo`, la
    limpieza enmascarada, el original oculto y la traducción editable.
 7. Cambia en ComicEditor el texto, el tamaño o la posición de un globo y, en
    el panel, pulsa **Traer cambios**: su capa de traducción debe

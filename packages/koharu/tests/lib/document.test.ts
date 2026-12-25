@@ -73,14 +73,14 @@ describe('layerRows', () => {
     const labels = numbering(page)
     expect(rows.map(({ placed }) => labels.get(placed.layer.id))).toEqual([
       '1',
-      '1.1',
-      '1.1.1',
-      '1.1.2',
-      '1.2',
-      '1.2.1',
+      undefined,
+      '1',
       '2',
-      '2.1',
-      '2.1.1',
+      undefined,
+      '3',
+      '2',
+      undefined,
+      '4',
     ])
     expect(rows.at(-1)?.placed.ancestors.map((ancestor) => ancestor.id)).toEqual([
       'panel-2',
@@ -182,28 +182,19 @@ describe('numbering', () => {
     layer('group', 'group', [layer('grouped', 'block')]),
   ]
 
-  it('numbers panels, balloons, and texts by the containers they sit in', () => {
+  it('numbers panels and texts apart, balloons carrying no number', () => {
     expect(Object.fromEntries(numbering(page()))).toEqual({
       'panel-1': '1',
-      'balloon-1': '1.1',
-      a: '1.1.1',
-      b: '1.1.2',
-      'balloon-2': '1.2',
-      c: '1.2.1',
-      // A text direct in a panel counts among the panel's texts, apart from
-      // its balloons, so it can share a balloon's label; the kind beside it
-      // tells them apart.
-      direct: '1.1',
+      a: '1',
+      b: '2',
+      c: '3',
+      direct: '4',
       'panel-2': '2',
-      'panel-text': '2.1',
-      'balloon-3': '2.1',
-      d: '2.1.1',
-      // With no panel, a balloon counts among the page's balloons and a
-      // loose text among the page's texts; a group is no container.
-      'free-balloon': '1',
-      e: '1.1',
-      loose: '1',
-      grouped: '2',
+      'panel-text': '5',
+      d: '6',
+      e: '7',
+      loose: '8',
+      grouped: '9',
     })
   })
 
@@ -211,19 +202,18 @@ describe('numbering', () => {
     const withoutPanel = page().slice(1)
     expect(Object.fromEntries(numbering(withoutPanel))).toMatchObject({
       'panel-2': '1',
-      'panel-text': '1.1',
-      'balloon-3': '1.1',
-      d: '1.1.1',
+      'panel-text': '1',
+      d: '2',
     })
 
     const [panel, ...rest] = page()
     const withoutBalloon = [{ ...panel!, children: (panel!.children ?? []).slice(1) }, ...rest]
     expect(Object.fromEntries(numbering(withoutBalloon))).toMatchObject({
-      'balloon-2': '1.1',
-      c: '1.1.1',
-      direct: '1.1',
+      c: '1',
+      direct: '2',
     })
     expect(numbering(withoutBalloon).has('a' as never)).toBe(false)
+    expect(numbering(page()).has('balloon-1' as never)).toBe(false)
   })
 })
 

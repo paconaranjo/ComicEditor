@@ -457,7 +457,12 @@
   "psd": {
     "background": "Fondo",
     "cleanup": "Limpieza",
-    "outline": "Contorno"
+    "outline": "Contorno",
+    "panel": "Viñeta",
+    "balloon": "Globo",
+    "caption": "Cartela",
+    "sfx": "Onomatopeya",
+    "text": "Texto"
   },
   "reader": {
     "coverAlone": "Portada sola",
@@ -536,7 +541,7 @@
           "translated": "Tiene traducción, todavía sin aprobar.",
           "approved": "Revisado y aprobado a mano. Gana sobre los demás estados.",
           "protected": "La capa está bloqueada.",
-          "numbering": "Número en el orden de lectura (p. ej. 2.1.1). Se ve en el Guion y en Capas.",
+          "numbering": "Número en el orden de lectura (p. ej. 4). Se ve en el Guion y en Capas.",
           "kind": "Efecto de sonido (SFX) o un estilo de letra distinto del habitual.",
           "sameAsSource": "La traducción es idéntica al texto de origen.",
           "glossary": "Un término del glosario cuya traducción acordada —o forma protegida— no aparece en la traducción.",
@@ -901,7 +906,9 @@
     },
     "pageTextCount_one": "{{count}} texto",
     "pageTextCount_other": "{{count}} textos",
-    "onCanvas": "en el lienzo"
+    "onCanvas": "en el lienzo",
+    "placement": "Viñeta {{panel}} · Texto {{number}}",
+    "emptyPanelLegend": "Marco punteado = viñeta sin textos"
   },
   "styles": {
     "clearOverrides": "Borrar modificaciones",

@@ -1269,6 +1269,11 @@ async fn psd(State(app): State<Arc<App>>, headers: HeaderMap, Path(raw): Path<St
             background: "Fondo".to_owned(),
             cleanup: "Limpieza".to_owned(),
             outline: "Contorno".to_owned(),
+            panel: "Viñeta".to_owned(),
+            balloon: "Globo".to_owned(),
+            caption: "Cartela".to_owned(),
+            sfx: "Onomatopeya".to_owned(),
+            text: "Texto".to_owned(),
         };
         koharu_psd::export(&session.lock(), &renderer, page, &labels)
     })

@@ -15,7 +15,7 @@ function entry(partial: Partial<SearchEntry>): SearchEntry {
   return {
     page: 'page-1' as PageId,
     pageNumber: 1,
-    label: '2.1.1',
+    label: '4',
     layer: 'block-1' as LayerId,
     field: 'translation',
     text: '',
@@ -43,7 +43,7 @@ describe('findMatches', () => {
       'THE WALLACE MODEL, walaces apart',
       'the Wallace model',
     ])
-    expect(matches[0]?.entry.label).toBe('2.1.1')
+    expect(matches[0]?.entry.label).toBe('4')
   })
 
   it('replaces inside words and with case when asked', () => {

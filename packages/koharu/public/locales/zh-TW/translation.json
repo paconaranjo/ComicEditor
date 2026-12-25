@@ -457,7 +457,12 @@
   "psd": {
     "background": "背景",
     "cleanup": "清理",
-    "outline": "輪廓"
+    "outline": "輪廓",
+    "panel": "Panel",
+    "balloon": "Balloon",
+    "caption": "Caption",
+    "sfx": "Sound effect",
+    "text": "Text"
   },
   "reader": {
     "coverAlone": "封面單獨",
@@ -536,7 +541,7 @@
           "translated": "It has a translation, not yet approved.",
           "approved": "Reviewed and approved by hand. It wins over the other statuses.",
           "protected": "The layer is locked.",
-          "numbering": "Number in reading order (e.g. 2.1.1). Shown in the Script and in Layers.",
+          "numbering": "Number in reading order (e.g. 4). Shown in the Script and in Layers.",
           "kind": "Sound effect (SFX) or a lettering style different from the usual one.",
           "sameAsSource": "The translation is identical to the source text.",
           "glossary": "A glossary term whose agreed translation —or protected form— does not appear in the translation.",
@@ -901,7 +906,9 @@
     },
     "pageTextCount_one": "{{count}} text",
     "pageTextCount_other": "{{count}} texts",
-    "onCanvas": "on the canvas"
+    "onCanvas": "on the canvas",
+    "placement": "Panel {{panel}} · Text {{number}}",
+    "emptyPanelLegend": "Dashed frame = panel with no text"
   },
   "styles": {
     "clearOverrides": "清除覆寫",

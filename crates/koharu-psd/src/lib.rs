@@ -12,7 +12,7 @@ use craft_psd::{
 use koharu_renderer::{Drawn, Frame, Raster, Renderer};
 use koharu_scene::{
     Background, Balloon, Blend, Block, Content, FillRule, Layer, LayerId, Offset, PageId, Path,
-    Project, Rgba, Session, Shape,
+    Project, Rgba, Role, Session, Shape,
 };
 use kurbo::BezPath;
 
@@ -55,6 +55,16 @@ pub struct Labels {
     pub cleanup: String,
     /// The hidden shape holding a balloon's outline.
     pub outline: String,
+    /// A panel's folder type, after its number.
+    pub panel: String,
+    /// A balloon's folder, which carries no number.
+    pub balloon: String,
+    /// A caption block's folder type, after its number.
+    pub caption: String,
+    /// A sound-effect block's folder type, after its number.
+    pub sfx: String,
+    /// A loose text block's folder type, after its number.
+    pub text: String,
 }
 
 /// `page` as a PSD: the renderer's composite as the merged image, and each
@@ -90,7 +100,7 @@ pub fn export(
         export.background(background)?;
     }
     for layer in &view.layers {
-        export.layer(layer)?;
+        export.layer(layer, Place::Page)?;
     }
     let composite = frame.rasterize()?;
     export
@@ -120,6 +130,14 @@ pub fn export(
     Ok(file.to_bytes()?)
 }
 
+/// Where a block sits, which names its folder's type.
+#[derive(Clone, Copy)]
+enum Place {
+    Page,
+    Panel,
+    Balloon,
+}
+
 struct Export<'a> {
     renderer: &'a Renderer,
     project: &'a Project,
@@ -131,8 +149,8 @@ struct Export<'a> {
     /// record, in the order its groups end.
     folders: Vec<(Vec<TaggedBlock>, Option<MaskSpec>)>,
     texts: i32,
-    /// Each panel's, balloon's, and text's hierarchical number, as the
-    /// canvas and Story show it, so a block's parts share one `#2.1.1`.
+    /// Each panel's and text's simple number, as the canvas and Story
+    /// show it, so a block's parts share one `#4`.
     numbering: HashMap<LayerId, String>,
 }
 
@@ -171,7 +189,7 @@ impl Export<'_> {
         )
     }
 
-    fn layer(&mut self, layer: &Layer) -> Result<()> {
+    fn layer(&mut self, layer: &Layer, place: Place) -> Result<()> {
         let leaf = Leaf {
             name: &layer.name,
             visible: layer.visible,
@@ -190,20 +208,26 @@ impl Export<'_> {
         match &layer.content {
             Content::Group(_) => {
                 self.folder(layer, &layer.name.clone(), blocks, |export| {
-                    export.children(layer)
+                    export.children(layer, place)
                 })?;
                 return Ok(());
             }
             Content::Panel(_) => {
-                let name = self.numbered(layer);
-                self.folder(layer, &name, blocks, |export| export.children(layer))?;
+                let name = self.numbered(layer, &self.labels.panel.clone());
+                self.folder(layer, &name, blocks, |export| {
+                    export.children(layer, Place::Panel)
+                })?;
                 return Ok(());
             }
             Content::Balloon(balloon) => {
-                let name = self.numbered(layer);
+                let name = if layer.name.is_empty() || layer.name == self.labels.balloon {
+                    self.labels.balloon.clone()
+                } else {
+                    format!("{} \u{b7} {}", self.labels.balloon, layer.name)
+                };
                 self.folder(layer, &name, blocks, |export| {
                     export.outline(balloon)?;
-                    export.children(layer)
+                    export.children(layer, Place::Balloon)
                 })?;
                 return Ok(());
             }
@@ -218,7 +242,13 @@ impl Export<'_> {
                 if layer.locked {
                     marks.push_str(" \u{1f512}");
                 }
-                let name = format!("#{number}");
+                let kind = match (block.role, place) {
+                    (Role::Sfx, _) => &self.labels.sfx,
+                    (_, Place::Balloon) => &self.labels.balloon,
+                    (_, Place::Panel) => &self.labels.caption,
+                    (_, Place::Page) => &self.labels.text,
+                };
+                let name = format!("#{number} \u{b7} {kind}");
                 self.folder(layer, &name, blocks, |export| {
                     export.block(layer.id, block, &number, &marks)
                 })?;
@@ -242,19 +272,20 @@ impl Export<'_> {
         self.leaf(Some(drawn), leaf, blocks, mask)
     }
 
-    /// A panel's or balloon's folder name: its number before its name, as
-    /// `#2 · Panel`, or the number alone when it has no name.
-    fn numbered(&self, layer: &Layer) -> String {
+    /// A panel's folder name: its number before its type, as
+    /// `#2 · Panel`, keeping a custom name after the type.
+    fn numbered(&self, layer: &Layer, kind: &str) -> String {
         let number = self.numbering.get(&layer.id).cloned().unwrap_or_default();
-        match layer.name.is_empty() {
-            true => format!("#{number}"),
-            false => format!("#{number} \u{b7} {}", layer.name),
+        if layer.name.is_empty() || layer.name == kind {
+            format!("#{number} \u{b7} {kind}")
+        } else {
+            format!("#{number} \u{b7} {kind} \u{b7} {}", layer.name)
         }
     }
 
-    fn children(&mut self, layer: &Layer) -> Result<()> {
+    fn children(&mut self, layer: &Layer, place: Place) -> Result<()> {
         for child in &layer.children {
-            self.layer(child)?;
+            self.layer(child, place)?;
         }
         Ok(())
     }

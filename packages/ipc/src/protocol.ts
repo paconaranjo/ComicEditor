@@ -738,6 +738,16 @@ export type Labels = {
   cleanup: string
   /**  The hidden shape holding a balloon's outline. */
   outline: string
+  /**  A panel's folder type, after its number. */
+  panel: string
+  /**  A balloon's folder, which carries no number. */
+  balloon: string
+  /**  A caption block's folder type, after its number. */
+  caption: string
+  /**  A sound-effect block's folder type, after its number. */
+  sfx: string
+  /**  A loose text block's folder type, after its number. */
+  text: string
 }
 
 /**
