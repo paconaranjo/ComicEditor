@@ -83,7 +83,16 @@
     "replace": "替换",
     "replaceDescription": "{{folder}} 中已有此格式的文件。导出的文件会替换同名文件，且无法撤销。",
     "replaceTitle": "替换同名文件？",
-    "title": "导出为 {{format}}"
+    "title": "导出为 {{format}}",
+    "opacityTitle": "Blocks below 100% opacity",
+    "opacityDescription_one": "{{count}} block is not at 100% opacity and will export semitransparent.",
+    "opacityDescription_other": "{{count}} blocks are not at 100% opacity and will export semitransparent.",
+    "opacityPsd_one": "{{count}} block is not at 100% opacity. In the PSD the opacity stays on its folder and can be recovered in Photoshop.",
+    "opacityPsd_other": "{{count}} blocks are not at 100% opacity. In the PSD the opacity stays on their folders and can be recovered in Photoshop.",
+    "opacityBlock": "Page {{page}} · Text {{number}} · {{opacity}}%",
+    "opacityMore": "…and {{count}} more",
+    "opacityBack": "Go back",
+    "opacityExportAnyway": "Export anyway"
   },
   "feedback": {
     "cancel": "取消",
@@ -891,7 +900,15 @@
       "doubleClickHintAll": "Double-click: show all texts",
       "onlyStatus": "Only {{name}} ×",
       "clearFilter": "Clear the filter and show all texts",
-      "alternativeTag": "Alt."
+      "alternativeTag": "Alt.",
+      "ocr": {
+        "toggle": "Review OCR",
+        "correct": "Correct",
+        "nextDoubtful": "Next doubtful",
+        "progress": "{{reviewed}}/{{total}} reviewed",
+        "crop": "Original crop of the block",
+        "cropError": "The original crop could not be read."
+      }
     },
     "pageTextCount_one": "{{count}} text",
     "pageTextCount_other": "{{count}} texts",

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation, useQueries } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
 import { defaultRangeExtractor, observeElementRect, useVirtualizer } from '@tanstack/react-virtual'
 import {
   BookOpen,
@@ -11,6 +11,7 @@ import {
   Eye,
   Languages,
   Plus,
+  ScanEye,
   ScanText,
   Search,
   Trash2,
@@ -79,6 +80,8 @@ export function StoryPanel() {
   const [seed, setSeed] = useState<SearchSeed | null>(null)
   // The three tools share one discreet line; only one unfolds at a time.
   const [tool, setTool] = useState<'search' | 'glossary' | 'memory' | null>(null)
+  // The block whose OCR is being checked against its original crop, if any.
+  const [reviewing, setReviewing] = useState<LayerId | null>(null)
   const focusedIndex = pages.findIndex((page) => page.id === focused)
   const virtualizer = useVirtualizer({
     count: pages.length,
@@ -125,7 +128,7 @@ export function StoryPanel() {
   // translation. Pages are read as SearchPanel reads them, one by one until
   // the target is found.
   const doubtfulBusy = useRef(false)
-  const doubtfulNext = async () => {
+  const doubtfulNext = async (mark: 'doubtful' | 'correct' = 'doubtful') => {
     if (doubtfulBusy.current || pages.length === 0) return
     doubtfulBusy.current = true
     try {
@@ -147,7 +150,14 @@ export function StoryPanel() {
           if (!pastCurrent && id === currentId) {
             pastCurrent = true
             if (isBlockLayer(placed.layer) && !isLockedLayer(placed)) {
-              send(setDoubtful, id, true)
+              if (mark === 'doubtful') {
+                send(setDoubtful, id, true)
+              } else {
+                send(setDoubtful, id, false)
+                if (plainText(placed.layer.translation).trim()) {
+                  send(setApproved, id, true)
+                }
+              }
             }
             continue
           }
@@ -177,13 +187,16 @@ export function StoryPanel() {
         await commands.show(target.page, null)
       }
       selectLayers([target.id])
+      setReviewing((current) => (current === null ? current : target.id))
       following.current = true
       virtualizer.scrollToIndex(target.index, { align: 'center' })
       // The target's page may still be mounting in the virtual list, or
       // measuring as it loads, so keep asking for its field for a while.
       for (let attempt = 0; attempt < 40; attempt++) {
         const field = list.current?.querySelector<HTMLTextAreaElement>(
-          `[data-story-translation="${CSS.escape(target.id)}"]`,
+          reviewing === null
+            ? `[data-story-translation="${CSS.escape(target.id)}"]`
+            : `[data-story-source="${CSS.escape(target.id)}"]`,
         )
         if (field && !field.disabled) {
           field.focus({ preventScroll: true })
@@ -273,6 +286,9 @@ export function StoryPanel() {
                 }}
               >
                 <StoryPage
+                  reviewing={reviewing}
+                  onReview={setReviewing}
+                  onAdvance={(mark) => void doubtfulNext(mark)}
                   filter={filter}
                   onIssue={(query) => {
                     setSeed({ query, nonce: Date.now() })
@@ -498,6 +514,9 @@ function StatusLegend({
 
 /** A page's heading, which shows the page, and its texts, read when the list first reaches it. */
 function StoryPage({
+  reviewing,
+  onReview,
+  onAdvance,
   filter,
   onIssue,
   page,
@@ -505,6 +524,9 @@ function StoryPage({
   shown,
   measure,
 }: {
+  reviewing: LayerId | null
+  onReview: (id: LayerId | null) => void
+  onAdvance: (mark: 'doubtful' | 'correct') => void
   filter: BlockStatus | null
   /** A consistency warning clicked: search for its text. */
   onIssue: (query: string) => void
@@ -558,6 +580,12 @@ function StoryPage({
         !filter || (isBlockLayer(layer) && blockStatus(layer, locked) === filter),
     )
 
+  const blocks = texts.flatMap(({ layer }) => (isBlockLayer(layer) ? [layer] : []))
+  const progress = {
+    reviewed: blocks.filter((layer) => layer.approved).length,
+    total: blocks.length,
+  }
+
   // Measured once its texts are in, so their height is the page's first measurement, which the
   // list makes up for above the fold whichever way it scrolls; a page measured again as it grows
   // isn't while scrolling up, and would push the list down. A page the filter empties collapses
@@ -598,6 +626,10 @@ function StoryPage({
       )}
       {visible.map(({ layer, locked, index }, at) => (
         <StoryText
+          reviewing={reviewing === layer.id}
+          onReview={onReview}
+          onAdvance={onAdvance}
+          progress={progress}
           key={layer.id}
           page={page}
           shown={shown}
@@ -689,6 +721,10 @@ function ReadingNumber({ number, sfx }: { number: string; sfx: boolean }) {
  * the focus, a block shows buttons that translate, read or clean it up alone,
  * and every text a button that deletes it. */
 function StoryText({
+  reviewing,
+  onReview,
+  onAdvance,
+  progress,
   page,
   shown,
   first,
@@ -698,6 +734,10 @@ function StoryText({
   issues,
   onIssue,
 }: {
+  reviewing: boolean
+  onReview: (id: LayerId | null) => void
+  onAdvance: (mark: 'doubtful' | 'correct') => void
+  progress: { reviewed: number; total: number }
   page: PageId
   /** Its page is the one the canvas shows. */
   shown: boolean
@@ -790,6 +830,34 @@ function StoryText({
                   type='button'
                   variant='ghost'
                   size='icon-xs'
+                  aria-label={t('story.review.ocr.toggle')}
+                  aria-pressed={reviewing}
+                  disabled={locked}
+                  className={cn(
+                    secondary,
+                    reviewing &&
+                      'pointer-events-auto text-amber-600 opacity-100 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-400',
+                  )}
+                  onClick={() => {
+                    focus()
+                    onReview(reviewing ? null : layer.id)
+                  }}
+                />
+              }
+            >
+              <ScanEye className='size-3' />
+            </TooltipTrigger>
+            <TooltipContent side='left'>{t('story.review.ocr.toggle')}</TooltipContent>
+          </Tooltip>
+        )}
+        {isBlockLayer(layer) && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
                   aria-label={t('story.translate', { name: plainText(layer.source) })}
                   disabled={locked}
                   className={secondary}
@@ -850,7 +918,9 @@ function StoryText({
       </div>
       {isBlockLayer(layer) ? (
         <>
+          {reviewing && selected && <OcrCrop page={page} block={layer.id} />}
           <CommitTextarea
+            data-story-source={layer.id}
             aria-label={t('layers.sourceLabel', { name })}
             placeholder={t('inspector.source')}
             wrap='soft'
@@ -859,6 +929,34 @@ function StoryText({
             value={plainText(layer.source)}
             onCommit={(text) => send(setSourceText, layer.id, text)}
           />
+          {reviewing && selected && (
+            <div className='mt-1 flex flex-wrap items-center gap-1'>
+              <Button
+                type='button'
+                variant='ghost'
+                size='xs'
+                className='h-6 rounded-full px-2 text-[10px] font-medium text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-300 dark:hover:text-emerald-300'
+                disabled={locked}
+                onClick={() => onAdvance('correct')}
+              >
+                <Check className='size-3' />
+                {t('story.review.ocr.correct')}
+              </Button>
+              <Button
+                type='button'
+                variant='ghost'
+                size='xs'
+                className='h-6 rounded-full px-2 text-[10px] font-medium text-amber-700 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-300 dark:hover:text-amber-300'
+                disabled={locked}
+                onClick={() => onAdvance('doubtful')}
+              >
+                {t('story.review.ocr.nextDoubtful')}
+              </Button>
+              <span className='ml-auto text-[10px] text-muted-foreground tabular-nums'>
+                {t('story.review.ocr.progress', progress)}
+              </span>
+            </div>
+          )}
           <CommitTextarea
             data-story-translation={layer.id}
             aria-label={t('layers.translationLabel', { name })}
@@ -996,6 +1094,46 @@ function StoryText({
           value={plainText(layer)}
           onCommit={(text) => send(setText, layer.id, text)}
         />
+      )}
+    </div>
+  )
+}
+
+/** The block's original lettering, enlarged, above its editable OCR while
+ * reviewing: the background crop the desktop reads, never the rendered
+ * page, which would show the clean-up and translation instead. */
+function OcrCrop({ page, block }: { page: PageId; block: LayerId }) {
+  const { t } = useTranslation()
+  const [source, setSource] = useState<string | null>(null)
+  const query = useQuery({
+    queryKey: ['block-crop', page, block],
+    queryFn: async () => new Uint8Array(await commands.getBlockCrop(page, block)),
+    staleTime: Number.POSITIVE_INFINITY,
+    notifyOnChangeProps: ['data', 'isError'],
+  })
+  const crop = query.data
+  useEffect(() => {
+    if (!crop) return
+    const url = URL.createObjectURL(new Blob([crop.buffer], { type: 'image/webp' }))
+    setSource(url)
+    return () => {
+      URL.revokeObjectURL(url)
+    }
+  }, [crop])
+  return (
+    <div className='mb-1 overflow-hidden rounded-md border border-amber-500/40 bg-white'>
+      {source ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={source}
+          alt={t('story.review.ocr.crop')}
+          draggable={false}
+          className='max-h-40 w-full object-contain'
+        />
+      ) : (
+        <p className='px-2 py-3 text-center text-[10px] text-muted-foreground'>
+          {query.isError ? t('story.review.ocr.cropError') : t('common.loading')}
+        </p>
       )}
     </div>
   )
