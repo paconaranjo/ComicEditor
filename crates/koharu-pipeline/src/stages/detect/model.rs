@@ -87,9 +87,13 @@ pub(super) async fn load(
 )> {
     let layout = KoharuLayoutHighres::load(device).await?;
     let shadow = match model.shadow() {
-        true => {
-            Some(isolate_async("Layout Mixto/Occidental no pudo cargarse", ComicLayout::load()).await)
-        }
+        true => Some(
+            isolate_async(
+                "Layout Mixto/Occidental no pudo cargarse",
+                ComicLayout::load(),
+            )
+            .await,
+        ),
         false => None,
     };
     let text = match model.complete() {
