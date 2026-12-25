@@ -73,6 +73,17 @@
   "errors": {
     "actionFailed": "İşlem tamamlanamadı",
     "fatalTitle": "Koharu devam edemedi",
+    "alreadyExists": "That already exists.",
+    "cancelled": "The operation was cancelled.",
+    "fileFailed": "The file could not be read or written.",
+    "invalidData": "The data is invalid or damaged.",
+    "modelFailed": "The model could not be loaded or did not answer.",
+    "networkFailed": "The connection or download failed.",
+    "noProject": "Open a project and choose a model first.",
+    "notFound": "What was requested could not be found.",
+    "outOfMemory": "There is not enough memory for that operation.",
+    "permissionDenied": "Access was denied. Check the key or sign-in.",
+    "technicalDetail": "Technical detail",
     "tryAgain": "Tekrar dene",
     "unknown": "Yerel uygulama bilinmeyen bir hata döndürdü."
   },

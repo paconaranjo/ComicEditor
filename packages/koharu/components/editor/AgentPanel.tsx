@@ -10,6 +10,7 @@ import { Choice } from '@/components/controls/Choice'
 import { Markdown } from '@/components/controls/Markdown'
 import { ModelPicker } from '@/components/controls/ModelPicker'
 import { useConversation, type Part, type Turn } from '@/lib/agent'
+import { formatError } from '@/lib/errors'
 import { modelName, REASONING } from '@/lib/models'
 import { send, useModels, usePreferences, useSavePreferences } from '@/lib/queries'
 import { agentDisplayName, useKoharuStore } from '@/lib/store'
@@ -406,8 +407,8 @@ function AssistantTurn({ turn }: { turn: Extract<Turn, { role: 'assistant' }> })
               {JSON.stringify(part.arguments, null, 2)}
             </pre>
             {part.error && (
-              <p className='mt-1 text-[11px] leading-4 text-destructive select-text'>
-                {part.error}
+              <p className='mt-1 text-[11px] leading-4 whitespace-pre-wrap text-destructive select-text'>
+                {formatError(part.error, t)}
               </p>
             )}
           </Fold>
@@ -417,8 +418,8 @@ function AssistantTurn({ turn }: { turn: Extract<Turn, { role: 'assistant' }> })
         <p className='animate-pulse text-[11px] text-muted-foreground'>{t('agent.working')}</p>
       )}
       {turn.state === 'failed' && (
-        <p className='text-xs leading-5 text-destructive select-text'>
-          {turn.error || t('agent.failed')}
+        <p className='text-xs leading-5 whitespace-pre-wrap text-destructive select-text'>
+          {turn.error ? formatError(turn.error, t) : t('agent.failed')}
         </p>
       )}
       {turn.state === 'cancelled' && (
