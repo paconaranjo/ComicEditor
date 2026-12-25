@@ -645,6 +645,7 @@
         "readingOrderDescription": "Sayfa sıralarının yönü. Algılamada uygulanır; senaryo, blok numaraları ve PSD dışa aktarımı bunu izler.",
         "readingOrderManga": "Manga (sağdan sola)",
         "readingOrderWestern": "Batı (soldan sağa)",
+        "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. For now the western model reports in Activity; classification and regrouping will be applied in later parts.",
         "style": "Stil algılama",
         "styleDescription": "Özgün metnin stilini kullanır.",
         "textThreshold": "Metin eşiği"

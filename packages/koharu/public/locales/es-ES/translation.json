@@ -645,6 +645,7 @@
         "readingOrderDescription": "En qué sentido van las filas de la página. Se aplica al detectar; el guion, la numeración de bloques y la exportación PSD lo siguen.",
         "readingOrderManga": "Manga (derecha a izquierda)",
         "readingOrderWestern": "Occidental (izquierda a derecha)",
+        "detectorWesternNote": "El modelo occidental de Layout Mixto y Layout Occidental es solo para uso académico y no comercial; se descarga bajo demanda y nunca viene incluido. Layout Occidental además rescata textos con ogkalu. De momento el modelo occidental informa en Actividad; la clasificación y el reagrupado se aplicarán en partes siguientes.",
         "style": "Detección de estilo",
         "styleDescription": "Usa el estilo del original.",
         "textThreshold": "Umbral de texto"

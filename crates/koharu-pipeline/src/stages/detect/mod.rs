@@ -148,7 +148,7 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
         .await?;
     let page = member.page;
     // The layers are Koharu's detection, plus any text ogkalu
-    // rescued in Occidental Completo.
+    // rescued in Layout Occidental.
     let name = Detector::KoharuLayoutHighres.to_string();
     let (mut detail, boxes) = match report {
         Some(report) => (Some(report.detail), report.boxes),
@@ -279,7 +279,7 @@ fn shadow_report(
     scan: &DynamicImage,
 ) -> ShadowReport {
     let regions = match shadow {
-        Ok(shadow) => match model::isolate("occidental en sombra no pudo ejecutarse", || {
+        Ok(shadow) => match model::isolate("Layout Mixto/Occidental no pudo ejecutarse", || {
             shadow.inference(scan)
         }) {
             Ok(regions) => Some((shadow.provider(), regions)),
@@ -299,13 +299,13 @@ fn shadow_report(
     }
     let count = |kind| regions.iter().filter(|region| region.kind == kind).count();
     let summary = format!(
-        "occidental en sombra · {provider} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas",
+        "Layout Mixto · {provider} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas",
         count(RegionKind::Balloon),
         count(RegionKind::Narration),
         count(RegionKind::Onomatopoeia),
         count(RegionKind::Panel),
     );
-    // Occidental Completo: ogkalu adds the text, and the summary
+    // Layout Occidental: ogkalu adds the text, and the summary
     // says how the two western models agree — bubbles both found,
     // and texts sitting in a balloon or narration block of the
     // layout model.
@@ -356,7 +356,7 @@ fn shadow_report(
         .count();
     ShadowReport {
         detail: format!(
-            "Occidental Completo · {provider} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas · {} textos en globo · {} textos libres · {} globos de acuerdo · {} textos dentro",
+            "Layout Occidental · {provider} · {} globos · {} cartelas · {} onomatopeyas · {} viñetas · {} textos en globo · {} textos libres · {} globos de acuerdo · {} textos dentro",
             count(RegionKind::Balloon),
             count(RegionKind::Narration),
             count(RegionKind::Onomatopoeia),
@@ -773,7 +773,7 @@ mod tests {
     /// Actividad shows; Koharu's detection is applied regardless.
     #[test]
     fn shadow_load_failure_is_only_a_warning() {
-        let warning = "occidental en sombra no pudo cargarse (sin modelo); \
+        let warning = "Layout Mixto/Occidental no pudo cargarse (sin modelo); \
                        la detección de Koharu sigue sin la comparación en sombra"
             .to_owned();
         let report = shadow_report(&Err(warning.clone()), &None, &DynamicImage::new_rgb8(1, 1));
