@@ -1,26 +1,190 @@
 name: Dependabot Auto-Merge
 
+# Auto-merge endurecido: solo actualizaciones patch/minor de Dependabot y
+# solo despues de que Lint, Test y Build (incluido macOS) terminen en
+# verde sobre el commit exacto del PR. Sin metadatos de tipo de
+# actualizacion, o con alguna actualizacion major, no se fusiona nada:
+# el PR queda para revision manual. No se usa `gh pr merge --auto`,
+# porque sin checks requeridos en la proteccion de rama GitHub podria
+# fusionar con checks en rojo; aqui se espera al CI y se fusiona en
+# directo, fijando el commit comprobado con --match-head-commit.
+
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions: {}
 
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   auto-merge:
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    # La espera del CI (cola de macOS incluida) puede llevar horas.
+    timeout-minutes: 270
     permissions:
+      actions: read
       contents: write
       pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
-      # This privileged workflow must never check out or execute pull request code.
-      - name: Approve and enable auto-merge
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
+      # This privileged workflow must never check out or execute pull
+      # request code. Solo se leen metadatos y estados por la API.
+      - name: Comprobar que la actualizacion es patch o minor
+        id: tipo
+        shell: bash
         run: |
-          gh pr review --approve "$PR_URL"
-          gh pr merge --auto --squash "$PR_URL"
+          set -euo pipefail
+
+          # Dependabot deja el tipo de actualizacion en el mensaje de
+          # commit (bloque updated-dependencies). En PR agrupados hay
+          # una entrada por dependencia: todas deben ser patch/minor.
+          mensajes="$(gh api "repos/$REPO/pulls/$PR_NUMBER/commits" \
+            --paginate --jq '.[].commit.message')"
+          tipos="$(printf '%s\n' "$mensajes" \
+            | sed -n 's/^[[:space:]]*update-type:[[:space:]]*//p' \
+            | tr -d '\r' | sort -u)"
+
+          echo "Tipos de actualizacion detectados:"
+          printf '%s\n' "${tipos:-(ninguno)}"
+
+          elegible=true
+          if [ -z "$tipos" ]; then
+            elegible=false
+          fi
+          while IFS= read -r tipo; do
+            case "$tipo" in
+              version-update:semver-patch|version-update:semver-minor) ;;
+              *) elegible=false ;;
+            esac
+          done <<< "$tipos"
+
+          echo "elegible=$elegible" >> "$GITHUB_OUTPUT"
+          if [ "$elegible" != "true" ]; then
+            echo "Sin auto-merge: no es patch/minor confirmado." \
+              "El PR queda para revision manual."
+          fi
+
+      - name: Esperar CI verde completo (Lint, Test y Build)
+        id: espera
+        if: steps.tipo.outputs.elegible == 'true'
+        shell: bash
+        run: |
+          set -uo pipefail
+
+          # Espera maxima de 4 horas; la cola de macOS puede cancelar y
+          # el workflow de reintento relanza el job de macOS, asi que un
+          # Build en rojo tiene una gracia de 25 minutos por si vuelve a
+          # encolarse. Lint/Test en rojo no se reintentan: se aborta.
+          limite=$((SECONDS + 4 * 3600))
+          build_malo_desde=0
+
+          while [ "$SECONDS" -lt "$limite" ]; do
+            pr_json="$(gh api "repos/$REPO/pulls/$PR_NUMBER" 2>/dev/null || true)"
+            if [ -n "$pr_json" ]; then
+              estado="$(jq -r '.state' <<< "$pr_json")"
+              head_actual="$(jq -r '.head.sha' <<< "$pr_json")"
+              if [ "$estado" != "open" ]; then
+                echo "El PR ya no esta abierto; nada que fusionar."
+                exit 0
+              fi
+              if [ "$head_actual" != "$HEAD_SHA" ]; then
+                echo "El PR cambio de commit ($HEAD_SHA -> $head_actual);" \
+                  "la corrida nueva se encarga."
+                exit 0
+              fi
+            fi
+
+            runs_json="$(gh api \
+              "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" \
+              2>/dev/null || true)"
+            if [ -z "$runs_json" ]; then
+              echo "Sin respuesta de la API de Actions; reintento en 60 s."
+              sleep 60
+              continue
+            fi
+
+            # Ultima corrida de cada workflow de CI sobre este commit.
+            ultimas="$(jq -c '
+              [.workflow_runs[]
+               | select(.name == "Lint" or .name == "Test" or .name == "Build")]
+              | sort_by(.name) | group_by(.name) | map(max_by(.id))
+            ' <<< "$runs_json")"
+
+            resumen="$(jq -r '
+              map("\(.name): \(.status)/\(.conclusion // "-")") | join(" · ")
+            ' <<< "$ultimas")"
+            echo "$(date -u +%H:%M:%S) UTC  ${resumen:-sin corridas todavia}"
+
+            # Lint o Test terminados sin exito: fallo real, no fusionar.
+            if jq -e '
+              any(.[]; (.name == "Lint" or .name == "Test")
+                and .status == "completed" and .conclusion != "success")
+            ' <<< "$ultimas" >/dev/null; then
+              echo "::error::Lint o Test no pasaron; no se fusiona."
+              exit 1
+            fi
+
+            # Build terminado sin exito: gracia por el reintento de macOS.
+            if jq -e '
+              any(.[]; .name == "Build"
+                and .status == "completed" and .conclusion != "success")
+            ' <<< "$ultimas" >/dev/null; then
+              if [ "$build_malo_desde" -eq 0 ]; then
+                build_malo_desde=$SECONDS
+                echo "Build sin exito; gracia de 25 min por si el" \
+                  "reintento de macOS lo relanza."
+              elif [ $((SECONDS - build_malo_desde)) -ge 1500 ]; then
+                echo "::error::Build sigue sin exito tras la gracia;" \
+                  "no se fusiona."
+                exit 1
+              fi
+            else
+              build_malo_desde=0
+            fi
+
+            # Verde completo: los tres workflows, exito, este commit.
+            if jq -e '
+              length == 3
+              and all(.[]; .status == "completed" and .conclusion == "success")
+            ' <<< "$ultimas" >/dev/null; then
+              echo "CI verde completo sobre $HEAD_SHA."
+              echo "listo=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            sleep 60
+          done
+
+          echo "::error::CI no quedo verde en 4 horas; no se fusiona."
+          exit 1
+
+      - name: Aprobar y fusionar el commit comprobado
+        if: >-
+          steps.tipo.outputs.elegible == 'true' &&
+          steps.espera.outputs.listo == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Revalidar justo antes de fusionar: mismo commit, PR abierto.
+          head_actual="$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.head.sha')"
+          if [ "$head_actual" != "$HEAD_SHA" ]; then
+            echo "El commit cambio tras el CI; no se fusiona."
+            exit 0
+          fi
+
+          gh pr review --approve "$PR_URL" \
+            || echo "Aviso: la aprobacion no se registro (quiza ya existia)."
+          gh pr merge "$PR_URL" --squash --match-head-commit "$HEAD_SHA"
