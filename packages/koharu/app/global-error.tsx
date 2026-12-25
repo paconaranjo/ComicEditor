@@ -1,9 +1,12 @@
 'use client'
 
-import '@/lib/i18n'
 import * as Sentry from '@sentry/nextjs'
+
+import '@/lib/i18n'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+
+import { formatError } from '@/lib/errors'
 
 export default function GlobalError({
   error,
@@ -23,7 +26,9 @@ export default function GlobalError({
       <body className='grid min-h-screen place-items-center bg-background text-foreground'>
         <main className='max-w-lg rounded-xl border border-border bg-card p-6 text-center'>
           <h1 className='text-lg font-semibold'>{t('errors.fatalTitle')}</h1>
-          <p className='mt-2 text-sm text-muted-foreground'>{error.message}</p>
+          <p className='mt-2 text-sm whitespace-pre-wrap text-muted-foreground'>
+            {formatError(error, t)}
+          </p>
           <button
             className='mt-4 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground'
             onClick={reset}

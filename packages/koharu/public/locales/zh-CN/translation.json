@@ -73,6 +73,17 @@
   "errors": {
     "actionFailed": "无法完成该操作",
     "fatalTitle": "Koharu 无法继续运行",
+    "alreadyExists": "That already exists.",
+    "cancelled": "The operation was cancelled.",
+    "fileFailed": "The file could not be read or written.",
+    "invalidData": "The data is invalid or damaged.",
+    "modelFailed": "The model could not be loaded or did not answer.",
+    "networkFailed": "The connection or download failed.",
+    "noProject": "Open a project and choose a model first.",
+    "notFound": "What was requested could not be found.",
+    "outOfMemory": "There is not enough memory for that operation.",
+    "permissionDenied": "Access was denied. Check the key or sign-in.",
+    "technicalDetail": "Technical detail",
     "tryAgain": "重试",
     "unknown": "原生应用返回了未知错误。"
   },

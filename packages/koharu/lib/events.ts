@@ -5,6 +5,7 @@ import { toast } from '@koharu/ui/components/toast'
 
 import { useConversation } from './agent'
 import { toHex } from './color'
+import { formatError } from './errors'
 import i18n from './i18n'
 import {
   pageKey,
@@ -72,7 +73,7 @@ export function hear(active: () => boolean): Promise<void> {
 /** An extension's chapter loading into the open project went further, or failed. */
 function receiveChapter(loading: Loading): void {
   useKoharuStore.setState({ loading })
-  if (loading.error) showError(i18n.t('reader.loadFailed'), loading.error)
+  if (loading.error) showError(i18n.t('reader.loadFailed'), formatError(loading.error, i18n.t))
 }
 
 /** Another project opened, or the open one closed: its selection and its conversation start empty,

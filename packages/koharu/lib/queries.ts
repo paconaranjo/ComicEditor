@@ -28,6 +28,7 @@ import {
 } from '@koharu/ipc/protocol'
 import { toast } from '@koharu/ui/components/toast'
 
+import { formatError } from './errors'
 import i18n from './i18n'
 import { useKoharuStore } from './store'
 
@@ -82,14 +83,8 @@ export function showError(title: string, description: string): void {
 
 /** A failed command's toast: the desktop rejects with its error's message. */
 function report(error: unknown): void {
-  showError(
-    i18n.t('errors.actionFailed'),
-    error instanceof Error
-      ? error.message
-      : typeof error === 'string'
-        ? error
-        : i18n.t('errors.unknown'),
-  )
+  console.error(error)
+  showError(i18n.t('errors.actionFailed'), formatError(error, i18n.t))
 }
 
 /** Every command runs as a query or a mutation, whose failure shows here. Commands go to the
