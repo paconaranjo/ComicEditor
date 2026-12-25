@@ -1835,6 +1835,11 @@ export const commands = {
     runner('get_page_preview', (options) =>
       invoke<ArrayBuffer>('get_page_preview', { page }, options),
     ),
+  /** A block's original lettering as WebP: the page background inside the source frame, padded a little so glyphs at its edge stay readable, for checking the OCR against what was actually printed. The rendered page would show the clean-up and translation instead, so this reads the background file directly. */
+  getBlockCrop: (page: PageId, block: LayerId) =>
+    runner('get_block_crop', (options) =>
+      invoke<ArrayBuffer>('get_block_crop', { page, block }, options),
+    ),
   /** Runs `stages` on `target`; each run's events go out as `pipeline`. */
   runPipeline: (target: Target, stages: Stage[]) =>
     runner('run_pipeline', (options) => invoke<RunId>('run_pipeline', { target, stages }, options)),
