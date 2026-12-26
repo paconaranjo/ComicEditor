@@ -648,7 +648,7 @@
         "readingOrderDescription": "ページの段の進む向き。検出時に適用され、脚本・ブロック番号・PSD書き出しもこれに従います。",
         "readingOrderManga": "漫画（右から左）",
         "readingOrderWestern": "西洋式（左から右）",
-        "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. For now the western model reports in Activity; classification and regrouping will be applied in later parts.",
+        "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. The western model classifies blocks and regroups them only into existing balloons and panels; it creates no new captions or panels.",
         "style": "書体判定",
         "styleDescription": "原文の書体に合わせます。",
         "textThreshold": "テキストしきい値"
@@ -879,6 +879,7 @@
     },
     "noText": "このページにはテキストがありません。",
     "sfx": "効果音",
+    "narration": "Narration",
     "status": {
       "pending": "保留中",
       "untranslated": "OCR · 未翻訳",

@@ -1,8 +1,9 @@
 //! Western comic layout regions from meangrinch's RF-DETR Seg 2XL,
-//! run in shadow beside Koharu Layout HighRes: it proposes balloons,
+//! run beside Koharu Layout HighRes: it proposes balloons,
 //! narration blocks, sound effects, and panels, but has no `text`
-//! class, so it cannot replace the detector that feeds OCR, cleanup,
-//! numbering, and PSD export. Nothing here writes to the project.
+//! class, so it cannot replace the detector that feeds OCR and
+//! cleanup; detection uses its regions to classify Koharu's blocks
+//! and regroup them into existing containers only.
 //!
 //! Checkpoint (academic and non-commercial use only; downloaded on
 //! first use, never bundled):

@@ -19,15 +19,15 @@ pub enum Detector {
     #[strum(to_string = "Layout Oriental")]
     KoharuLayoutHighres,
     /// Koharu still detects; meangrinch's western layout model runs
-    /// beside it in shadow and only reports the regions it finds, so
-    /// OCR, cleanup, numbering, and PSD export are untouched while
-    /// the two are compared on western pages. Its weights are
+    /// beside it and its regions classify Koharu's blocks and
+    /// regroup them into existing balloons and panels only, never
+    /// creating a caption or panel of their own. Its weights are
     /// academic and non-commercial only, which the selector says.
     #[strum(to_string = "Layout Mixto")]
     KoharuWesternShadow,
-    /// The western layout model in shadow, plus ogkalu's text
-    /// boxes: the texts Koharu missed become blocks of their own,
-    /// marked doubtful, while the layout regions only report. The
+    /// The western layout model as in Layout Mixto, plus ogkalu's
+    /// text boxes: the texts Koharu missed become blocks of their
+    /// own, marked doubtful, and are classified the same way. The
     /// layout model's weights are academic and non-commercial
     /// only, which the selector says; ogkalu's are Apache-2.0.
     #[strum(to_string = "Layout Occidental")]
@@ -35,7 +35,7 @@ pub enum Detector {
 }
 
 impl Detector {
-    /// Whether the western layout model also runs, in shadow.
+    /// Whether the western layout model also runs.
     pub(super) fn shadow(self) -> bool {
         matches!(self, Self::KoharuWesternShadow | Self::OccidentalCompleto)
     }

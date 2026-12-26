@@ -244,6 +244,7 @@ impl Export<'_> {
                 }
                 let kind = match (block.role, place) {
                     (Role::Sfx, _) => &self.labels.sfx,
+                    (Role::Narration, _) => &self.labels.caption,
                     (_, Place::Balloon) => &self.labels.balloon,
                     (_, Place::Panel) => &self.labels.caption,
                     (_, Place::Page) => &self.labels.text,

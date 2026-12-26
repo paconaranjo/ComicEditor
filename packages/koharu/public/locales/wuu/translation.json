@@ -648,7 +648,7 @@
         "readingOrderDescription": "页面行列个走向。检测辰光生效；剧本、块编号搭 PSD 导出侪跟牢伊。",
         "readingOrderManga": "漫画（从右到左）",
         "readingOrderWestern": "西式（从左到右）",
-        "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. For now the western model reports in Activity; classification and regrouping will be applied in later parts.",
+        "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. The western model classifies blocks and regroups them only into existing balloons and panels; it creates no new captions or panels.",
         "style": "书体识别",
         "styleDescription": "跟牢原文个书体。",
         "textThreshold": "文本阈值"
@@ -879,6 +879,7 @@
     },
     "noText": "箇页浪呒没文字。",
     "sfx": "音效",
+    "narration": "Narration",
     "status": {
       "pending": "待处理",
       "untranslated": "OCR · 未翻译",

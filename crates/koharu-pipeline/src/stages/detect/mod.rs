@@ -9,7 +9,7 @@ mod tree;
 use std::collections::BTreeMap;
 
 use image::DynamicImage;
-use koharu_ml::comic_layout::{ComicLayout, RegionKind, overlap};
+use koharu_ml::comic_layout::{ComicLayout, Region, RegionKind, overlap};
 use koharu_ml::koharu_layout_highres::{
     Kind, Layout, Lettering, Mask, Options, ReadingOrder as LayoutReadingOrder, Typography,
 };
@@ -134,12 +134,13 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
                 model::load(config.model, config.style, device)
             })?;
             let detected = detector.inference(&scan, &options)?;
-            // Shadow: the western layout model only reports its
-            // regions. With ogkalu, its text boxes come back too, so
-            // the ones Koharu missed can be rescued as blocks once
-            // Koharu's layout is built. A shadow failure is only the
-            // detail Actividad shows: Koharu's detection above stands
-            // either way.
+            // The western layout model reports its regions, which
+            // classify and regroup Koharu's blocks once its layout
+            // is built, into existing containers only. With ogkalu,
+            // its text boxes come back too, so the ones Koharu
+            // missed can be rescued as blocks first. A western
+            // failure is only the detail Actividad shows: Koharu's
+            // detection above stands either way.
             let report = shadow
                 .as_ref()
                 .map(|shadow| shadow_report(shadow, text, &scan));
@@ -150,41 +151,58 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
     // The layers are Koharu's detection, plus any text ogkalu
     // rescued in Layout Occidental.
     let name = Detector::KoharuLayoutHighres.to_string();
-    let (mut detail, boxes) = match report {
-        Some(report) => (Some(report.detail), report.boxes),
-        None => (None, None),
+    let (mut detail, boxes, regions) = match report {
+        Some(report) => (Some(report.detail), report.boxes, report.regions),
+        None => (None, None, None),
     };
     let ogkalu_ran = boxes.is_some();
-    let (layout, typography, masks, crops, rescued) = tokio::task::spawn_blocking(move || {
-        let pixels = scan.to_rgb8();
-        let mut layout = {
-            let _span = tracing::info_span!("layout").entered();
-            detected.layout(&pixels)
-        };
-        let rescued = rescue(
-            &mut layout,
-            boxes.as_deref().unwrap_or(&[]),
-            config.reading_order,
-        );
-        let _span = tracing::info_span!("typography").entered();
-        let typography: Vec<Option<Typography>> = layout
-            .lettering
-            .par_iter()
-            .map(|lettering| lettering.typography(&pixels))
-            .collect();
-        let mut masks = layers::masks(&layout, &typography, config.dilation);
-        // A rescued block's mask is its whole box, as a manual
-        // block's is: ogkalu gives a box, not a glyph mask.
-        for (at, lettering) in layout.lettering.iter().enumerate() {
-            if rescued[at] {
-                masks[at] = whole_box(lettering.bbox, layout.width, layout.height);
+    let (layout, typography, masks, crops, rescued, western, fusion) =
+        tokio::task::spawn_blocking(move || {
+            let pixels = scan.to_rgb8();
+            let mut layout = {
+                let _span = tracing::info_span!("layout").entered();
+                detected.layout(&pixels)
+            };
+            let mut rescued = rescue(
+                &mut layout,
+                boxes.as_deref().unwrap_or(&[]),
+                config.reading_order,
+            );
+            let (western, fusion) = match &regions {
+                Some(regions) => fuse(&mut layout, regions, config.reading_order, &mut rescued),
+                None => (vec![None; layout.lettering.len()], Fusion::default()),
+            };
+            let _span = tracing::info_span!("typography").entered();
+            let typography: Vec<Option<Typography>> = layout
+                .lettering
+                .par_iter()
+                .map(|lettering| lettering.typography(&pixels))
+                .collect();
+            let mut masks = layers::masks(&layout, &typography, config.dilation);
+            // A rescued block's mask is its whole box, as a manual
+            // block's is: ogkalu gives a box, not a glyph mask.
+            for (at, lettering) in layout.lettering.iter().enumerate() {
+                if rescued[at] {
+                    masks[at] = whole_box(lettering.bbox, layout.width, layout.height);
+                }
             }
-        }
-        let crops = config.style.then(|| layers::crops(&layout, &pixels));
-        (layout, typography, masks, crops, rescued)
-    })
-    .await?;
+            let crops = config.style.then(|| layers::crops(&layout, &pixels));
+            (layout, typography, masks, crops, rescued, western, fusion)
+        })
+        .await?;
     if let Some(detail) = &mut detail {
+        if fusion.ran {
+            *detail = format!(
+                "{detail} · clasificados {} ({} diálogo · {} narración · {} onomatopeya) · reagrupados {} · ambiguos {} · regiones sin texto {}",
+                fusion.dialogue + fusion.narration + fusion.sfx,
+                fusion.dialogue,
+                fusion.narration,
+                fusion.sfx,
+                fusion.regrouped,
+                fusion.ambiguous,
+                fusion.without_text,
+            );
+        }
         if ogkalu_ran {
             let count = rescued.iter().filter(|&&rescued| rescued).count();
             *detail = format!(
@@ -251,6 +269,7 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
                     kernels: &kernels,
                     masks,
                     rescued: &rescued,
+                    western: &western,
                 },
                 &name,
             )
@@ -265,6 +284,8 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
 struct ShadowReport {
     detail: String,
     boxes: Option<Vec<TextBox>>,
+    /// The western regions, when the model ran, for `fuse`.
+    regions: Option<Vec<Region>>,
 }
 
 /// The shadow comparison's report: the regions the western layout
@@ -313,6 +334,7 @@ fn shadow_report(
         return ShadowReport {
             detail: summary,
             boxes: None,
+            regions: Some(regions),
         };
     };
     let boxes = match ogkalu_boxes(text, scan) {
@@ -321,6 +343,7 @@ fn shadow_report(
             return ShadowReport {
                 detail: format!("{summary} · {warning}"),
                 boxes: None,
+                regions: Some(regions),
             };
         }
     };
@@ -367,6 +390,7 @@ fn shadow_report(
             inside,
         ),
         boxes: Some(boxes),
+        regions: Some(regions),
     }
 }
 
@@ -381,6 +405,7 @@ fn ogkalu_report(
         return ShadowReport {
             detail: warning,
             boxes: None,
+            regions: None,
         };
     };
     match ogkalu_boxes(text, scan) {
@@ -393,11 +418,13 @@ fn ogkalu_report(
                     texts(TextKind::TextFree),
                 ),
                 boxes: Some(boxes),
+                regions: None,
             }
         }
         Err(ogkalu_warning) => ShadowReport {
             detail: format!("{warning} · {ogkalu_warning}"),
             boxes: None,
+            regions: None,
         },
     }
 }
@@ -415,6 +442,251 @@ fn ogkalu_boxes(text: &model::Shadow<Ogkalu>, scan: &DynamicImage) -> Result<Vec
         );
     }
     Ok(boxes)
+}
+
+/// What the western model classified one lettering as, recorded on
+/// its block as provenance.
+#[derive(Clone, Copy)]
+pub(super) struct Western {
+    pub(super) kind: RegionKind,
+    pub(super) score: f32,
+    pub(super) bbox: [f32; 4],
+}
+
+/// What `fuse` applied, for the Actividad summary.
+#[derive(Default)]
+struct Fusion {
+    ran: bool,
+    dialogue: usize,
+    narration: usize,
+    sfx: usize,
+    regrouped: usize,
+    ambiguous: usize,
+    without_text: usize,
+}
+
+fn area(bbox: [f32; 4]) -> f32 {
+    (bbox[2] - bbox[0]).max(0.0) * (bbox[3] - bbox[1]).max(0.0)
+}
+
+/// The share of `bbox` inside `region`.
+fn containment(bbox: [f32; 4], region: [f32; 4]) -> f32 {
+    let inside = (region[2].min(bbox[2]) - region[0].max(bbox[0])).max(0.0)
+        * (region[3].min(bbox[3]) - region[1].max(bbox[1])).max(0.0);
+    if area(bbox) > 0.0 {
+        inside / area(bbox)
+    } else {
+        0.0
+    }
+}
+
+/// Classifies each lettering from the western regions and regroups
+/// it into an existing balloon or panel only: a region with no
+/// matching container creates nothing, and an ambiguous lettering
+/// keeps Koharu's classification and grouping. Koharu's own
+/// onomatopoeia is never demoted. Returns each lettering's western
+/// classification, aligned after any reordering, which `rescued`
+/// follows too.
+fn fuse(
+    layout: &mut Layout,
+    regions: &[Region],
+    order: ReadingOrder,
+    rescued: &mut Vec<bool>,
+) -> (Vec<Option<Western>>, Fusion) {
+    let mut fusion = Fusion {
+        ran: true,
+        ..Fusion::default()
+    };
+    let tolerance = 0.01 * layout.width.min(layout.height) as f32;
+    let centre_in = |bbox: [f32; 4], region: [f32; 4]| {
+        let centre = [(bbox[0] + bbox[2]) / 2.0, (bbox[1] + bbox[3]) / 2.0];
+        centre[0] >= region[0] - tolerance
+            && centre[0] <= region[2] + tolerance
+            && centre[1] >= region[1] - tolerance
+            && centre[1] <= region[3] + tolerance
+    };
+    // The confidence and containment a region needs to classify,
+    // per kind: applying a change asks more than counting in shadow.
+    let bar = |kind: RegionKind| match kind {
+        RegionKind::Balloon => (0.50, 0.60),
+        RegionKind::Narration => (0.60, 0.60),
+        RegionKind::Onomatopoeia => (0.65, 0.70),
+        RegionKind::Panel => (0.50, 0.50),
+    };
+    fusion.without_text = regions
+        .iter()
+        .filter(|region| region.kind != RegionKind::Panel)
+        .filter(|region| {
+            !layout
+                .lettering
+                .iter()
+                .any(|lettering| containment(lettering.bbox, region.bbox) >= 0.5)
+        })
+        .count();
+    let mut western: Vec<Option<Western>> = vec![None; layout.lettering.len()];
+    for at in 0..layout.lettering.len() {
+        if layout.lettering[at].kind == Kind::Onomatopoeia {
+            continue;
+        }
+        let bbox = layout.lettering[at].bbox;
+        let mut candidates: Vec<(&Region, f32)> = regions
+            .iter()
+            .filter(|region| region.kind != RegionKind::Panel)
+            .map(|region| (region, containment(bbox, region.bbox)))
+            .filter(|(region, held)| {
+                let (score, share) = bar(region.kind);
+                region.score >= score && *held >= share && centre_in(bbox, region.bbox)
+            })
+            .collect();
+        // The smallest region holding the lettering wins: a caption
+        // or balloon inside a panel beats the panel for classifying.
+        candidates.sort_by(|left, right| area(left.0.bbox).total_cmp(&area(right.0.bbox)));
+        let Some(&(winner, held)) = candidates.first() else {
+            continue;
+        };
+        let ambiguous = candidates.iter().skip(1).any(|(rival, rival_held)| {
+            rival.kind != winner.kind
+                && area(rival.bbox) <= area(winner.bbox) * 1.25
+                && (held - rival_held).abs() < 0.10
+                && (winner.score - rival.score).abs() < 0.10
+        });
+        if ambiguous {
+            fusion.ambiguous += 1;
+            continue;
+        }
+        western[at] = Some(Western {
+            kind: winner.kind,
+            score: winner.score,
+            bbox: winner.bbox,
+        });
+        let mut moved = false;
+        match winner.kind {
+            RegionKind::Balloon => fusion.dialogue += 1,
+            RegionKind::Narration => fusion.narration += 1,
+            RegionKind::Onomatopoeia => {
+                fusion.sfx += 1;
+                layout.lettering[at].kind = Kind::Onomatopoeia;
+                if let Some(bubble) = layout.lettering[at].bubble.take() {
+                    layout.lettering[at].panel = layout.bubbles[bubble].panel;
+                    moved = true;
+                }
+            }
+            RegionKind::Panel => unreachable!("panels do not classify"),
+        }
+        if matches!(winner.kind, RegionKind::Balloon | RegionKind::Narration) {
+            // Regroup only into a balloon Koharu already found that
+            // this region matches and that holds the lettering.
+            let matched = layout
+                .bubbles
+                .iter()
+                .enumerate()
+                .map(|(bubble, found)| (bubble, overlap(found.bbox, winner.bbox)))
+                .filter(|&(_, same)| same > MATCHED)
+                .filter(|&(bubble, _)| containment(bbox, layout.bubbles[bubble].bbox) >= 0.5)
+                .max_by(|left, right| left.1.total_cmp(&right.1))
+                .map(|(bubble, _)| bubble);
+            if let Some(bubble) = matched
+                && layout.lettering[at].bubble != Some(bubble)
+            {
+                layout.lettering[at].bubble = Some(bubble);
+                layout.lettering[at].panel = layout.bubbles[bubble].panel;
+                moved = true;
+            }
+        }
+        // The panel is decided apart from the kind, and only for a
+        // lettering no balloon holds: a balloon's panel is its own.
+        if layout.lettering[at].bubble.is_none() {
+            let panel_region = regions
+                .iter()
+                .filter(|region| region.kind == RegionKind::Panel)
+                .filter(|region| {
+                    let (score, share) = bar(region.kind);
+                    region.score >= score
+                        && containment(bbox, region.bbox) >= share
+                        && centre_in(bbox, region.bbox)
+                })
+                .min_by(|left, right| area(left.bbox).total_cmp(&area(right.bbox)));
+            if let Some(region) = panel_region {
+                let matched = layout
+                    .panels
+                    .iter()
+                    .enumerate()
+                    .map(|(panel, found)| (panel, overlap(found.bbox, region.bbox)))
+                    .filter(|&(_, same)| same >= MATCHED)
+                    .max_by(|left, right| left.1.total_cmp(&right.1))
+                    .map(|(panel, _)| panel);
+                if let Some(panel) = matched
+                    && layout.lettering[at].panel != Some(panel)
+                {
+                    layout.lettering[at].panel = Some(panel);
+                    moved = true;
+                }
+            }
+        }
+        if moved {
+            fusion.regrouped += 1;
+        }
+    }
+    reorder(layout, order, rescued, &mut western);
+    for bubble in &mut layout.bubbles {
+        bubble.lettering.clear();
+    }
+    for (at, lettering) in layout.lettering.iter().enumerate() {
+        if let Some(bubble) = lettering.bubble {
+            layout.bubbles[bubble].lettering.push(at);
+        }
+    }
+    (western, fusion)
+}
+
+/// The lettering back in reading order after regrouping, by
+/// insertion as `rescue` places its own; `rescued` and `western`
+/// move with their lettering.
+fn reorder(
+    layout: &mut Layout,
+    order: ReadingOrder,
+    rescued: &mut Vec<bool>,
+    western: &mut Vec<Option<Western>>,
+) {
+    let rank = |layout: &Layout, lettering: &Lettering| {
+        lettering
+            .bubble
+            .and_then(|bubble| layout.bubbles[bubble].panel)
+            .or(lettering.panel)
+            .unwrap_or(layout.panels.len())
+    };
+    let mut placed: Vec<usize> = Vec::new();
+    for at in 0..layout.lettering.len() {
+        let mine = &layout.lettering[at];
+        let position = placed
+            .iter()
+            .position(|&other| {
+                let other = &layout.lettering[other];
+                if rank(layout, other) != rank(layout, mine) {
+                    return rank(layout, other) > rank(layout, mine);
+                }
+                let overlap_y =
+                    (other.bbox[3].min(mine.bbox[3]) - other.bbox[1].max(mine.bbox[1])).max(0.0);
+                let shorter = (other.bbox[3] - other.bbox[1]).min(mine.bbox[3] - mine.bbox[1]);
+                if overlap_y > shorter / 2.0 {
+                    match order {
+                        ReadingOrder::Western => other.bbox[0] > mine.bbox[0],
+                        ReadingOrder::Manga => other.bbox[2] < mine.bbox[2],
+                    }
+                } else {
+                    other.bbox[1] > mine.bbox[1]
+                }
+            })
+            .unwrap_or(placed.len());
+        placed.insert(position, at);
+    }
+    let lettering: Vec<_> = placed
+        .iter()
+        .map(|&at| layout.lettering[at].clone())
+        .collect();
+    layout.lettering = lettering;
+    *rescued = placed.iter().map(|&at| rescued[at]).collect();
+    *western = placed.iter().map(|&at| western[at]).collect();
 }
 
 /// Two boxes over this share of their union are the same thing found
@@ -755,6 +1027,7 @@ mod tests {
                 kernels: &[None, None],
                 masks,
                 rescued: &[false, false],
+                western: &[None, None],
             },
             "test",
         )?;
@@ -912,6 +1185,7 @@ mod tests {
                 kernels: &[None, None, None],
                 masks,
                 rescued: &rescued,
+                western: &[None, None, None],
             },
             "test",
         )?;
@@ -939,5 +1213,76 @@ mod tests {
             layer.attributes
         );
         Ok(())
+    }
+
+    fn region(kind: RegionKind, score: f32, bbox: [f32; 4]) -> Region {
+        Region {
+            kind,
+            score,
+            bbox,
+            mask_pixels: 0,
+        }
+    }
+
+    /// Fusion classifies and regroups into containers Koharu already
+    /// found, creates none, and leaves an ambiguous lettering alone.
+    #[test]
+    fn fusion_classifies_and_regroups_into_existing_containers() {
+        let mut layout = page_layout();
+        // The second text sits in the balloon's area but Koharu
+        // left it free.
+        layout.lettering[1].bbox = [130.0, 20.0, 190.0, 60.0];
+        // A third, free lettering the western model reads as a sound
+        // effect, and a fourth two regions claim alike.
+        layout
+            .lettering
+            .push(lettering_at([130.0, 120.0, 190.0, 160.0]));
+        layout
+            .lettering
+            .push(lettering_at([240.0, 120.0, 320.0, 160.0]));
+        let mut rescued = vec![false; 4];
+        let (western, fusion) = fuse(
+            &mut layout,
+            &[
+                // The first text is narration, with no container of
+                // its own: classified, not given an invented caption.
+                region(RegionKind::Narration, 0.9, [10.0, 10.0, 110.0, 70.0]),
+                // The second is dialogue in the balloon Koharu found.
+                region(RegionKind::Balloon, 0.9, [115.0, 15.0, 215.0, 95.0]),
+                region(RegionKind::Onomatopoeia, 0.9, [120.0, 110.0, 200.0, 170.0]),
+                // Alike claims on the fourth: ambiguous.
+                region(RegionKind::Narration, 0.9, [230.0, 110.0, 330.0, 170.0]),
+                region(RegionKind::Balloon, 0.88, [235.0, 110.0, 335.0, 170.0]),
+                // A region holding no text creates nothing.
+                region(RegionKind::Narration, 0.9, [10.0, 300.0, 110.0, 360.0]),
+            ],
+            ReadingOrder::Western,
+            &mut rescued,
+        );
+        assert_eq!(layout.bubbles.len(), 1);
+        assert_eq!(layout.panels.len(), 1);
+        assert_eq!(
+            western
+                .iter()
+                .map(|found| found.map(|found| found.kind))
+                .collect::<Vec<_>>(),
+            vec![
+                Some(RegionKind::Narration),
+                Some(RegionKind::Balloon),
+                Some(RegionKind::Onomatopoeia),
+                None,
+            ]
+        );
+        // The dialogue text moved into the existing balloon; the
+        // narration text stayed free in its panel.
+        assert_eq!(layout.lettering[0].bubble, None);
+        assert_eq!(layout.lettering[1].bubble, Some(0));
+        assert_eq!(layout.lettering[2].kind, Kind::Onomatopoeia);
+        assert_eq!(fusion.narration, 1);
+        assert_eq!(fusion.dialogue, 1);
+        assert_eq!(fusion.sfx, 1);
+        assert_eq!(fusion.regrouped, 1);
+        assert_eq!(fusion.ambiguous, 1);
+        assert_eq!(fusion.without_text, 1);
     }
 }

@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use anyhow::Result;
 use image::{GrayImage, Luma, RgbImage, imageops};
 use imageproc::{distance_transform::Norm, morphology::dilate};
+use koharu_ml::comic_layout::RegionKind;
 use koharu_ml::koharu_layout_highres::{Kind, Layout, Lettering, Mask, Typography};
 use koharu_ml::yuzumarker_font_detection::Kernel;
 use koharu_scene::{Bounds, Op, PageId, Rect, Ref, Rgba, Transform};
@@ -13,7 +14,7 @@ use kurbo::{Affine, Point, Shape as _};
 use serde_json::{Value, json};
 
 use super::{
-    Detection,
+    Detection, Western,
     tree::{Node, Part, Tree},
 };
 use crate::stages::action;
@@ -103,6 +104,7 @@ pub(super) struct Readings<'a> {
     pub(super) kernels: &'a [Option<Kernels>],
     pub(super) masks: Vec<Option<Grown>>,
     pub(super) rescued: &'a [bool],
+    pub(super) western: &'a [Option<Western>],
 }
 
 pub(super) fn additions(
@@ -119,6 +121,7 @@ pub(super) fn additions(
         kernels: readings.kernels,
         masks: readings.masks,
         rescued: readings.rescued,
+        western: readings.western,
         page,
         model,
         ops: Vec::new(),
@@ -134,6 +137,7 @@ struct Adding<'a> {
     kernels: &'a [Option<Kernels>],
     masks: Vec<Option<Grown>>,
     rescued: &'a [bool],
+    western: &'a [Option<Western>],
     page: PageId,
     model: &'a str,
     ops: Vec<Op>,
@@ -177,7 +181,7 @@ impl Adding<'_> {
                             .map_or_else(BTreeMap::new, rounded),
                         stroke: typography.and_then(stroke),
                     };
-                    (block(lettering, typography), detection)
+                    (block(lettering, typography, self.western[at]), detection)
                 }
             };
             // The font model read the kernels beside the detector.
@@ -193,6 +197,15 @@ impl Adding<'_> {
             let mut koharu = json!({"detection": detection});
             if rescued {
                 koharu["origin"] = json!("ogkalu");
+            }
+            if let Part::Lettering(at) = node.part
+                && let Some(western) = self.western[at]
+            {
+                koharu["western"] = json!({
+                    "kind": western.kind.label(),
+                    "score": (western.score * 1000.0).round() / 1000.0,
+                    "bbox": western.bbox,
+                });
             }
             layer["attributes"] = json!({
                 "c2pa": {"detection": action(
@@ -316,7 +329,11 @@ fn grown(
 /// A block whose source is the lettering: its box turned back by its tilt,
 /// and the turn, in its direction, at its size, its ink as its fill and its
 /// outline as its stroke.
-fn block(lettering: &Lettering, typography: Option<&Typography>) -> Value {
+fn block(
+    lettering: &Lettering,
+    typography: Option<&Typography>,
+    western: Option<Western>,
+) -> Value {
     let [x0, y0, x1, y1] = lettering.bbox;
     let (vertical, tilt) = typography.map_or((y1 - y0 > x1 - x0, 0.0), |found| {
         (found.vertical, found.tilt)
@@ -331,9 +348,10 @@ fn block(lettering: &Lettering, typography: Option<&Typography>) -> Value {
     let stroke = outline.map(|outline| opaque(outline.color));
     json!({
         "kind": "block",
-        "role": match lettering.kind {
-            Kind::Text => "text",
-            Kind::Onomatopoeia => "sfx",
+        "role": match (lettering.kind, western.map(|found| found.kind)) {
+            (Kind::Onomatopoeia, _) => "sfx",
+            (Kind::Text, Some(RegionKind::Narration)) => "narration",
+            (Kind::Text, _) => "text",
         },
         "source": {
             "frame": {"box": {"bounds": bounds}},

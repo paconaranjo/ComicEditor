@@ -648,7 +648,7 @@
         "readingOrderDescription": "Le sens des rangées d'une page. S'applique à la détection ; le scénario, la numérotation des blocs et l'export PSD le suivent.",
         "readingOrderManga": "Manga (droite à gauche)",
         "readingOrderWestern": "Occidental (gauche à droite)",
-        "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. For now the western model reports in Activity; classification and regrouping will be applied in later parts.",
+        "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. The western model classifies blocks and regroups them only into existing balloons and panels; it creates no new captions or panels.",
         "style": "Détection du style",
         "styleDescription": "Reprend le style de l’original.",
         "textThreshold": "Seuil du texte"
@@ -879,6 +879,7 @@
     },
     "noText": "Aucun texte sur cette page.",
     "sfx": "Effet sonore",
+    "narration": "Narration",
     "status": {
       "pending": "En attente",
       "untranslated": "OCR · Non traduit",
