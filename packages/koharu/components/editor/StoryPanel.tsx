@@ -692,11 +692,6 @@ function StoryPage({
                   })
                 : (labels.get(layer.id) ?? String(index + 1))
             }
-            shortPlacement={
-              panels.has(layer.id)
-                ? `${panels.get(layer.id)}·${labels.get(layer.id) ?? String(index + 1)}`
-                : (labels.get(layer.id) ?? String(index + 1))
-            }
             layer={layer}
             locked={locked}
             issues={isBlockLayer(layer) ? (issues.get(layer.id) ?? []) : []}
@@ -819,12 +814,10 @@ function StatusLabel({ status }: { status: BlockStatus }) {
 function ReadingNumber({
   number,
   placement,
-  shortPlacement,
   sfx,
 }: {
   number: string
   placement: string
-  shortPlacement: string
   sfx: boolean
 }) {
   return (
@@ -832,7 +825,7 @@ function ReadingNumber({
       <span
         aria-hidden
         className={cn(
-          'hidden size-5 shrink-0 place-items-center rounded-full bg-primary text-[10px] leading-none font-bold text-primary-foreground tabular-nums @min-[431px]/story:grid',
+          'grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[10px] leading-none font-bold text-primary-foreground tabular-nums',
           sfx &&
             'bg-transparent text-transparent ring-1 ring-primary [-webkit-text-stroke:0.5px_var(--primary)]',
         )}
@@ -841,12 +834,6 @@ function ReadingNumber({
       </span>
       <span className='hidden shrink-0 text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @min-[431px]/story:inline'>
         {placement}
-      </span>
-      <span
-        aria-hidden
-        className='shrink-0 text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @min-[431px]/story:hidden'
-      >
-        {shortPlacement}
       </span>
     </span>
   )
@@ -868,7 +855,6 @@ function StoryText({
   first,
   number,
   placement,
-  shortPlacement,
   layer,
   locked,
   issues,
@@ -887,8 +873,6 @@ function StoryText({
   number: string
   /** Its full panel placement, shown only when the panel is wide enough. */
   placement: string
-  /** Panel and text numbers only, for a narrow panel. */
-  shortPlacement: string
   layer: BlockLayer | TextLayer
   locked: boolean
   issues: ReviewIssue[]
@@ -962,7 +946,6 @@ function StoryText({
           <ReadingNumber
             number={number}
             placement={placement}
-            shortPlacement={shortPlacement}
             sfx={isBlockLayer(layer) && layer.role === 'sfx'}
           />
         )}
