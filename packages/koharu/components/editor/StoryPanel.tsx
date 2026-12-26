@@ -1152,12 +1152,7 @@ function StoryText({
             </div>
           ))}
           <div
-            className={cn(
-              'mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex',
-              !layer.approved &&
-                issues.some((issue) => !hiddenLabels.includes(`issue.${issue}`)) &&
-                'flex',
-            )}
+            className='mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'
           >
             <Button
               type='button'
