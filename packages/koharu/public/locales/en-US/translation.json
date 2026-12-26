@@ -367,7 +367,12 @@
     "title": "Layers",
     "translationLabel": "{{name}} translation",
     "unlock": "Unlock {{name}}",
-    "unlocked": "Unlocked"
+    "unlocked": "Unlocked",
+    "roles": {
+      "text": "Dialogue",
+      "narration": "Caption",
+      "sfx": "Sound effect"
+    }
   },
   "menu": {
     "about": "About",
