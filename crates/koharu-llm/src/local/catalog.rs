@@ -5,7 +5,7 @@ use koharu_runtime::Repository;
 use rig_core::catalog::ModelSpec;
 
 use super::{
-    Sampling,
+    Dry, Sampling,
     markup::{self, Markup},
 };
 use crate::{OCR, TRANSLATION};
@@ -78,6 +78,7 @@ const fn sampling(temperature: f64, top_k: u32, top_p: f64) -> Sampling {
         repeat_last_n: None,
         frequency_penalty: None,
         presence_penalty: None,
+        dry: None,
         enable_thinking: None,
         reasoning_effort: None,
     }
@@ -96,9 +97,29 @@ const GREEDY: Sampling = Sampling {
     repeat_last_n: None,
     frequency_penalty: None,
     presence_penalty: None,
+    dry: None,
     enable_thinking: None,
     reasoning_effort: None,
 };
+
+/// Muse Glimmer's settings: the shared ones, plus DRY. Glimmer's reasoning
+/// can settle into repeating itself at the low temperature translation
+/// wants, and a repeat penalty would fall on the quote that opens each text
+/// of a JSON answer; DRY penalizes repeated sequences instead. The values
+/// are the ones measured on a Glimmer variant against those loops
+/// (multiplier 0.8, base 1.75, two tokens allowed, the whole history
+/// looked at), with temperature, top-k, and top-p left as they were, so
+/// only the loops change until a real page says otherwise.
+const fn glimmer() -> Sampling {
+    let mut sampling = sampling(0.2, 64, 0.95);
+    sampling.dry = Some(Dry {
+        multiplier: 0.8,
+        base: 1.75,
+        allowed_length: 2,
+        penalty_last_n: -1,
+    });
+    sampling
+}
 
 impl Entry {
     /// The model as rig describes it, but for the context it gets, which
@@ -771,7 +792,7 @@ pub(crate) static MODELS: &[Entry] = &[
         projector: Some("mmproj-Muse-Glimmer-1.5-30B-BF16.gguf"),
         markup: Some(&markup::MUSE),
         kind: None,
-        sampling: sampling(0.2, 64, 0.95),
+        sampling: glimmer(),
         languages: None,
     },
     Entry {
@@ -1229,7 +1250,7 @@ pub(crate) static MODELS: &[Entry] = &[
         projector: Some("mmproj-Muse-Glimmer-1.5-30B-Uncensored-F16.gguf"),
         markup: Some(&markup::MUSE),
         kind: None,
-        sampling: sampling(0.2, 64, 0.95),
+        sampling: glimmer(),
         languages: None,
     },
     Entry {
@@ -1583,6 +1604,14 @@ mod tests {
     #[test]
     fn entries_are_unique_and_complete() {
         for (index, entry) in MODELS.iter().enumerate() {
+            assert_eq!(entry.sampling.check(), Ok(()), "{}", entry.id);
+            // DRY is Glimmer's alone until another model is measured with it.
+            assert_eq!(
+                entry.sampling.dry.is_some(),
+                entry.id.starts_with("muse-glimmer-"),
+                "{}",
+                entry.id
+            );
             assert!(!MODELS[..index].iter().any(|other| other.id == entry.id));
             assert!(!entry.quantizations.is_empty());
             for (index, quantization) in entry.quantizations.iter().enumerate() {

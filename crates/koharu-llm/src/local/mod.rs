@@ -89,6 +89,12 @@ pub struct Sampling {
     pub frequency_penalty: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub presence_penalty: Option<f32>,
+    /// DRY ("don't repeat yourself"): penalizes a token that would extend a
+    /// sequence the reply already wrote, harder the longer the repeat, so a
+    /// reasoning loop breaks up without the repeat penalty's cost on single
+    /// tokens a JSON answer needs, such as the quote opening each text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dry: Option<Dry>,
     /// What the chat template gets as `enable_thinking`; off by default.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enable_thinking: Option<bool>,
@@ -96,6 +102,20 @@ pub struct Sampling {
     /// read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<Effort>,
+}
+
+/// DRY's settings, as llama.cpp's sampler takes them. A multiplier of 0
+/// leaves the sampler out.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Dry {
+    pub multiplier: f32,
+    /// The penalty's growth per repeated token past `allowed_length`.
+    pub base: f32,
+    /// How long a repeat may run before it is penalized.
+    pub allowed_length: i32,
+    /// How many of the last tokens repeats are looked for in; -1 for all.
+    pub penalty_last_n: i32,
 }
 
 impl Sampling {
@@ -132,6 +152,24 @@ impl Sampling {
         }
         if self.repeat_last_n.is_some_and(|last| last < -1) {
             return Err("repeat_last_n must be -1 or more".to_owned());
+        }
+        if let Some(dry) = self.dry {
+            between(
+                Some(f64::from(dry.multiplier)),
+                "dry.multiplier",
+                0.0,
+                f64::MAX,
+            )?;
+            // At or below 1 the penalty never grows past the multiplier.
+            if !(dry.base.is_finite() && dry.base > 1.0) {
+                return Err(format!("dry.base must be over 1, not {}", dry.base));
+            }
+            if dry.allowed_length < 0 {
+                return Err("dry.allowed_length must be 0 or more".to_owned());
+            }
+            if dry.penalty_last_n < -1 {
+                return Err("dry.penalty_last_n must be -1 or more".to_owned());
+            }
         }
         Ok(())
     }
