@@ -143,8 +143,7 @@ export function StoryPanel() {
       // A translation just typed, not yet committed by its field, still
       // counts for approving: it is sent first, as the Approve button acts
       // on the draft.
-      const draft =
-        active instanceof HTMLTextAreaElement && focusedId ? active.value : null
+      const draft = active instanceof HTMLTextAreaElement && focusedId ? active.value : null
       let pastCurrent = currentId === null
       let firstEligible: { page: PageId; index: number; id: LayerId } | null = null
       let target: { page: PageId; index: number; id: LayerId } | null = null
@@ -297,10 +296,7 @@ export function StoryPanel() {
     ['memory', Brain, t('story.memory.title'), t('story.memory.short')],
   ] as const
   return (
-    <div
-      className='@container/story flex min-h-0 flex-1 flex-col'
-      onKeyDownCapture={onReviewKeys}
-    >
+    <div className='@container/story flex min-h-0 flex-1 flex-col' onKeyDownCapture={onReviewKeys}>
       <div className='flex items-center justify-between gap-1 px-2 pt-1.5'>
         {tools.map(([id, Icon, label, short]) => (
           <Button

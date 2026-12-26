@@ -3,8 +3,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { StoryPanel } from '@/components/editor/StoryPanel'
-import { useKoharuStore } from '@/lib/store'
 import { pagesKey, projectKey, queryClient, type ProjectView } from '@/lib/queries'
+import { useKoharuStore } from '@/lib/store'
 import type { Layer, PageSummary } from '@koharu/ipc/protocol'
 
 function summary(id: string): PageSummary {
