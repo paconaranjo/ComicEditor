@@ -367,7 +367,12 @@
     "title": "الطبقات",
     "translationLabel": "ترجمة {{name}}",
     "unlock": "إلغاء قفل {{name}}",
-    "unlocked": "غير مقفل"
+    "unlocked": "غير مقفل",
+    "roles": {
+      "text": "Dialogue",
+      "narration": "Caption",
+      "sfx": "Sound effect"
+    }
   },
   "menu": {
     "about": "عن البرنامج",

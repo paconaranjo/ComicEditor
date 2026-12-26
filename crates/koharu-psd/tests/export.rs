@@ -94,7 +94,7 @@ fn poster() -> (tempfile::TempDir, Session, koharu_scene::PageId) {
         json!({"op": "add_layer", "id": "$speech", "page": "$page", "parent": "$panel", "index": 0, "layer": {"kind": "balloon", "name": "Speech", "outline": "M110 10 H190 V90 H110 Z"}}),
         json!({"op": "add_layer", "id": "$first", "page": "$page", "parent": "$speech", "index": 0, "layer": block("First", 150.0, "最初")}),
         json!({"op": "add_layer", "id": "$second", "page": "$page", "parent": "$speech", "index": 1, "layer": block("Second", 115.0, "二番目")}),
-        json!({"op": "add_layer", "id": "$free", "page": "$page", "index": 4, "layer": block("Free", 10.0, "自由")}),
+        json!({"op": "add_layer", "id": "$free", "page": "$page", "index": 4, "layer": {"kind": "block", "name": "Free", "role": "narration", "source": {"frame": {"box": {"bounds": {"x": 10.0, "y": 20.0, "width": 30.0, "height": 40.0}}}, "content": "自由", "direction": "vertical", "language": "ja"}}}),
         json!({"op": "write_pixels", "layer": "$first.cleanup", "rect": {"x": 150, "y": 20, "width": 30, "height": 40}, "pixels": clean}),
         json!({"op": "write_pixels", "layer": "$first.mask", "rect": {"x": 150, "y": 20, "width": 30, "height": 40}, "pixels": glyphs}),
     ];
@@ -200,7 +200,7 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
             "Clean-up #5",
             "#5 \u{b7} 自由",
             "#5",
-            "#5 \u{b7} Text",
+            "#5 \u{b7} Caption",
         ]
     );
     assert!(file.layers()[0].is_visible());
@@ -300,6 +300,16 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
     assert!(!record(&file, "Balloon outline").is_visible());
     assert_eq!(
         record(&file, "Balloon \u{b7} Speech").section_type(),
+        SectionType::OpenFolder
+    );
+    // A block's folder carries its type after its number: dialogue in a
+    // balloon, and a narration block as a caption wherever it sits.
+    assert_eq!(
+        record(&file, "#3 \u{b7} Balloon").section_type(),
+        SectionType::OpenFolder
+    );
+    assert_eq!(
+        record(&file, "#5 \u{b7} Caption").section_type(),
         SectionType::OpenFolder
     );
 

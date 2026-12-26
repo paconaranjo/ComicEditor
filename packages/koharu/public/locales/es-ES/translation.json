@@ -367,7 +367,12 @@
     "title": "Capas",
     "translationLabel": "Traducción de {{name}}",
     "unlock": "Desbloquear {{name}}",
-    "unlocked": "Desbloqueada"
+    "unlocked": "Desbloqueada",
+    "roles": {
+      "text": "Diálogo",
+      "narration": "Cartela",
+      "sfx": "Onomatopeya"
+    }
   },
   "menu": {
     "about": "Acerca de",

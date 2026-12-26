@@ -367,7 +367,12 @@
     "title": "Lớp",
     "translationLabel": "Bản dịch của {{name}}",
     "unlock": "Mở khóa {{name}}",
-    "unlocked": "Đã mở khóa"
+    "unlocked": "Đã mở khóa",
+    "roles": {
+      "text": "Dialogue",
+      "narration": "Caption",
+      "sfx": "Sound effect"
+    }
   },
   "menu": {
     "about": "Giới thiệu",
