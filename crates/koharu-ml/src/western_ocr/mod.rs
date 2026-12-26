@@ -378,7 +378,7 @@ mod tests {
         let dictionary: Vec<String> = ["a", "b", " "].iter().map(|s| s.to_string()).collect();
         // "ab" read surely, then a space, then "ba" barely: the second
         // word is flagged, the mean sits between the two.
-        let sequence = [(1usize, 0.99f32), (2, 0.98), (3, 0.9), (2, 0.4), (1, 0.45)];
+        let sequence = [(1usize, 0.99f32), (2, 0.98), (3, 0.9), (2, 0.55), (1, 0.58)];
         let mut data = vec![0f32; sequence.len() * 4];
         for (step, (class, probability)) in sequence.into_iter().enumerate() {
             data[step * 4 + class] = probability;
@@ -386,9 +386,9 @@ mod tests {
         }
         let reading = ctc_decode(&data, sequence.len(), 4, &dictionary);
         assert_eq!(reading.text, "ab ba");
-        assert_eq!(reading.low_words, vec![("ba".to_owned(), 0.4)]);
+        assert_eq!(reading.low_words, vec![("ba".to_owned(), 0.55)]);
         let mean = reading.confidence.expect("letters were read");
-        assert!((0.7..0.71).contains(&mean), "{mean}");
+        assert!((0.77..0.78).contains(&mean), "{mean}");
         // Nothing read, no confidence invented.
         assert_eq!(ctc_decode(&[1.0, 0.0], 1, 2, &dictionary).confidence, None);
     }

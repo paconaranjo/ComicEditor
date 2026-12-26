@@ -1,6 +1,5 @@
-import type { GlossaryTerm, Layer, LayerId, Text } from '@koharu/ipc/protocol'
-
 import { questionedWords } from '@/lib/search'
+import type { GlossaryTerm, Layer, LayerId, Text } from '@koharu/ipc/protocol'
 
 export type TextLayer = Extract<Layer, { kind: 'text' }>
 export type BlockLayer = Extract<Layer, { kind: 'block' }>
