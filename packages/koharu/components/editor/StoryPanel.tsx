@@ -684,6 +684,7 @@ function StoryPage({
             shown={shown}
             first={at === 0}
             number={labels.get(layer.id) ?? String(index + 1)}
+            panel={panels.get(layer.id)}
             placement={
               panels.has(layer.id)
                 ? t('story.placement', {
@@ -813,10 +814,12 @@ function StatusLabel({ status }: { status: BlockStatus }) {
  * sound effect, as the canvas draws it while Story shows. */
 function ReadingNumber({
   number,
+  panel,
   placement,
   sfx,
 }: {
   number: string
+  panel?: string
   placement: string
   sfx: boolean
 }) {
@@ -832,9 +835,11 @@ function ReadingNumber({
       >
         {number}
       </span>
-      <span className='truncate text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @max-[430px]/story:hidden'>
-        {placement}
-      </span>
+      {panel && (
+        <span className='truncate text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @max-[430px]/story:hidden'>
+          {panel}-{number}
+        </span>
+      )}
     </span>
   )
 }
@@ -854,6 +859,7 @@ function StoryText({
   shown,
   first,
   number,
+  panel,
   placement,
   layer,
   locked,
@@ -871,7 +877,9 @@ function StoryText({
   first: boolean
   /** Its simple number, as the canvas badge draws it. */
   number: string
-  /** Its full panel placement, shown only when the panel is wide enough. */
+  /** Its panel's number, beside the badge as panel-text when wide. */
+  panel?: string
+  /** Its full panel placement, as the badge's tooltip. */
   placement: string
   layer: BlockLayer | TextLayer
   locked: boolean
@@ -941,10 +949,11 @@ function StoryText({
       onPointerEnter={() => shown && setStoryHover(layer.id)}
       onPointerLeave={() => setStoryHover(null)}
     >
-      <div className='flex min-h-6 flex-nowrap items-center gap-2 overflow-hidden'>
+      <div className='relative flex min-h-6 flex-nowrap items-center gap-2'>
         {!hiddenLabels.includes('numbering') && (
           <ReadingNumber
             number={number}
+            panel={panel}
             placement={placement}
             sfx={isBlockLayer(layer) && layer.role === 'sfx'}
           />
@@ -958,99 +967,103 @@ function StoryText({
           </span>
         )}
         <span className='flex-1' />
-        {isBlockLayer(layer) && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-xs'
-                  aria-label={t('story.review.ocr.toggle')}
-                  aria-pressed={reviewing}
-                  disabled={locked}
-                  className={cn(
-                    secondary,
-                    reviewing &&
-                      'pointer-events-auto text-amber-600 opacity-100 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-400',
-                  )}
-                  onClick={() => {
-                    focus()
-                    onReview(reviewing ? null : layer.id)
-                  }}
-                />
-              }
-            >
-              <ScanEye className='size-3' />
-            </TooltipTrigger>
-            <TooltipContent side='left'>{t('story.review.ocr.toggle')}</TooltipContent>
-          </Tooltip>
-        )}
-        {isBlockLayer(layer) && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-xs'
-                  aria-label={t('story.translate', { name: plainText(layer.source) })}
-                  disabled={locked}
-                  className={secondary}
-                  onClick={() => send(commands.runPipeline, { blocks: [layer.id] }, ['translate'])}
-                />
-              }
-            >
-              <Languages className='size-3' />
-            </TooltipTrigger>
-            <TooltipContent side='left'>
-              {t('story.translate', { name: plainText(layer.source) })}
-            </TooltipContent>
-          </Tooltip>
-        )}
-        {isBlockLayer(layer) &&
-          (['recognize', 'inpaint'] as const).map((stage) => (
-            <Tooltip key={stage}>
+        <span className='absolute right-0 flex items-center bg-[var(--surface-panel)] pl-1'>
+          {isBlockLayer(layer) && (
+            <Tooltip>
               <TooltipTrigger
                 render={
                   <Button
                     type='button'
                     variant='ghost'
                     size='icon-xs'
-                    aria-label={t(`navigator.run.${stage}`)}
+                    aria-label={t('story.review.ocr.toggle')}
+                    aria-pressed={reviewing}
                     disabled={locked}
-                    className={secondary}
-                    onClick={() => send(commands.runPipeline, { blocks: [layer.id] }, [stage])}
+                    className={cn(
+                      secondary,
+                      reviewing &&
+                        'pointer-events-auto text-amber-600 opacity-100 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-400',
+                    )}
+                    onClick={() => {
+                      focus()
+                      onReview(reviewing ? null : layer.id)
+                    }}
                   />
                 }
               >
-                {stage === 'recognize' ? (
-                  <ScanText className='size-3' />
-                ) : (
-                  <Eraser className='size-3' />
-                )}
+                <ScanEye className='size-3' />
               </TooltipTrigger>
-              <TooltipContent side='left'>{t(`navigator.run.${stage}`)}</TooltipContent>
+              <TooltipContent side='left'>{t('story.review.ocr.toggle')}</TooltipContent>
             </Tooltip>
-          ))}
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-xs'
-                aria-label={t('navigator.delete')}
-                disabled={locked}
-                className={cn(secondary, 'hover:text-destructive')}
-                onClick={() => removal.mutate()}
-              />
-            }
-          >
-            <Trash2 className='size-3' />
-          </TooltipTrigger>
-          <TooltipContent side='left'>{t('navigator.delete')}</TooltipContent>
-        </Tooltip>
+          )}
+          {isBlockLayer(layer) && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon-xs'
+                    aria-label={t('story.translate', { name: plainText(layer.source) })}
+                    disabled={locked}
+                    className={secondary}
+                    onClick={() =>
+                      send(commands.runPipeline, { blocks: [layer.id] }, ['translate'])
+                    }
+                  />
+                }
+              >
+                <Languages className='size-3' />
+              </TooltipTrigger>
+              <TooltipContent side='left'>
+                {t('story.translate', { name: plainText(layer.source) })}
+              </TooltipContent>
+            </Tooltip>
+          )}
+          {isBlockLayer(layer) &&
+            (['recognize', 'inpaint'] as const).map((stage) => (
+              <Tooltip key={stage}>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='icon-xs'
+                      aria-label={t(`navigator.run.${stage}`)}
+                      disabled={locked}
+                      className={secondary}
+                      onClick={() => send(commands.runPipeline, { blocks: [layer.id] }, [stage])}
+                    />
+                  }
+                >
+                  {stage === 'recognize' ? (
+                    <ScanText className='size-3' />
+                  ) : (
+                    <Eraser className='size-3' />
+                  )}
+                </TooltipTrigger>
+                <TooltipContent side='left'>{t(`navigator.run.${stage}`)}</TooltipContent>
+              </Tooltip>
+            ))}
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
+                  aria-label={t('navigator.delete')}
+                  disabled={locked}
+                  className={cn(secondary, 'hover:text-destructive')}
+                  onClick={() => removal.mutate()}
+                />
+              }
+            >
+              <Trash2 className='size-3' />
+            </TooltipTrigger>
+            <TooltipContent side='left'>{t('navigator.delete')}</TooltipContent>
+          </Tooltip>
+        </span>
       </div>
       {isBlockLayer(layer) ? (
         <>
@@ -1149,9 +1162,7 @@ function StoryText({
               </Button>
             </div>
           ))}
-          <div
-            className='mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'
-          >
+          <div className='mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'>
             <Button
               type='button'
               variant='ghost'
