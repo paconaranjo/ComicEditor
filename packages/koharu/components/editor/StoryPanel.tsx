@@ -684,6 +684,7 @@ function StoryPage({
             shown={shown}
             first={at === 0}
             number={labels.get(layer.id) ?? String(index + 1)}
+            panel={panels.get(layer.id)}
             placement={
               panels.has(layer.id)
                 ? t('story.placement', {
@@ -813,10 +814,12 @@ function StatusLabel({ status }: { status: BlockStatus }) {
  * sound effect, as the canvas draws it while Story shows. */
 function ReadingNumber({
   number,
+  panel,
   placement,
   sfx,
 }: {
   number: string
+  panel?: string
   placement: string
   sfx: boolean
 }) {
@@ -832,9 +835,11 @@ function ReadingNumber({
       >
         {number}
       </span>
-      <span className='truncate text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @max-[430px]/story:hidden'>
-        {placement}
-      </span>
+      {panel && (
+        <span className='truncate text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @max-[430px]/story:hidden'>
+          {panel}-{number}
+        </span>
+      )}
     </span>
   )
 }
@@ -854,6 +859,7 @@ function StoryText({
   shown,
   first,
   number,
+  panel,
   placement,
   layer,
   locked,
@@ -871,7 +877,9 @@ function StoryText({
   first: boolean
   /** Its simple number, as the canvas badge draws it. */
   number: string
-  /** Its full panel placement, shown only when the panel is wide enough. */
+  /** Its panel's number, beside the badge as panel-text when wide. */
+  panel?: string
+  /** Its full panel placement, as the badge's tooltip. */
   placement: string
   layer: BlockLayer | TextLayer
   locked: boolean
@@ -945,6 +953,7 @@ function StoryText({
         {!hiddenLabels.includes('numbering') && (
           <ReadingNumber
             number={number}
+            panel={panel}
             placement={placement}
             sfx={isBlockLayer(layer) && layer.role === 'sfx'}
           />
@@ -998,7 +1007,9 @@ function StoryText({
                     aria-label={t('story.translate', { name: plainText(layer.source) })}
                     disabled={locked}
                     className={secondary}
-                    onClick={() => send(commands.runPipeline, { blocks: [layer.id] }, ['translate'])}
+                    onClick={() =>
+                      send(commands.runPipeline, { blocks: [layer.id] }, ['translate'])
+                    }
                   />
                 }
               >
@@ -1151,9 +1162,7 @@ function StoryText({
               </Button>
             </div>
           ))}
-          <div
-            className='mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'
-          >
+          <div className='mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'>
             <Button
               type='button'
               variant='ghost'
