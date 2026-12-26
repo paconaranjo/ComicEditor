@@ -51,7 +51,9 @@ impl Picker {
         let repeat = sampling.repeat_penalty.unwrap_or(1.0);
         let frequency = sampling.frequency_penalty.unwrap_or(0.0);
         let presence = sampling.presence_penalty.unwrap_or(0.0);
-        let penalized = repeat != 1.0 || frequency != 0.0 || presence != 0.0;
+        let dry = sampling.dry.filter(|dry| dry.multiplier > 0.0);
+        let penalties = repeat != 1.0 || frequency != 0.0 || presence != 0.0;
+        let penalized = penalties || dry.is_some();
         let temperature = sampling.temperature.unwrap_or(1.0);
         let mut samplers = Vec::new();
         if let Some(grammar) = grammar {
@@ -60,7 +62,7 @@ impl Picker {
             }
             samplers.push(LlamaSampler::from(grammar));
         }
-        if penalized {
+        if penalties {
             let mut penalties = LlamaSampler::penalties(
                 model.n_vocab(),
                 // llama.cpp's default window.
@@ -71,6 +73,21 @@ impl Picker {
             );
             penalties.accept_many(history.iter().copied());
             samplers.push(penalties);
+        }
+        if let Some(dry) = dry {
+            // llama.cpp's own sequence breakers: a repeat that crosses a
+            // line, a colon, a quote, or an asterisk starts over, so the
+            // structure of a JSON answer is not what gets penalized.
+            let mut sampler = LlamaSampler::dry(
+                model,
+                dry.multiplier,
+                dry.base,
+                dry.allowed_length,
+                dry.penalty_last_n,
+                ["\n", ":", "\"", "*"],
+            );
+            sampler.accept_many(history.iter().copied());
+            samplers.push(sampler);
         }
         if temperature == 0.0 {
             samplers.push(LlamaSampler::greedy());
