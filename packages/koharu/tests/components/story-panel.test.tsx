@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { StoryPanel } from '@/components/editor/StoryPanel'
 import { pagesKey, projectKey, queryClient, type ProjectView } from '@/lib/queries'
-import type { PageSummary } from '@koharu/ipc/protocol'
+import type { Layer, PageSummary } from '@koharu/ipc/protocol'
 
 function summary(id: string): PageSummary {
   return { id, size: { width: 100, height: 100 }, background: null, texts: 0, translated: 0 }
@@ -21,18 +21,18 @@ function project(ids: string[]): ProjectView {
   }
 }
 
-function show(ids: string[]) {
+function show(ids: string[], layers: Layer[] = []) {
   queryClient.setQueryData(projectKey, project(ids))
   for (const id of ids) {
     queryClient.setQueryData([...pagesKey, id], {
-      page: { id, size: { width: 100, height: 100 }, background: null, layers: [] },
-      story: [],
+      page: { id, size: { width: 100, height: 100 }, background: null, layers },
+      story: layers.map((layer) => layer.id),
     })
   }
 }
 
-function Panel({ ids }: { ids: string[] }) {
-  show(ids)
+function Panel({ ids, layers }: { ids: string[]; layers?: Layer[] }) {
+  show(ids, layers)
   return <StoryPanel />
 }
 
@@ -54,5 +54,48 @@ describe('StoryPanel', () => {
     expect(screen.getByRole('button', { name: 'Page 1' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Page 2' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Page 3' })).not.toBeInTheDocument()
+  })
+
+  it('collapses and expands a page from its heading', () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Panel ids={['p1']} />
+      </QueryClientProvider>,
+    )
+
+    const collapse = screen.getByRole('button', { name: 'Collapse page 1' })
+    expect(collapse).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(collapse)
+    expect(screen.getByRole('button', { name: 'Expand page 1' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+  })
+
+  it('lets a just-typed translation be approved before it commits', () => {
+    const block = {
+      id: 'b1',
+      name: 'b1',
+      kind: 'block',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blend: 'normal',
+      attributes: {},
+      source: { content: [{ insert: 'Hello' }] },
+      translation: { content: [] },
+    } as unknown as Layer
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Panel ids={['p1']} layers={[block]} />
+      </QueryClientProvider>,
+    )
+
+    const approve = screen.getByRole('button', { name: 'Approve' })
+    expect(approve).toBeDisabled()
+    fireEvent.change(screen.getByPlaceholderText('Write the translation…'), {
+      target: { value: 'Hola' },
+    })
+    expect(approve).toBeEnabled()
   })
 })
