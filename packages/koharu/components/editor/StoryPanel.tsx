@@ -896,6 +896,11 @@ function StoryText({
   const setStoryHover = useKoharuStore((state) => state.setStoryHover)
   const hiddenLabels = useKoharuStore((state) => state.hiddenLabels)
   const show = useShowPage()
+  // The translation as typed, before the field commits it, so Approve and
+  // Keep alternative act on it at once instead of waiting out the pause.
+  const committed = isBlockLayer(layer) ? plainText(layer.translation) : ''
+  const [draft, setDraft] = useState<{ base: string; text: string } | null>(null)
+  const translation = draft && draft.base === committed ? draft.text : committed
 
   const focus = () => {
     const { selectedLayers, selectLayers } = useKoharuStore.getState()
@@ -1113,7 +1118,8 @@ function StoryText({
             wrap='soft'
             disabled={locked}
             className={`${field} text-[13px] leading-5 font-medium text-foreground italic placeholder:opacity-70 md:text-[13px]`}
-            value={plainText(layer.translation)}
+            value={committed}
+            onDraftChange={(text) => setDraft({ base: committed, text })}
             onCommit={(text) => send(setText, layer.id, text)}
           />
           {(layer.alternatives ?? []).map((alternative) => (
@@ -1162,7 +1168,7 @@ function StoryText({
               </Button>
             </div>
           ))}
-          <div className='mt-1.5 hidden flex-wrap items-center gap-1 group-hover:flex group-data-[selected=true]:flex group-focus-within:flex'>
+          <div className='mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'>
             <Button
               type='button'
               variant='ghost'
@@ -1173,7 +1179,7 @@ function StoryText({
                   'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 hover:text-emerald-700 dark:text-emerald-300 dark:hover:text-emerald-300',
               )}
               aria-pressed={Boolean(layer.approved)}
-              disabled={locked || !plainText(layer.translation).trim()}
+              disabled={locked || !translation.trim()}
               onClick={() => send(setApproved, layer.id, !layer.approved)}
             >
               <Check className='size-3' />
@@ -1203,15 +1209,10 @@ function StoryText({
               size='xs'
               className='h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-primary'
               disabled={
-                locked ||
-                !plainText(layer.translation).trim() ||
-                (layer.alternatives ?? []).includes(plainText(layer.translation))
+                locked || !translation.trim() || (layer.alternatives ?? []).includes(translation)
               }
               onClick={() =>
-                send(setAlternatives, layer.id, [
-                  ...(layer.alternatives ?? []),
-                  plainText(layer.translation),
-                ])
+                send(setAlternatives, layer.id, [...(layer.alternatives ?? []), translation])
               }
             >
               <Plus className='size-3' />
