@@ -846,7 +846,8 @@
       "hint": "تُسجَّل الترجمات المستقرة هنا. السطر المتكرر يعيد استخدام إدخاله؛ عند الاستيراد إدخال واحد في كل سطر: الأصلي، علامة جدولة، الترجمة.",
       "empty": "لا شيء محفوظ بعد. تستقر الترجمات هنا أثناء ترجمة الصفحات وتعيد الأسطر المتكررة استخدامها.",
       "imported": "Imported: {{count}} balloons updated.",
-      "exportTranscript": "Export transcript"
+      "exportTranscript": "Export transcript",
+      "short": "Memory"
     },
     "search": {
       "title": "البحث والإصلاح",
@@ -930,7 +931,11 @@
     "pageTextCount_other": "{{count}} texts",
     "onCanvas": "on the canvas",
     "placement": "Panel {{panel}} · Text {{number}}",
-    "emptyPanelLegend": "Dashed frame = panel with no text"
+    "emptyPanelLegend": "Dashed frame = panel with no text",
+    "translationPlaceholder": "Write the translation…",
+    "progress": "{{approved}}/{{total}} approved",
+    "collapsePage": "Collapse page {{number}}",
+    "expandPage": "Expand page {{number}}"
   },
   "styles": {
     "clearOverrides": "مسح التجاوزات",

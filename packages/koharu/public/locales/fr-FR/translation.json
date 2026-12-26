@@ -846,7 +846,8 @@
       "hint": "Les traductions établies sont conservées ici. Une ligne répétée réutilise son entrée ; à l’import, une entrée par ligne : source, tabulation, traduction.",
       "empty": "Rien en mémoire pour le moment. Les traductions s’y établissent au fil des pages et les lignes répétées les réutilisent.",
       "imported": "Imported: {{count}} balloons updated.",
-      "exportTranscript": "Export transcript"
+      "exportTranscript": "Export transcript",
+      "short": "Memory"
     },
     "search": {
       "title": "Rechercher et corriger",
@@ -930,7 +931,11 @@
     "pageTextCount_other": "{{count}} texts",
     "onCanvas": "on the canvas",
     "placement": "Panel {{panel}} · Text {{number}}",
-    "emptyPanelLegend": "Dashed frame = panel with no text"
+    "emptyPanelLegend": "Dashed frame = panel with no text",
+    "translationPlaceholder": "Write the translation…",
+    "progress": "{{approved}}/{{total}} approved",
+    "collapsePage": "Collapse page {{number}}",
+    "expandPage": "Expand page {{number}}"
   },
   "styles": {
     "clearOverrides": "Effacer les remplacements",

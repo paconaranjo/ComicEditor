@@ -846,7 +846,8 @@
       "hint": "As traduções consolidadas ficam guardadas aqui. Uma linha repetida reutiliza sua entrada; ao importar, uma entrada por linha: original, tabulação, tradução.",
       "empty": "Nada guardado ainda. As traduções se consolidam aqui ao traduzir páginas e as linhas repetidas as reutilizam.",
       "imported": "Imported: {{count}} balloons updated.",
-      "exportTranscript": "Export transcript"
+      "exportTranscript": "Export transcript",
+      "short": "Memory"
     },
     "search": {
       "title": "Buscar e corrigir",
@@ -930,7 +931,11 @@
     "pageTextCount_other": "{{count}} texts",
     "onCanvas": "on the canvas",
     "placement": "Panel {{panel}} · Text {{number}}",
-    "emptyPanelLegend": "Dashed frame = panel with no text"
+    "emptyPanelLegend": "Dashed frame = panel with no text",
+    "translationPlaceholder": "Write the translation…",
+    "progress": "{{approved}}/{{total}} approved",
+    "collapsePage": "Collapse page {{number}}",
+    "expandPage": "Expand page {{number}}"
   },
   "styles": {
     "clearOverrides": "Limpar substituições",

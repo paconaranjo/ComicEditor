@@ -846,7 +846,8 @@
       "hint": "Settled translations are kept here. A repeated line reuses its entry; importing replaces each source’s entry and updates the unlocked balloons holding it. Format: JSON, or one entry a line: source, tab, translation.",
       "empty": "Nothing remembered yet. Translations settle here as pages are translated, and repeated lines reuse them.",
       "imported": "Imported: {{count}} balloons updated.",
-      "exportTranscript": "Export transcript"
+      "exportTranscript": "Export transcript",
+      "short": "Memory"
     },
     "search": {
       "title": "Find and fix",
@@ -930,7 +931,11 @@
     "pageTextCount_other": "{{count}} texts",
     "onCanvas": "on the canvas",
     "placement": "Panel {{panel}} · Text {{number}}",
-    "emptyPanelLegend": "Dashed frame = panel with no text"
+    "emptyPanelLegend": "Dashed frame = panel with no text",
+    "translationPlaceholder": "Write the translation…",
+    "progress": "{{approved}}/{{total}} approved",
+    "collapsePage": "Collapse page {{number}}",
+    "expandPage": "Expand page {{number}}"
   },
   "styles": {
     "clearOverrides": "Clear overrides",

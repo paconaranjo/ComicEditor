@@ -55,4 +55,20 @@ describe('StoryPanel', () => {
     expect(screen.getByRole('button', { name: 'Page 2' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Page 3' })).not.toBeInTheDocument()
   })
+
+  it('collapses and expands a page from its heading', () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Panel ids={['p1']} />
+      </QueryClientProvider>,
+    )
+
+    const collapse = screen.getByRole('button', { name: 'Collapse page 1' })
+    expect(collapse).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(collapse)
+    expect(screen.getByRole('button', { name: 'Expand page 1' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+  })
 })

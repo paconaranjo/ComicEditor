@@ -82,6 +82,7 @@ export function StoryPanel() {
   const [tool, setTool] = useState<'search' | 'glossary' | 'memory' | null>(null)
   // The block whose OCR is being checked against its original crop, if any.
   const [reviewing, setReviewing] = useState<LayerId | null>(null)
+  const [collapsed, setCollapsed] = useState<ReadonlySet<PageId>>(new Set())
   const focusedIndex = pages.findIndex((page) => page.id === focused)
   const virtualizer = useVirtualizer({
     count: pages.length,
@@ -225,14 +226,14 @@ export function StoryPanel() {
     )
   }
   const tools = [
-    ['search', Search, t('story.search.title')],
-    ['glossary', BookOpen, t('story.glossary.title')],
-    ['memory', Brain, t('story.memory.title')],
+    ['search', Search, t('story.search.title'), t('story.search.search')],
+    ['glossary', BookOpen, t('story.glossary.title'), t('story.glossary.title')],
+    ['memory', Brain, t('story.memory.title'), t('story.memory.short')],
   ] as const
   return (
-    <>
+    <div className='@container/story flex min-h-0 flex-1 flex-col'>
       <div className='flex items-center justify-between gap-1 px-2 pt-1.5'>
-        {tools.map(([id, Icon, label]) => (
+        {tools.map(([id, Icon, label, short]) => (
           <Button
             key={id}
             type='button'
@@ -246,7 +247,8 @@ export function StoryPanel() {
             onClick={() => setTool(tool === id ? null : id)}
           >
             <Icon className='size-3' />
-            {label}
+            <span className='@max-[390px]/story:hidden'>{label}</span>
+            <span className='hidden @max-[390px]/story:inline'>{short}</span>
             <ChevronDown
               className={cn(
                 'size-2.5 opacity-60 transition-transform',
@@ -297,6 +299,15 @@ export function StoryPanel() {
                   page={page.id}
                   number={item.index + 1}
                   shown={page.id === shown}
+                  collapsed={collapsed.has(page.id)}
+                  onToggleCollapsed={() =>
+                    setCollapsed((current) => {
+                      const next = new Set(current)
+                      if (next.has(page.id)) next.delete(page.id)
+                      else next.add(page.id)
+                      return next
+                    })
+                  }
                   measure={virtualizer.measureElement}
                 />
               </div>
@@ -304,7 +315,7 @@ export function StoryPanel() {
           })}
         </div>
       </ScrollArea>
-    </>
+    </div>
   )
 }
 
@@ -401,112 +412,132 @@ function StatusLegend({
     waits.current.delete(status)
     onFilter(filter === status ? null : status)
   }
+  const total = counts ? Object.values(counts).reduce((sum, count) => sum + count, 0) : 0
   return (
     <div
-      className='flex flex-wrap items-center gap-0.5 border-b border-border/50 px-2 py-1'
+      className='border-b border-border/50 px-2 py-1'
       aria-label={t('story.title')}
       onPointerEnter={() => setCounting(true)}
     >
-      {statusOrder.map((status) => {
-        const id: LabelId = `status.${status}`
-        const isHidden = hidden.includes(id)
-        const name = t(`story.status.${status}`)
-        const meta = [
-          counts ? t('story.review.blockCount', { count: counts[status] }) : null,
-          t(isHidden ? 'story.review.labelHidden' : 'story.review.labelVisible'),
-          filter === status ? t('story.review.filteringOnly') : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')
-        const hints = [
-          t(isHidden ? 'story.review.clickHintShow' : 'story.review.clickHintHide'),
-          filter === status
-            ? t('story.review.doubleClickHintAll')
-            : t('story.review.doubleClickHintOnly', { name }),
-        ]
-        return (
-          <Tooltip key={status}>
+      <div className='flex flex-wrap items-center gap-0.5'>
+        {statusOrder.map((status) => {
+          const id: LabelId = `status.${status}`
+          const isHidden = hidden.includes(id)
+          const name = t(`story.status.${status}`)
+          const meta = [
+            counts ? t('story.review.blockCount', { count: counts[status] }) : null,
+            t(isHidden ? 'story.review.labelHidden' : 'story.review.labelVisible'),
+            filter === status ? t('story.review.filteringOnly') : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+          const hints = [
+            t(isHidden ? 'story.review.clickHintShow' : 'story.review.clickHintHide'),
+            filter === status
+              ? t('story.review.doubleClickHintAll')
+              : t('story.review.doubleClickHintOnly', { name }),
+          ]
+          return (
+            <Tooltip key={status}>
+              <TooltipTrigger
+                render={
+                  <button
+                    type='button'
+                    aria-pressed={isHidden}
+                    aria-label={`${name} · ${meta}. ${hints.join('. ')}`}
+                    className={cn(
+                      'group inline-flex h-7 touch-manipulation items-center gap-1 rounded-full px-1.5 transition-opacity hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                      statusTextColors[status],
+                      filter === status && 'bg-accent shadow-[inset_0_0_0_2px_currentColor]',
+                      filter && filter !== status && 'opacity-35 hover:opacity-100',
+                      counts?.[status] === 0 && 'opacity-40 hover:opacity-100',
+                    )}
+                    onClick={(event) => dotClick(status, event.detail)}
+                    onDoubleClick={() => dotDoubleClick(status)}
+                    onFocus={() => setCounting(true)}
+                  />
+                }
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    'relative size-3 rounded-full transition-transform group-hover:scale-110',
+                    filter === status && 'scale-125',
+                    isHidden
+                      ? 'border-2 border-current bg-transparent opacity-45 after:absolute after:top-1/2 after:right-[-3px] after:left-[-3px] after:h-0.5 after:-translate-y-1/2 after:-rotate-45 after:rounded-full after:bg-current after:opacity-80'
+                      : statusDots[status],
+                  )}
+                />
+                {counts && (
+                  <span aria-hidden className='text-[10px] text-muted-foreground tabular-nums'>
+                    {counts[status]}
+                  </span>
+                )}
+              </TooltipTrigger>
+              <TooltipContent
+                side='bottom'
+                align='start'
+                className='block w-52 max-w-60 rounded-lg border border-border bg-popover px-2.5 py-2 text-popover-foreground shadow-md [&>span]:hidden'
+              >
+                <div>
+                  <div className='flex items-center gap-1.5 text-[11px] font-semibold'>
+                    <span
+                      aria-hidden
+                      className={cn('size-2 shrink-0 rounded-full', statusDots[status])}
+                    />
+                    {name}
+                  </div>
+                  <div className='mt-0.5 text-[10px] text-muted-foreground'>{meta}</div>
+                  <div className='mt-1.5 text-[10px] leading-4 text-muted-foreground/80'>
+                    {hints.map((hint) => (
+                      <div key={hint}>{hint}</div>
+                    ))}
+                  </div>
+                </div>
+              </TooltipContent>
+            </Tooltip>
+          )
+        })}
+        {hiddenDefs.length > 0 && (
+          <Tooltip>
             <TooltipTrigger
               render={
                 <button
                   type='button'
-                  aria-pressed={isHidden}
-                  aria-label={`${name} · ${meta}. ${hints.join('. ')}`}
-                  className={cn(
-                    'group grid size-7 touch-manipulation place-items-center rounded-full transition-opacity hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                    statusTextColors[status],
-                    filter === status && 'bg-accent shadow-[inset_0_0_0_2px_currentColor]',
-                    filter && filter !== status && 'opacity-35 hover:opacity-100',
-                  )}
-                  onClick={(event) => dotClick(status, event.detail)}
-                  onDoubleClick={() => dotDoubleClick(status)}
-                  onFocus={() => setCounting(true)}
+                  aria-label={t('labels.showAll')}
+                  className='ml-1 grid size-6 place-items-center rounded-full text-muted-foreground/70 hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+                  onClick={showAll}
                 />
               }
             >
-              <span
-                aria-hidden
-                className={cn(
-                  'relative size-3 rounded-full transition-transform group-hover:scale-110',
-                  filter === status && 'scale-125',
-                  isHidden
-                    ? 'border-2 border-current bg-transparent opacity-45 after:absolute after:top-1/2 after:right-[-3px] after:left-[-3px] after:h-0.5 after:-translate-y-1/2 after:-rotate-45 after:rounded-full after:bg-current after:opacity-80'
-                    : statusDots[status],
-                )}
-              />
+              <Eye className='size-3.5' />
             </TooltipTrigger>
-            <TooltipContent
-              side='bottom'
-              align='start'
-              className='block w-52 max-w-60 rounded-lg border border-border bg-popover px-2.5 py-2 text-popover-foreground shadow-md [&>span]:hidden'
-            >
-              <div>
-                <div className='flex items-center gap-1.5 text-[11px] font-semibold'>
-                  <span
-                    aria-hidden
-                    className={cn('size-2 shrink-0 rounded-full', statusDots[status])}
-                  />
-                  {name}
-                </div>
-                <div className='mt-0.5 text-[10px] text-muted-foreground'>{meta}</div>
-                <div className='mt-1.5 text-[10px] leading-4 text-muted-foreground/80'>
-                  {hints.map((hint) => (
-                    <div key={hint}>{hint}</div>
-                  ))}
-                </div>
-              </div>
-            </TooltipContent>
+            <TooltipContent side='bottom'>{t('labels.showAll')}</TooltipContent>
           </Tooltip>
-        )
-      })}
-      {hiddenDefs.length > 0 && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type='button'
-                aria-label={t('labels.showAll')}
-                className='ml-1 grid size-6 place-items-center rounded-full text-muted-foreground/70 hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
-                onClick={showAll}
-              />
-            }
+        )}
+        {filter && (
+          <button
+            type='button'
+            title={t('story.review.clearFilter')}
+            aria-label={t('story.review.clearFilter')}
+            className='ml-auto inline-flex h-6 items-center gap-1.5 rounded-full border border-border/70 px-2 text-[10px] font-medium whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+            onClick={() => onFilter(null)}
           >
-            <Eye className='size-3.5' />
-          </TooltipTrigger>
-          <TooltipContent side='bottom'>{t('labels.showAll')}</TooltipContent>
-        </Tooltip>
-      )}
-      {filter && (
-        <button
-          type='button'
-          title={t('story.review.clearFilter')}
-          aria-label={t('story.review.clearFilter')}
-          className='ml-auto inline-flex h-6 items-center gap-1.5 rounded-full border border-border/70 px-2 text-[10px] font-medium whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
-          onClick={() => onFilter(null)}
-        >
-          <span aria-hidden className={cn('size-2 rounded-full', statusDots[filter])} />
-          {t('story.review.onlyStatus', { name: t(`story.status.${filter}`) })}
-        </button>
+            <span aria-hidden className={cn('size-2 rounded-full', statusDots[filter])} />
+            {t('story.review.onlyStatus', { name: t(`story.status.${filter}`) })}
+          </button>
+        )}
+      </div>
+      {counts && total > 0 && (
+        <div className='mt-1 flex items-center gap-2 px-1 text-[10px] text-muted-foreground tabular-nums'>
+          <span>{t('story.progress', { approved: counts.approved, total })}</span>
+          <span aria-hidden className='h-0.5 flex-1 overflow-hidden rounded-full bg-border'>
+            <span
+              className='block h-full bg-emerald-500 transition-[width]'
+              style={{ width: `${(counts.approved / total) * 100}%` }}
+            />
+          </span>
+        </div>
       )}
     </div>
   )
@@ -522,6 +553,8 @@ function StoryPage({
   page,
   number,
   shown,
+  collapsed,
+  onToggleCollapsed,
   measure,
 }: {
   reviewing: LayerId | null
@@ -533,6 +566,8 @@ function StoryPage({
   page: PageId
   number: number
   shown: boolean
+  collapsed: boolean
+  onToggleCollapsed: () => void
   measure: (node: Element | null) => void
 }) {
   const { t } = useTranslation()
@@ -596,7 +631,10 @@ function StoryPage({
   }
   return (
     <section ref={data ? measure : undefined} data-index={number - 1} className='pb-2'>
-      <h3 data-shown={shown} className='relative flex items-center pt-1.5'>
+      <h3
+        data-shown={shown}
+        className='sticky top-0 z-10 flex items-center bg-[var(--surface-panel)] pt-1.5'
+      >
         <Button
           type='button'
           variant='ghost'
@@ -620,37 +658,52 @@ function StoryPage({
           )}
         </Button>
         {run && <PageRun run={run} />}
+        <button
+          type='button'
+          aria-expanded={!collapsed}
+          aria-label={t(collapsed ? 'story.expandPage' : 'story.collapsePage', { number })}
+          title={emptyPanel ? t('story.emptyPanelLegend') : undefined}
+          className='mr-1 grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+          onClick={onToggleCollapsed}
+        >
+          <ChevronDown
+            aria-hidden
+            className={cn('size-3.5 transition-transform', collapsed && '-rotate-90')}
+          />
+        </button>
       </h3>
-      {emptyPanel && (
-        <p className='px-3 py-1 text-[10px] leading-4 text-muted-foreground'>
-          {t('story.emptyPanelLegend')}
-        </p>
-      )}
-      {visible.map(({ layer, locked, index }, at) => (
-        <StoryText
-          reviewing={reviewing === layer.id}
-          onReview={onReview}
-          onAdvance={onAdvance}
-          progress={progress}
-          key={layer.id}
-          page={page}
-          shown={shown}
-          first={at === 0}
-          number={
-            panels.has(layer.id)
-              ? t('story.placement', {
-                  panel: panels.get(layer.id),
-                  number: labels.get(layer.id) ?? String(index + 1),
-                })
-              : (labels.get(layer.id) ?? String(index + 1))
-          }
-          layer={layer}
-          locked={locked}
-          issues={isBlockLayer(layer) ? (issues.get(layer.id) ?? []) : []}
-          onIssue={onIssue}
-        />
-      ))}
-      {data && texts.length === 0 && (
+      {!collapsed &&
+        visible.map(({ layer, locked, index }, at) => (
+          <StoryText
+            reviewing={reviewing === layer.id}
+            onReview={onReview}
+            onAdvance={onAdvance}
+            progress={progress}
+            key={layer.id}
+            page={page}
+            shown={shown}
+            first={at === 0}
+            number={labels.get(layer.id) ?? String(index + 1)}
+            placement={
+              panels.has(layer.id)
+                ? t('story.placement', {
+                    panel: panels.get(layer.id),
+                    number: labels.get(layer.id) ?? String(index + 1),
+                  })
+                : (labels.get(layer.id) ?? String(index + 1))
+            }
+            shortPlacement={
+              panels.has(layer.id)
+                ? `${panels.get(layer.id)}·${labels.get(layer.id) ?? String(index + 1)}`
+                : (labels.get(layer.id) ?? String(index + 1))
+            }
+            layer={layer}
+            locked={locked}
+            issues={isBlockLayer(layer) ? (issues.get(layer.id) ?? []) : []}
+            onIssue={onIssue}
+          />
+        ))}
+      {!collapsed && data && texts.length === 0 && (
         <p className='px-3 py-1 text-[10px] leading-4 text-muted-foreground'>{t('story.noText')}</p>
       )}
     </section>
@@ -763,15 +816,38 @@ function StatusLabel({ status }: { status: BlockStatus }) {
 
 /** A text's place in reading order as plain pink tabular text, hollow for a
  * sound effect, as the canvas draws it while Story shows. */
-function ReadingNumber({ number, sfx }: { number: string; sfx: boolean }) {
+function ReadingNumber({
+  number,
+  placement,
+  shortPlacement,
+  sfx,
+}: {
+  number: string
+  placement: string
+  shortPlacement: string
+  sfx: boolean
+}) {
   return (
-    <span
-      className={cn(
-        'text-[11px] leading-none font-semibold text-primary tabular-nums',
-        sfx && 'text-transparent [-webkit-text-stroke:1px_var(--primary)]',
-      )}
-    >
-      {number}
+    <span className='inline-flex min-w-0 items-center gap-1.5' title={placement}>
+      <span
+        aria-hidden
+        className={cn(
+          'grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[10px] leading-none font-bold text-primary-foreground tabular-nums',
+          sfx &&
+            'bg-transparent text-transparent ring-1 ring-primary [-webkit-text-stroke:0.5px_var(--primary)]',
+        )}
+      >
+        {number}
+      </span>
+      <span className='truncate text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @max-[430px]/story:hidden'>
+        {placement}
+      </span>
+      <span
+        aria-hidden
+        className='hidden text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @max-[430px]/story:inline'
+      >
+        {shortPlacement}
+      </span>
     </span>
   )
 }
@@ -791,6 +867,8 @@ function StoryText({
   shown,
   first,
   number,
+  placement,
+  shortPlacement,
   layer,
   locked,
   issues,
@@ -805,8 +883,12 @@ function StoryText({
   shown: boolean
   /** The page's first shown text, which carries no line above it. */
   first: boolean
-  /** Its simple number, or its panel placement, as the canvas draws it. */
+  /** Its simple number, as the canvas badge draws it. */
   number: string
+  /** Its full panel placement, shown only when the panel is wide enough. */
+  placement: string
+  /** Panel and text numbers only, for a narrow panel. */
+  shortPlacement: string
   layer: BlockLayer | TextLayer
   locked: boolean
   issues: ReviewIssue[]
@@ -875,15 +957,20 @@ function StoryText({
       onPointerEnter={() => shown && setStoryHover(layer.id)}
       onPointerLeave={() => setStoryHover(null)}
     >
-      <div className='flex min-h-6 items-center gap-2'>
+      <div className='flex min-h-6 flex-nowrap items-center gap-2 overflow-hidden'>
         {!hiddenLabels.includes('numbering') && (
-          <ReadingNumber number={number} sfx={isBlockLayer(layer) && layer.role === 'sfx'} />
+          <ReadingNumber
+            number={number}
+            placement={placement}
+            shortPlacement={shortPlacement}
+            sfx={isBlockLayer(layer) && layer.role === 'sfx'}
+          />
         )}
         {isBlockLayer(layer) && !hiddenLabels.includes(`status.${blockStatus(layer, locked)}`) && (
           <StatusLabel status={blockStatus(layer, locked)} />
         )}
         {kind && !hiddenLabels.includes('kind') && (
-          <span className='text-[8px] font-semibold tracking-[0.16em] text-muted-foreground/80 uppercase'>
+          <span className='shrink-0 rounded-full border border-border/60 px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.12em] whitespace-nowrap text-muted-foreground/80 uppercase'>
             {kind}
           </span>
         )}
@@ -1026,10 +1113,10 @@ function StoryText({
           <CommitTextarea
             data-story-translation={layer.id}
             aria-label={t('layers.translationLabel', { name })}
-            placeholder={t('inspector.translation')}
+            placeholder={t('story.translationPlaceholder')}
             wrap='soft'
             disabled={locked}
-            className={`${field} text-[13px] leading-5 font-medium text-foreground md:text-[13px]`}
+            className={`${field} text-[13px] leading-5 font-medium text-foreground italic placeholder:opacity-70 md:text-[13px]`}
             value={plainText(layer.translation)}
             onCommit={(text) => send(setText, layer.id, text)}
           />
@@ -1079,7 +1166,14 @@ function StoryText({
               </Button>
             </div>
           ))}
-          <div className='mt-1.5 flex flex-wrap items-center gap-1'>
+          <div
+            className={cn(
+              'mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex',
+              !layer.approved &&
+                issues.some((issue) => !hiddenLabels.includes(`issue.${issue}`)) &&
+                'flex',
+            )}
+          >
             <Button
               type='button'
               variant='ghost'
