@@ -821,7 +821,7 @@ function ReadingNumber({
   sfx: boolean
 }) {
   return (
-    <span className='inline-flex shrink-0 items-center gap-1.5' title={placement}>
+    <span className='inline-flex min-w-0 items-center gap-1.5' title={placement}>
       <span
         aria-hidden
         className={cn(
@@ -832,7 +832,7 @@ function ReadingNumber({
       >
         {number}
       </span>
-      <span className='shrink-0 text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @max-[430px]/story:hidden'>
+      <span className='truncate text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @max-[430px]/story:hidden'>
         {placement}
       </span>
     </span>
@@ -888,12 +888,6 @@ function StoryText({
   const setStoryHover = useKoharuStore((state) => state.setStoryHover)
   const hiddenLabels = useKoharuStore((state) => state.hiddenLabels)
   const show = useShowPage()
-  // The translation as typed, before its field commits it, so Approve and Keep
-  // alternative act on it the moment it is written, not a pause later. The
-  // draft only counts while the stored translation is still the one it replaced.
-  const [draft, setDraft] = useState<{ base: string; text: string } | null>(null)
-  const storedTranslation = isBlockLayer(layer) ? plainText(layer.translation) : ''
-  const translation = draft?.base === storedTranslation ? draft.text : storedTranslation
 
   const focus = () => {
     const { selectedLayers, selectLayers } = useKoharuStore.getState()
@@ -964,7 +958,7 @@ function StoryText({
           </span>
         )}
         <span className='flex-1' />
-        <span className='absolute right-0 flex items-center bg-[var(--surface-panel)] pl-1 group-hover:shadow-[-12px_0_12px_var(--surface-panel)] group-data-[selected=true]:shadow-[-12px_0_12px_var(--surface-panel)]'>
+        <span className='absolute right-0 flex items-center bg-[var(--surface-panel)] pl-1'>
           {isBlockLayer(layer) && (
             <Tooltip>
               <TooltipTrigger
@@ -1004,9 +998,7 @@ function StoryText({
                     aria-label={t('story.translate', { name: plainText(layer.source) })}
                     disabled={locked}
                     className={secondary}
-                    onClick={() =>
-                      send(commands.runPipeline, { blocks: [layer.id] }, ['translate'])
-                    }
+                    onClick={() => send(commands.runPipeline, { blocks: [layer.id] }, ['translate'])}
                   />
                 }
               >
@@ -1111,7 +1103,6 @@ function StoryText({
             disabled={locked}
             className={`${field} text-[13px] leading-5 font-medium text-foreground italic placeholder:opacity-70 md:text-[13px]`}
             value={plainText(layer.translation)}
-            onDraftChange={(text) => setDraft({ base: storedTranslation, text })}
             onCommit={(text) => send(setText, layer.id, text)}
           />
           {(layer.alternatives ?? []).map((alternative) => (
@@ -1160,7 +1151,9 @@ function StoryText({
               </Button>
             </div>
           ))}
-          <div className='mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'>
+          <div
+            className='mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'
+          >
             <Button
               type='button'
               variant='ghost'
@@ -1171,7 +1164,7 @@ function StoryText({
                   'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 hover:text-emerald-700 dark:text-emerald-300 dark:hover:text-emerald-300',
               )}
               aria-pressed={Boolean(layer.approved)}
-              disabled={locked || !translation.trim()}
+              disabled={locked || !plainText(layer.translation).trim()}
               onClick={() => send(setApproved, layer.id, !layer.approved)}
             >
               <Check className='size-3' />
@@ -1201,10 +1194,15 @@ function StoryText({
               size='xs'
               className='h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-primary'
               disabled={
-                locked || !translation.trim() || (layer.alternatives ?? []).includes(translation)
+                locked ||
+                !plainText(layer.translation).trim() ||
+                (layer.alternatives ?? []).includes(plainText(layer.translation))
               }
               onClick={() =>
-                send(setAlternatives, layer.id, [...(layer.alternatives ?? []), translation])
+                send(setAlternatives, layer.id, [
+                  ...(layer.alternatives ?? []),
+                  plainText(layer.translation),
+                ])
               }
             >
               <Plus className='size-3' />
