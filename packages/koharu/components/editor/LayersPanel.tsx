@@ -315,7 +315,10 @@ function LayerRow({
 }) {
   const { t } = useTranslation()
   const name = numberedName(layer, index, label, t)
-  const detail = t(`layers.kinds.${layer.kind}`)
+  const detail =
+    isBlockLayer(layer) && layer.role
+      ? t(`layers.roles.${layer.role}`)
+      : t(`layers.kinds.${layer.kind}`)
   const Icon = layerIcon(layer)
   const block = isBlockLayer(layer) ? layer : null
   const locked = layer.locked || lockedAbove

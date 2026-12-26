@@ -367,7 +367,12 @@
     "title": "Camadas",
     "translationLabel": "Tradução de {{name}}",
     "unlock": "Desbloquear {{name}}",
-    "unlocked": "Desbloqueada"
+    "unlocked": "Desbloqueada",
+    "roles": {
+      "text": "Dialogue",
+      "narration": "Caption",
+      "sfx": "Sound effect"
+    }
   },
   "menu": {
     "about": "Sobre",

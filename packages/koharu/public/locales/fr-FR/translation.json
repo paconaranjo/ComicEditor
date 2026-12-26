@@ -367,7 +367,12 @@
     "title": "Calques",
     "translationLabel": "Traduction de {{name}}",
     "unlock": "Déverrouiller {{name}}",
-    "unlocked": "Déverrouillé"
+    "unlocked": "Déverrouillé",
+    "roles": {
+      "text": "Dialogue",
+      "narration": "Caption",
+      "sfx": "Sound effect"
+    }
   },
   "menu": {
     "about": "À propos",

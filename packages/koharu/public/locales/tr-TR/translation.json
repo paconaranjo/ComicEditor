@@ -367,7 +367,12 @@
     "title": "Katmanlar",
     "translationLabel": "{{name}} çevirisi",
     "unlock": "{{name}} öğesinin kilidini aç",
-    "unlocked": "Kilitsiz"
+    "unlocked": "Kilitsiz",
+    "roles": {
+      "text": "Dialogue",
+      "narration": "Caption",
+      "sfx": "Sound effect"
+    }
   },
   "menu": {
     "about": "Hakkında",

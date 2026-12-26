@@ -367,7 +367,12 @@
     "title": "圖層",
     "translationLabel": "{{name}} 的譯文",
     "unlock": "解鎖 {{name}}",
-    "unlocked": "未鎖定"
+    "unlocked": "未鎖定",
+    "roles": {
+      "text": "Dialogue",
+      "narration": "Caption",
+      "sfx": "Sound effect"
+    }
   },
   "menu": {
     "about": "關於",
