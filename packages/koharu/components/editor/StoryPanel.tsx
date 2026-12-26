@@ -828,18 +828,18 @@ function ReadingNumber({
   sfx: boolean
 }) {
   return (
-    <span className='inline-flex min-w-0 items-center gap-1.5' title={placement}>
+    <span className='inline-flex shrink-0 items-center gap-1.5' title={placement}>
       <span
         aria-hidden
         className={cn(
-          'grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[10px] leading-none font-bold text-primary-foreground tabular-nums',
+          'grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[10px] leading-none font-bold text-primary-foreground tabular-nums @max-[430px]/story:hidden',
           sfx &&
             'bg-transparent text-transparent ring-1 ring-primary [-webkit-text-stroke:0.5px_var(--primary)]',
         )}
       >
         {number}
       </span>
-      <span className='truncate text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @max-[430px]/story:hidden'>
+      <span className='shrink-0 text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @max-[430px]/story:hidden'>
         {placement}
       </span>
       <span
@@ -957,7 +957,7 @@ function StoryText({
       onPointerEnter={() => shown && setStoryHover(layer.id)}
       onPointerLeave={() => setStoryHover(null)}
     >
-      <div className='flex min-h-6 flex-nowrap items-center gap-2 overflow-hidden'>
+      <div className='relative flex min-h-6 flex-nowrap items-center gap-2'>
         {!hiddenLabels.includes('numbering') && (
           <ReadingNumber
             number={number}
@@ -975,6 +975,7 @@ function StoryText({
           </span>
         )}
         <span className='flex-1' />
+        <span className='absolute right-0 flex items-center bg-[var(--surface-panel)] pl-1 group-hover:shadow-[-12px_0_12px_var(--surface-panel)] group-data-[selected=true]:shadow-[-12px_0_12px_var(--surface-panel)]'>
         {isBlockLayer(layer) && (
           <Tooltip>
             <TooltipTrigger
@@ -1068,6 +1069,7 @@ function StoryText({
           </TooltipTrigger>
           <TooltipContent side='left'>{t('navigator.delete')}</TooltipContent>
         </Tooltip>
+        </span>
       </div>
       {isBlockLayer(layer) ? (
         <>
