@@ -22,7 +22,10 @@
     "title": "Etkinlik",
     "waitingForConnection": "Bağlantı bekleniyor…",
     "loadingModel": "Model indiriliyor veya yükleniyor…",
-    "tileProgress": "{{model}} · karo {{completed}} / {{total}}"
+    "tileProgress": "{{model}} · karo {{completed}} / {{total}}",
+    "lastRun": "Last run",
+    "toggleSummary": "Show or hide the last run summary",
+    "done": "Done"
   },
   "agent": {
     "cancel": "İptal",

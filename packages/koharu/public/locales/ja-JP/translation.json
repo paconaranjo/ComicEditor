@@ -22,7 +22,10 @@
     "title": "アクティビティ",
     "waitingForConnection": "接続を待っています…",
     "loadingModel": "モデルをダウンロードまたは読み込み中…",
-    "tileProgress": "{{model}} · タイル {{completed}} / {{total}}"
+    "tileProgress": "{{model}} · タイル {{completed}} / {{total}}",
+    "lastRun": "Last run",
+    "toggleSummary": "Show or hide the last run summary",
+    "done": "Done"
   },
   "agent": {
     "cancel": "キャンセル",

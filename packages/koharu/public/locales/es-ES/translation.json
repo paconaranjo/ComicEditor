@@ -22,7 +22,10 @@
     "title": "Actividad",
     "waitingForConnection": "Esperando la conexión…",
     "loadingModel": "Descargando o cargando el modelo…",
-    "tileProgress": "{{model}} · tesela {{completed}} de {{total}}"
+    "tileProgress": "{{model}} · tesela {{completed}} de {{total}}",
+    "lastRun": "Última corrida",
+    "toggleSummary": "Mostrar u ocultar el resumen de la última corrida",
+    "done": "Terminado"
   },
   "agent": {
     "cancel": "Cancelar",

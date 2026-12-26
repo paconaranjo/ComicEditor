@@ -22,7 +22,10 @@
     "title": "活动",
     "waitingForConnection": "来勒等连接…",
     "loadingModel": "正在下载或加载模型…",
-    "tileProgress": "{{model}} · 图块 {{completed}} / {{total}}"
+    "tileProgress": "{{model}} · 图块 {{completed}} / {{total}}",
+    "lastRun": "Last run",
+    "toggleSummary": "Show or hide the last run summary",
+    "done": "Done"
   },
   "agent": {
     "cancel": "取消",

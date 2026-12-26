@@ -22,7 +22,10 @@
     "title": "Hoạt động",
     "waitingForConnection": "Đang chờ kết nối…",
     "loadingModel": "Đang tải xuống hoặc tải mô hình…",
-    "tileProgress": "{{model}} · ô {{completed}} / {{total}}"
+    "tileProgress": "{{model}} · ô {{completed}} / {{total}}",
+    "lastRun": "Last run",
+    "toggleSummary": "Show or hide the last run summary",
+    "done": "Done"
   },
   "agent": {
     "cancel": "Hủy",

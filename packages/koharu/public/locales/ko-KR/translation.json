@@ -22,7 +22,10 @@
     "title": "활동",
     "waitingForConnection": "연결을 기다리는 중…",
     "loadingModel": "모델 다운로드 또는 로드 중…",
-    "tileProgress": "{{model}} · 타일 {{completed}} / {{total}}"
+    "tileProgress": "{{model}} · 타일 {{completed}} / {{total}}",
+    "lastRun": "Last run",
+    "toggleSummary": "Show or hide the last run summary",
+    "done": "Done"
   },
   "agent": {
     "cancel": "취소",

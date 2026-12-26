@@ -22,7 +22,10 @@
     "title": "النشاط",
     "waitingForConnection": "في انتظار الاتصال…",
     "loadingModel": "جارٍ تنزيل النموذج أو تحميله…",
-    "tileProgress": "{{model}} · بلاطة {{completed}} من {{total}}"
+    "tileProgress": "{{model}} · بلاطة {{completed}} من {{total}}",
+    "lastRun": "Last run",
+    "toggleSummary": "Show or hide the last run summary",
+    "done": "Done"
   },
   "agent": {
     "cancel": "إلغاء",

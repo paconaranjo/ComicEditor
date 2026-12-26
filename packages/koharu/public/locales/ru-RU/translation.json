@@ -22,7 +22,10 @@
     "title": "Активность",
     "waitingForConnection": "Ожидание соединения…",
     "loadingModel": "Скачивание или загрузка модели…",
-    "tileProgress": "{{model}} · плитка {{completed}} из {{total}}"
+    "tileProgress": "{{model}} · плитка {{completed}} из {{total}}",
+    "lastRun": "Last run",
+    "toggleSummary": "Show or hide the last run summary",
+    "done": "Done"
   },
   "agent": {
     "cancel": "Отмена",
