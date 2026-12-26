@@ -200,7 +200,7 @@ fn a_page_exports_as_layers_photoshop_can_edit() {
             "Clean-up #5",
             "#5 \u{b7} 自由",
             "#5",
-            "#5 \u{b7} Text",
+            "#5 \u{b7} Caption",
         ]
     );
     assert!(file.layers()[0].is_visible());
