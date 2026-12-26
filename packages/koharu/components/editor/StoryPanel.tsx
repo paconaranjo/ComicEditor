@@ -1162,7 +1162,9 @@ function StoryText({
               </Button>
             </div>
           ))}
-          <div className='mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'>
+          <div
+            className='mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'
+          >
             <Button
               type='button'
               variant='ghost'
