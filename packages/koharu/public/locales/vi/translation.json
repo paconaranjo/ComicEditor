@@ -846,7 +846,8 @@
       "hint": "Các bản dịch đã chốt được ghi ở đây. Dòng lặp lại dùng lại mục của nó; khi nhập, mỗi dòng một mục: nguyên văn, tab, bản dịch.",
       "empty": "Chưa ghi nhớ gì. Bản dịch lắng lại ở đây khi dịch các trang và các dòng lặp lại sẽ dùng lại chúng.",
       "imported": "Imported: {{count}} balloons updated.",
-      "exportTranscript": "Export transcript"
+      "exportTranscript": "Export transcript",
+      "short": "Memory"
     },
     "search": {
       "title": "Tìm và sửa",
@@ -930,7 +931,11 @@
     "pageTextCount_other": "{{count}} texts",
     "onCanvas": "on the canvas",
     "placement": "Panel {{panel}} · Text {{number}}",
-    "emptyPanelLegend": "Dashed frame = panel with no text"
+    "emptyPanelLegend": "Dashed frame = panel with no text",
+    "translationPlaceholder": "Write the translation…",
+    "progress": "{{approved}}/{{total}} approved",
+    "collapsePage": "Collapse page {{number}}",
+    "expandPage": "Expand page {{number}}"
   },
   "styles": {
     "clearOverrides": "Xóa định dạng riêng",

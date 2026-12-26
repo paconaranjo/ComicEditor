@@ -9,12 +9,20 @@ type CommitTextareaProps = Omit<ComponentProps<typeof Textarea>, 'value' | 'onCh
   value: string
   delay?: number
   onCommit: (value: string) => void
+  /** Every keystroke's text, before it commits, for controls that act on it. */
+  onDraftChange?: (value: string) => void
 }
 
 /** A textarea that commits its text once typing pauses, or as it loses the focus or goes away, and
  * never mid-composition; the value it's given replaces its text only while nothing waits to
  * commit. */
-export function CommitTextarea({ value, delay = 360, onCommit, ...props }: CommitTextareaProps) {
+export function CommitTextarea({
+  value,
+  delay = 360,
+  onCommit,
+  onDraftChange,
+  ...props
+}: CommitTextareaProps) {
   const [draft, setDraft] = useState(value)
   const composing = useRef(false)
   const commit = useDebouncedCallback(
@@ -36,6 +44,7 @@ export function CommitTextarea({ value, delay = 360, onCommit, ...props }: Commi
       onChange={(event) => {
         const next = event.currentTarget.value
         setDraft(next)
+        onDraftChange?.(next)
         if (!composing.current) commit(next)
       }}
       onCompositionStart={() => {
@@ -45,6 +54,7 @@ export function CommitTextarea({ value, delay = 360, onCommit, ...props }: Commi
         composing.current = false
         const next = event.currentTarget.value
         setDraft(next)
+        onDraftChange?.(next)
         commit(next)
       }}
       onBlur={() => {

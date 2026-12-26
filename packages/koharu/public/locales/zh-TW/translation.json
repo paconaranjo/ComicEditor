@@ -846,7 +846,8 @@
       "hint": "定稿的翻譯記錄在這裡。重複的行會複用其條目；匯入時每行一條：原文、定位字元、譯文。",
       "empty": "還沒有記錄。翻譯頁面時譯文會沉澱到這裡，重複的行會複用它們。",
       "imported": "Imported: {{count}} balloons updated.",
-      "exportTranscript": "Export transcript"
+      "exportTranscript": "Export transcript",
+      "short": "Memory"
     },
     "search": {
       "title": "尋找與修正",
@@ -930,7 +931,11 @@
     "pageTextCount_other": "{{count}} texts",
     "onCanvas": "on the canvas",
     "placement": "Panel {{panel}} · Text {{number}}",
-    "emptyPanelLegend": "Dashed frame = panel with no text"
+    "emptyPanelLegend": "Dashed frame = panel with no text",
+    "translationPlaceholder": "Write the translation…",
+    "progress": "{{approved}}/{{total}} approved",
+    "collapsePage": "Collapse page {{number}}",
+    "expandPage": "Expand page {{number}}"
   },
   "styles": {
     "clearOverrides": "清除覆寫",

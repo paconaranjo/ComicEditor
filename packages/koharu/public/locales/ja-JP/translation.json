@@ -846,7 +846,8 @@
       "hint": "確定した訳はここに記録されます。繰り返しの行はその項目を再利用します。インポートは1行に1項目：原文、タブ、訳文。",
       "empty": "まだ何も記録されていません。ページを訳すと訳がここに蓄積され、繰り返しの行で再利用されます。",
       "imported": "Imported: {{count}} balloons updated.",
-      "exportTranscript": "Export transcript"
+      "exportTranscript": "Export transcript",
+      "short": "Memory"
     },
     "search": {
       "title": "検索と修正",
@@ -930,7 +931,11 @@
     "pageTextCount_other": "{{count}} texts",
     "onCanvas": "on the canvas",
     "placement": "Panel {{panel}} · Text {{number}}",
-    "emptyPanelLegend": "Dashed frame = panel with no text"
+    "emptyPanelLegend": "Dashed frame = panel with no text",
+    "translationPlaceholder": "Write the translation…",
+    "progress": "{{approved}}/{{total}} approved",
+    "collapsePage": "Collapse page {{number}}",
+    "expandPage": "Expand page {{number}}"
   },
   "styles": {
     "clearOverrides": "オーバーライドを消去",

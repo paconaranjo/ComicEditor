@@ -846,7 +846,8 @@
       "hint": "Kesinleşen çeviriler burada saklanır. Tekrarlanan satır kaydını yeniden kullanır; içe aktarırken satır başına bir kayıt: kaynak, sekme, çeviri.",
       "empty": "Henüz bir şey saklanmadı. Sayfalar çevrildikçe çeviriler burada birikir ve tekrarlanan satırlar onları yeniden kullanır.",
       "imported": "Imported: {{count}} balloons updated.",
-      "exportTranscript": "Export transcript"
+      "exportTranscript": "Export transcript",
+      "short": "Memory"
     },
     "search": {
       "title": "Bul ve düzelt",
@@ -930,7 +931,11 @@
     "pageTextCount_other": "{{count}} texts",
     "onCanvas": "on the canvas",
     "placement": "Panel {{panel}} · Text {{number}}",
-    "emptyPanelLegend": "Dashed frame = panel with no text"
+    "emptyPanelLegend": "Dashed frame = panel with no text",
+    "translationPlaceholder": "Write the translation…",
+    "progress": "{{approved}}/{{total}} approved",
+    "collapsePage": "Collapse page {{number}}",
+    "expandPage": "Expand page {{number}}"
   },
   "styles": {
     "clearOverrides": "Geçersiz kılmaları temizle",

@@ -846,7 +846,8 @@
       "hint": "Las traducciones asentadas se guardan aquí. Una línea repetida reutiliza su entrada; al importar, cada origen reemplaza su entrada y actualiza los globos sin bloquear. Formato: JSON o una entrada por línea, origen, tabulador, traducción.",
       "empty": "Aún no hay nada guardado. Las traducciones se asientan aquí al traducir páginas y las líneas repetidas las reutilizan.",
       "imported": "Importado: {{count}} globos actualizados.",
-      "exportTranscript": "Exportar transcripción"
+      "exportTranscript": "Exportar transcripción",
+      "short": "Memoria"
     },
     "search": {
       "title": "Buscar y corregir",
@@ -930,7 +931,11 @@
     "pageTextCount_other": "{{count}} textos",
     "onCanvas": "en el lienzo",
     "placement": "Viñeta {{panel}} · Texto {{number}}",
-    "emptyPanelLegend": "Marco punteado = viñeta sin textos"
+    "emptyPanelLegend": "Marco punteado = viñeta sin textos",
+    "translationPlaceholder": "Escribe la traducción…",
+    "progress": "{{approved}}/{{total}} aprobados",
+    "collapsePage": "Contraer la página {{number}}",
+    "expandPage": "Desplegar la página {{number}}"
   },
   "styles": {
     "clearOverrides": "Borrar modificaciones",
