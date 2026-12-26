@@ -67,7 +67,7 @@ pub(super) fn for_blocks<'p>(
         };
         match role {
             Role::Sfx => result[index].room = Some((*holder, None)),
-            Role::Text => requests
+            Role::Text | Role::Narration => requests
                 .entry(*holder)
                 .or_insert_with(|| Requests {
                     outline: balloon.outline.as_str(),
@@ -165,7 +165,7 @@ fn partition(
 fn collect_texts(layers: &[Layer], deep: bool, found: &mut Vec<(LayerId, Rect)>) {
     for layer in layers {
         if let Content::Block(text) = &layer.content
-            && text.role == Role::Text
+            && matches!(text.role, Role::Text | Role::Narration)
             && let Some(rect) = text.source.bounds()
         {
             found.push((layer.id, rect));

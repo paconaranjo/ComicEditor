@@ -82,6 +82,7 @@ pub struct Balloon {
 pub enum Role {
     #[default]
     Text,
+    Narration,
     Sfx,
 }
 

@@ -328,6 +328,7 @@ fn read(project: &Project, id: LayerId, block: &Block) -> Result<Read> {
         stroke,
         kind: match (block.role, balloon) {
             (Role::Sfx, _) => Kind::Sfx,
+            (Role::Narration, _) => Kind::Box,
             (Role::Text, Some(balloon)) if boxed(&BezPath::from(&balloon.outline)) => Kind::Box,
             (Role::Text, Some(_)) => Kind::Balloon,
             (Role::Text, None) => Kind::Free,

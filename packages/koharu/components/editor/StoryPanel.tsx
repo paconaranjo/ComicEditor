@@ -848,7 +848,11 @@ function StoryText({
   const kernel = isBlockLayer(layer) ? layer.translation?.style?.kernel : undefined
   const kind = isBlockLayer(layer)
     ? [
-        layer.role === 'sfx' ? t('story.sfx') : null,
+        layer.role === 'sfx'
+          ? t('story.sfx')
+          : layer.role === 'narration'
+            ? t('story.narration')
+            : null,
         kernel && kernel !== 'antique' ? t(`styles.kernels.${kernel}`) : null,
       ]
         .filter(Boolean)

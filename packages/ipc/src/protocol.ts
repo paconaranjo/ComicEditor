@@ -1455,7 +1455,7 @@ export type RichText = {
  *  What a block's text is, as a PAGE-XML text region's `type` gives the
  *  nature of its text.
  */
-export type Role = 'text' | 'sfx'
+export type Role = 'text' | 'narration' | 'sfx'
 
 /**
  *  The characters a ruby goes over, as Clip Studio Paint shows a reading's

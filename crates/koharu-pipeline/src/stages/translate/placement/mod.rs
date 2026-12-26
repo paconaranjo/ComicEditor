@@ -153,7 +153,7 @@ pub(super) fn place(
         .map(|lettering| {
             let own = lettering.block.source.style.chars.size;
             let (size, source) = match lettering.block.role {
-                Role::Text => (size, own),
+                Role::Text | Role::Narration => (size, own),
                 Role::Sfx => ([own, size].into_iter().flatten().reduce(f64::min), None),
             };
             Ok(match size {
@@ -297,7 +297,7 @@ impl Lettering<'_> {
         });
         let share = match self.block.role {
             Role::Sfx => 1.0 / 16.0,
-            Role::Text => 1.0 / 8.0,
+            Role::Text | Role::Narration => 1.0 / 8.0,
         };
         let outlined = outlined.or_else(|| {
             let size = size.filter(|_| chars.stroke.is_none())?;

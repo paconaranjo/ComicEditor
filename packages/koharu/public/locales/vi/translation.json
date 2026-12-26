@@ -648,7 +648,7 @@
         "readingOrderDescription": "Hướng các hàng của trang. Áp dụng khi phát hiện; kịch bản, số khối và xuất PSD đều theo đó.",
         "readingOrderManga": "Manga (phải sang trái)",
         "readingOrderWestern": "Phương Tây (trái sang phải)",
-        "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. For now the western model reports in Activity; classification and regrouping will be applied in later parts.",
+        "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. The western model classifies blocks and regroups them only into existing balloons and panels; it creates no new captions or panels.",
         "style": "Nhận diện kiểu chữ",
         "styleDescription": "Theo kiểu chữ của bản gốc.",
         "textThreshold": "Ngưỡng nhận diện chữ"
@@ -879,6 +879,7 @@
     },
     "noText": "Trang này chưa có văn bản.",
     "sfx": "Chữ hiệu ứng",
+    "narration": "Narration",
     "status": {
       "pending": "Đang chờ",
       "untranslated": "OCR · Chưa dịch",
