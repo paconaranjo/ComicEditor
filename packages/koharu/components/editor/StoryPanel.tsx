@@ -832,19 +832,19 @@ function ReadingNumber({
       <span
         aria-hidden
         className={cn(
-          'grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[10px] leading-none font-bold text-primary-foreground tabular-nums @max-[430px]/story:hidden',
+          'hidden size-5 shrink-0 place-items-center rounded-full bg-primary text-[10px] leading-none font-bold text-primary-foreground tabular-nums @min-[431px]/story:grid',
           sfx &&
             'bg-transparent text-transparent ring-1 ring-primary [-webkit-text-stroke:0.5px_var(--primary)]',
         )}
       >
         {number}
       </span>
-      <span className='shrink-0 text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @max-[430px]/story:hidden'>
+      <span className='hidden shrink-0 text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @min-[431px]/story:inline'>
         {placement}
       </span>
       <span
         aria-hidden
-        className='hidden text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @max-[430px]/story:inline'
+        className='shrink-0 text-[11px] leading-none font-semibold whitespace-nowrap text-primary tabular-nums @min-[431px]/story:hidden'
       >
         {shortPlacement}
       </span>
