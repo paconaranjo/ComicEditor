@@ -73,12 +73,19 @@ export function PipelinePreferences({
       <Stage
         stage='detect'
         model={
-          <ModelSelect
-            stage='detect'
-            value={detector.model ?? 'koharu-layout-highres'}
-            names={detectors}
-            onChange={(model) => onChange({ ...value, detector: { ...detector, model } })}
-          />
+          <>
+            <ModelSelect
+              stage='detect'
+              value={detector.model ?? 'koharu-layout-highres'}
+              names={detectors}
+              onChange={(model) => onChange({ ...value, detector: { ...detector, model } })}
+            />
+            {detector.model && detector.model !== 'koharu-layout-highres' && (
+              <p className='pt-1.5 text-[11px] leading-4 text-muted-foreground'>
+                {t('settings.pipeline.options.detectorWesternNote')}
+              </p>
+            )}
+          </>
         }
       >
         <PreferenceRow

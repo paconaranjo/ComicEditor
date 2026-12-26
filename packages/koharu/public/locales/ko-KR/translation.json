@@ -648,6 +648,7 @@
         "readingOrderDescription": "페이지 행이 진행되는 방향입니다. 감지 시 적용되며 대본, 블록 번호, PSD 내보내기가 이를 따릅니다.",
         "readingOrderManga": "만화 (오른쪽에서 왼쪽)",
         "readingOrderWestern": "서양식 (왼쪽에서 오른쪽)",
+        "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. For now the western model reports in Activity; classification and regrouping will be applied in later parts.",
         "style": "서체 감지",
         "styleDescription": "원문의 서체를 따릅니다.",
         "textThreshold": "텍스트 임곗값"

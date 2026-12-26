@@ -648,6 +648,7 @@
         "readingOrderDescription": "O sentido das fileiras da página. Aplica-se na detecção; o roteiro, a numeração dos blocos e a exportação PSD a seguem.",
         "readingOrderManga": "Mangá (direita para a esquerda)",
         "readingOrderWestern": "Ocidental (esquerda para a direita)",
+        "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. For now the western model reports in Activity; classification and regrouping will be applied in later parts.",
         "style": "Detecção de estilo",
         "styleDescription": "Usa o estilo do original.",
         "textThreshold": "Limite de texto"

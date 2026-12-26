@@ -648,6 +648,7 @@
         "readingOrderDescription": "В какую сторону идут ряды страницы. Применяется при распознавании; сценарий, нумерация блоков и экспорт PSD следуют ему.",
         "readingOrderManga": "Манга (справа налево)",
         "readingOrderWestern": "Западный (слева направо)",
+        "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. For now the western model reports in Activity; classification and regrouping will be applied in later parts.",
         "style": "Определение стиля",
         "styleDescription": "Повторяет стиль оригинала.",
         "textThreshold": "Порог текста"

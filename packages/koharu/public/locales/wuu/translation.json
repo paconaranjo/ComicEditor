@@ -648,6 +648,7 @@
         "readingOrderDescription": "页面行列个走向。检测辰光生效；剧本、块编号搭 PSD 导出侪跟牢伊。",
         "readingOrderManga": "漫画（从右到左）",
         "readingOrderWestern": "西式（从左到右）",
+        "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. For now the western model reports in Activity; classification and regrouping will be applied in later parts.",
         "style": "书体识别",
         "styleDescription": "跟牢原文个书体。",
         "textThreshold": "文本阈值"

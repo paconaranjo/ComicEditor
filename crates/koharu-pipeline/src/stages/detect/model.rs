@@ -16,21 +16,21 @@ use strum::{Display, VariantArray};
 #[derive(specta::Type)]
 pub enum Detector {
     #[default]
-    #[strum(to_string = "Koharu Layout HighRes")]
+    #[strum(to_string = "Layout Oriental")]
     KoharuLayoutHighres,
     /// Koharu still detects; meangrinch's western layout model runs
     /// beside it in shadow and only reports the regions it finds, so
     /// OCR, cleanup, numbering, and PSD export are untouched while
     /// the two are compared on western pages. Its weights are
     /// academic and non-commercial only, which the selector says.
-    #[strum(to_string = "Koharu + occidental en sombra (no comercial)")]
+    #[strum(to_string = "Layout Mixto")]
     KoharuWesternShadow,
     /// The western layout model in shadow, plus ogkalu's text
     /// boxes: the texts Koharu missed become blocks of their own,
     /// marked doubtful, while the layout regions only report. The
     /// layout model's weights are academic and non-commercial
     /// only, which the selector says; ogkalu's are Apache-2.0.
-    #[strum(to_string = "Occidental Completo (rescata textos de ogkalu, no comercial)")]
+    #[strum(to_string = "Layout Occidental")]
     OccidentalCompleto,
 }
 
@@ -87,9 +87,13 @@ pub(super) async fn load(
 )> {
     let layout = KoharuLayoutHighres::load(device).await?;
     let shadow = match model.shadow() {
-        true => {
-            Some(isolate_async("occidental en sombra no pudo cargarse", ComicLayout::load()).await)
-        }
+        true => Some(
+            isolate_async(
+                "Layout Mixto/Occidental no pudo cargarse",
+                ComicLayout::load(),
+            )
+            .await,
+        ),
         false => None,
     };
     let text = match model.complete() {
@@ -114,7 +118,7 @@ mod tests {
     #[test]
     fn shadow_failure_becomes_a_warning_and_the_main_result_stands() {
         let main = vec!["globo", "texto"];
-        let shadow: Shadow<()> = isolate("occidental en sombra no pudo ejecutarse", || {
+        let shadow: Shadow<()> = isolate("Layout Mixto/Occidental no pudo ejecutarse", || {
             bail!("sin modelo")
         });
         assert_eq!(main, vec!["globo", "texto"]);
@@ -129,7 +133,7 @@ mod tests {
 
     #[test]
     fn shadow_success_passes_through() {
-        let shadow = isolate("occidental en sombra no pudo ejecutarse", || Ok(3));
+        let shadow = isolate("Layout Mixto/Occidental no pudo ejecutarse", || Ok(3));
         assert_eq!(shadow.unwrap(), 3);
     }
 }
