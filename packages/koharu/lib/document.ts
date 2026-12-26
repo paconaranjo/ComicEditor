@@ -1,5 +1,7 @@
 import type { GlossaryTerm, Layer, LayerId, Text } from '@koharu/ipc/protocol'
 
+import { questionedWords } from '@/lib/search'
+
 export type TextLayer = Extract<Layer, { kind: 'text' }>
 export type BlockLayer = Extract<Layer, { kind: 'block' }>
 
@@ -313,8 +315,18 @@ export function blockStatus(layer: BlockLayer, locked: boolean): BlockStatus {
   return translation.toLocaleLowerCase() === source.toLocaleLowerCase() ? 'doubtful' : 'translated'
 }
 
+/** The mean confidence the recognizer reported for a block's source,
+ * 0..1, or null when it reported none: no confidence is invented for a
+ * recognizer that does not give one. */
+export function ocrConfidence(layer: BlockLayer): number | null {
+  const held = layer.attributes?.ocr?.confidence
+  if (!held || typeof held !== 'object' || Array.isArray(held)) return null
+  const mean = (held as { mean?: unknown }).mean
+  return typeof mean === 'number' ? mean : null
+}
+
 /** A consistency problem a reviewer should look at, beyond the block's status. */
-export type ReviewIssue = 'inconsistent' | 'glossary' | 'sameAsSource'
+export type ReviewIssue = 'inconsistent' | 'glossary' | 'sameAsSource' | 'ocrLow' | 'ocrWord'
 
 const normalized = (text: string) => text.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
 
@@ -342,7 +354,13 @@ export function reviewIssues(
     if (block.approved) continue
     const source = plainText(block.source)
     const translation = plainText(block.translation)
-    if (!source.trim() || !translation.trim()) continue
+    if (!source.trim()) continue
+    // The recognizer's own doubt, and words no dictionary knows: both
+    // question the source before any translation exists to compare.
+    const confidence = ocrConfidence(block)
+    if (confidence !== null && confidence < 0.8) add(block.id, 'ocrLow')
+    if (questionedWords(source).length) add(block.id, 'ocrWord')
+    if (!translation.trim()) continue
     if ((bySource.get(normalized(source))?.size ?? 0) > 1) add(block.id, 'inconsistent')
     if (normalized(source) === normalized(translation)) add(block.id, 'sameAsSource')
     for (const term of glossary ?? []) {

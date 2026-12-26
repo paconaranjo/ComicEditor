@@ -355,3 +355,37 @@ export function spellIssues(
   }
   return issues
 }
+
+/** The words of `text` a dictionary questions, for the OCR review: read
+ * in whichever of the known languages fits best (the recognizer does not
+ * say which it read), a word is questioned only when a known word sits a
+ * typo away, as in the spelling pass, so names pass in silence. Nothing
+ * is corrected; the words are only named for the reviewer. */
+export function questionedWords(text: string): string[] {
+  const words = text.match(/[\p{L}][\p{L}'’-]*/gu) ?? []
+  if (!words.length) return []
+  const languages: SpellLanguage[] = ['en', 'es', 'fr']
+  const fit = languages
+    .map((language) => ({
+      language,
+      known: words.filter((word) => known(word, language, new Set())).length,
+    }))
+    .sort((a, b) => b.known - a.known)[0]!
+  // No language knows even half the words: not one of them, or names and
+  // sound effects, which a dictionary has no business questioning.
+  if (fit.known * 2 < words.length) return []
+  const { words: vocabularyWords } = vocabulary(fit.language)
+  const questioned: string[] = []
+  for (const word of words) {
+    if (word.length < 3 || known(word, fit.language, new Set())) continue
+    const lower = word.toLocaleLowerCase()
+    const limit = lower.length <= 4 ? 1 : 2
+    const near = [...vocabularyWords].some(
+      (candidate) =>
+        (fold(candidate) === fold(lower) && candidate !== lower) ||
+        distance(lower, candidate) <= limit,
+    )
+    if (near && !questioned.includes(word)) questioned.push(word)
+  }
+  return questioned
+}

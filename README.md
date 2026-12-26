@@ -37,7 +37,7 @@ El OCR de manga original pega palabras y entra en bucle con créditos occidental
 
 Para manga en japonés, coreano o chino también está **PaddleOCR-VL 1.8 Manga** (Apache-2.0, GGUF local, descarga bajo demanda); no sustituye a RapidOCR para texto occidental.
 
-Además, postproceso anti-bucle y de espacios pegados para todos los reconocedores.
+Además, postproceso anti-bucle y de espacios pegados para todos los reconocedores. RapidOCR guarda su confianza por bloque: una lectura poco segura se marca **Dudoso** y el Guion avisa «OCR poco seguro», y una palabra que ningún diccionario (inglés, español o francés) conoce y se parece a una conocida avisa «Palabra dudosa del OCR», sin corregir nada en silencio. Los reconocedores que no dan confianza no inventan ninguna.
 
 ### Traducción con memoria de la serie
 

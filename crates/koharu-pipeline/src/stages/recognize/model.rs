@@ -80,9 +80,29 @@ impl Recognizer {
 /// A recognizer, loaded.
 pub(super) type Model = Box<dyn Recognize + Send>;
 
+/// One block read: its text and, when the recognizer reports one, how
+/// sure it was (0..=1) with the words it read least surely. A recognizer
+/// that reports no confidence leaves both empty; none is invented.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Reading {
+    pub text: String,
+    pub confidence: Option<f32>,
+    pub low_words: Vec<(String, f32)>,
+}
+
+impl From<String> for Reading {
+    fn from(text: String) -> Self {
+        Self {
+            text,
+            confidence: None,
+            low_words: Vec::new(),
+        }
+    }
+}
+
 pub(super) trait Recognize {
-    /// Each image's text, in order.
-    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<String>>;
+    /// Each image read, in order.
+    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<Reading>>;
 
     /// The language it reads, as a BCP 47 tag: `und` for one that reads
     /// several and doesn't say which.
@@ -90,8 +110,11 @@ pub(super) trait Recognize {
 }
 
 impl Recognize for MangaOcrAr {
-    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<String>> {
-        MangaOcrAr::inference(self, images)
+    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<Reading>> {
+        Ok(MangaOcrAr::inference(self, images)?
+            .into_iter()
+            .map(Reading::from)
+            .collect())
     }
 
     fn language(&self) -> &'static str {
@@ -100,8 +123,11 @@ impl Recognize for MangaOcrAr {
 }
 
 impl Recognize for BaberuOcr {
-    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<String>> {
-        BaberuOcr::inference(self, images)
+    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<Reading>> {
+        Ok(BaberuOcr::inference(self, images)?
+            .into_iter()
+            .map(Reading::from)
+            .collect())
     }
 
     fn language(&self) -> &'static str {
@@ -110,8 +136,11 @@ impl Recognize for BaberuOcr {
 }
 
 impl Recognize for HayaiOcr {
-    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<String>> {
-        HayaiOcr::inference(self, images)
+    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<Reading>> {
+        Ok(HayaiOcr::inference(self, images)?
+            .into_iter()
+            .map(Reading::from)
+            .collect())
     }
 
     fn language(&self) -> &'static str {
@@ -120,8 +149,15 @@ impl Recognize for HayaiOcr {
 }
 
 impl Recognize for WesternOcr {
-    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<String>> {
-        WesternOcr::inference(self, images)
+    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<Reading>> {
+        Ok(WesternOcr::inference(self, images)?
+            .into_iter()
+            .map(|reading| Reading {
+                text: reading.text,
+                confidence: reading.confidence,
+                low_words: reading.low_words,
+            })
+            .collect())
     }
 
     fn language(&self) -> &'static str {
@@ -150,7 +186,7 @@ impl Vision {
 }
 
 impl Recognize for Vision {
-    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<String>> {
+    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<Reading>> {
         // This runs on the GPU thread, not the runtime's, so the prompts
         // wait on a runtime of their own; the engine itself decodes on
         // its own thread either way.
@@ -181,7 +217,7 @@ impl Recognize for Vision {
                     .prompt(message)
                     .await
                     .map_err(|error| anyhow::anyhow!("vision OCR failed: {error}"))?;
-                texts.push(plain(&answer.output()));
+                texts.push(Reading::from(plain(&answer.output())));
             }
             Ok(texts)
         })
@@ -214,7 +250,7 @@ impl PaddleOcrVl {
 }
 
 impl Recognize for PaddleOcrVl {
-    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<String>> {
+    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<Reading>> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
@@ -238,7 +274,7 @@ impl Recognize for PaddleOcrVl {
                     .call(request)
                     .await
                     .map_err(|error| anyhow::anyhow!("PaddleOCR-VL failed: {error}"))?;
-                texts.push(paddle_plain(&answer.text()));
+                texts.push(Reading::from(paddle_plain(&answer.text())));
             }
             Ok(texts)
         })
@@ -280,7 +316,7 @@ impl Mistral {
 }
 
 impl Recognize for Mistral {
-    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<String>> {
+    fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<Reading>> {
         images
             .iter()
             .map(|image| {
@@ -311,7 +347,7 @@ impl Recognize for Mistral {
                         .and_then(serde_json::Value::as_str)
                         .unwrap_or("no message")
                 );
-                Ok(markdown_text(&value))
+                Ok(Reading::from(markdown_text(&value)))
             })
             .collect()
     }
