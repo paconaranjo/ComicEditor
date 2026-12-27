@@ -96,15 +96,18 @@ impl Styled {
             vertical: text.direction == Direction::Vertical,
             align: text.style.align.unwrap_or_default(),
             line_height: text.style.line_height.unwrap_or(1.2) as f32,
-            // By the language's two-letter code.
-            hyphenation: text
-                .language
-                .language
-                .as_str()
-                .as_bytes()
-                .try_into()
-                .ok()
-                .and_then(Lang::from_iso),
+            // By the language's two-letter code, unless the paragraph forbids it.
+            hyphenation: (text.style.hyphenation != Some(false))
+                .then(|| {
+                    text.language
+                        .language
+                        .as_str()
+                        .as_bytes()
+                        .try_into()
+                        .ok()
+                        .and_then(Lang::from_iso)
+                })
+                .flatten(),
             chinese: text.language.language.as_str() == "zh",
             vietnamese: text.language.language.as_str() == "vi",
             frame: text.frame.clone(),
