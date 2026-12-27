@@ -165,6 +165,20 @@ describe('reviewIssues', () => {
     expect(issues.get('c' as never)).toEqual(['sameAsSource'])
     expect(issues.has('d' as never)).toBe(false)
   })
+
+  it('flags low OCR confidence and questioned words before translation', () => {
+    const unsure = {
+      ...block('a', "I'll kill you myself, CURSED SWORTE", ''),
+      attributes: { ocr: { confidence: { mean: 0.62, lowWords: [] } } },
+    } as unknown as BlockLayer
+    const sure = {
+      ...block('b', 'Hello world', ''),
+      attributes: { ocr: { confidence: { mean: 0.97, lowWords: [] } } },
+    } as unknown as BlockLayer
+    const issues = reviewIssues([unsure, sure], [])
+    expect(issues.get('a' as never)).toEqual(['ocrLow', 'ocrWord'])
+    expect(issues.has('b' as never)).toBe(false)
+  })
 })
 
 describe('numbering', () => {

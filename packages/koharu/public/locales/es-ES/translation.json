@@ -561,6 +561,8 @@
           "numbering": "Número en el orden de lectura (p. ej. 4). Se ve en el Guion y en Capas.",
           "kind": "Efecto de sonido (SFX) o un estilo de letra distinto del habitual.",
           "sameAsSource": "La traducción es idéntica al texto de origen.",
+          "ocrLow": "El reconocedor leyó este bloque con poca confianza; conviene revisar el origen.",
+          "ocrWord": "Una palabra del origen no está en el diccionario y se parece a una conocida; puede ser un error del OCR.",
           "glossary": "Un término del glosario cuya traducción acordada —o forma protegida— no aparece en la traducción.",
           "inconsistent": "El mismo texto de origen está traducido de otra forma en otro bloque de la página."
         }
@@ -909,7 +911,9 @@
       "issue": {
         "inconsistent": "Mismo origen, otra traducción",
         "glossary": "Glosario no aplicado",
-        "sameAsSource": "Igual al origen"
+        "sameAsSource": "Igual al origen",
+        "ocrLow": "OCR poco seguro",
+        "ocrWord": "Palabra dudosa del OCR"
       },
       "blockCount_one": "{{count}} bloque",
       "blockCount_other": "{{count}} bloques",

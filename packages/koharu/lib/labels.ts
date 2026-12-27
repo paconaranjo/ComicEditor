@@ -34,7 +34,7 @@ const statuses: BlockStatus[] = [
   'protected',
 ]
 
-const issues: ReviewIssue[] = ['sameAsSource', 'glossary', 'inconsistent']
+const issues: ReviewIssue[] = ['sameAsSource', 'glossary', 'inconsistent', 'ocrLow', 'ocrWord']
 
 export const labelDefs: LabelDef[] = [
   ...statuses.map((status): LabelDef => ({
