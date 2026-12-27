@@ -66,7 +66,7 @@ export function FontsPreferences() {
             aria-label={t('settings.fonts.filter')}
           >
             {filters.map((value) => (
-              <option key={value} value={value}>
+              <option key={value} value={value} className='bg-[Canvas] text-[CanvasText]'>
                 {t(`settings.fonts.filters.${value}`)}
               </option>
             ))}
