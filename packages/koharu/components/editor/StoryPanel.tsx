@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next'
 import { CommitTextarea } from '@/components/controls/CommitTextarea'
 import { GlossaryPanel } from '@/components/editor/GlossaryPanel'
 import { MemoryPanel } from '@/components/editor/MemoryPanel'
+import { OcrCorrections } from '@/components/editor/OcrCorrections'
 import { SearchPanel, type SearchSeed } from '@/components/editor/SearchPanel'
 import {
   blockStatus,
@@ -1154,6 +1155,9 @@ function StoryText({
             value={plainText(layer.source)}
             onCommit={(text) => send(setSourceText, layer.id, text)}
           />
+          {reviewing && selected && (
+            <OcrCorrections layer={layer.id} source={plainText(layer.source)} locked={locked} />
+          )}
           {reviewing && selected && (
             <div className='mt-1 flex flex-wrap items-center gap-1'>
               <Button
