@@ -3,7 +3,12 @@ title: 'Write and publish docs'
 description: 'Preview Mintlify, maintain translated MDX, and connect the repository for publishing.'
 ---
 
-The documentation is the `@koharu/docs` Mintlify workspace in `packages/docs/`. Bun manages its dependencies through the repository's root `bun.lock`.
+ComicEditor has two documentation surfaces:
+
+- The **Spanish guide** published at https://paconaranjo.github.io/ComicEditor/ is the single page `docs/index.html` in the repository root, served by GitHub Pages from `main`. It is the user-facing guide: download, workflow, Story and Review OCR, western Layouts, Photoshop, and model licenses, in Spanish.
+- The **Mintlify workspace** in `packages/docs/` (`@koharu/docs`, an inherited internal name) holds the longer English documentation inherited from Koharu and adapted to this fork.
+
+Bun manages the Mintlify dependencies through the repository's root `bun.lock`. New user-visible documentation is written in Spanish at minimum; the English Mintlify pages are kept aligned with the fork's behavior, and the inherited Japanese and Chinese pages may lag behind until translated.
 
 <Steps>
   <Step title="Install the docs tooling">
@@ -38,15 +43,15 @@ Every page needs a `title` and `description` in frontmatter. Mintlify renders ar
 
 The sidebar is one flat list of sections, with no top tabs and no nested groups, and a page belongs to the section that matches what its reader is doing.
 
-| Section              | Folder                      | A page here                                                                                                        |
-| -------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Get started          | the root                    | Takes a new user from install to a first exported page                                                             |
-| Translation workflow | `guides/`                   | Walks through a task in the app                                                                                    |
-| Models & providers   | `models/`                   | Chooses and connects the models each stage runs                                                                    |
-| Koharu Agent         | `agent/`                    | Sets up and works with the Agent                                                                                   |
-| How it works         | `how-it-works/`             | Explains why Koharu behaves as it does, for someone translating, and ends with a link to the owning crate's README |
-| Develop              | `development/`              | Covers building, the code's ownership, and contributing                                                            |
-| Reference            | `reference/`, and `privacy` | Lists settings, keys, shortcuts, locations, and fixes to look up                                                   |
+| Section              | Folder                      | A page here                                                                                                             |
+| -------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Get started          | the root                    | Takes a new user from install to a first exported page                                                                  |
+| Translation workflow | `guides/`                   | Walks through a task in the app                                                                                         |
+| Models & providers   | `models/`                   | Chooses and connects the models each stage runs                                                                         |
+| Agent                | `agent/`                    | Sets up and works with the Agent                                                                                        |
+| How it works         | `how-it-works/`             | Explains why ComicEditor behaves as it does, for someone translating, and ends with a link to the owning crate's README |
+| Develop              | `development/`              | Covers building, the code's ownership, and contributing                                                                 |
+| Reference            | `reference/`, and `privacy` | Lists settings, keys, shortcuts, locations, and fixes to look up                                                        |
 
 A How it works page states only what the code does, in the app's own words, with the numbers that explain a result; the crate README keeps the rest of the design and its sources.
 
@@ -62,7 +67,7 @@ English is the default language and lives directly in `packages/docs/`. Japanese
 
 ## Connect publishing
 
-In the Mintlify dashboard, connect `koharu-rs/koharu` and select the production branch. In Git Settings, enable **docs.json is in a subdirectory** and enter `/packages/docs` without a trailing slash. Configure `koharu.rs` as the custom domain and follow the DNS records shown by Mintlify. Once connected, every push to the production branch that changes the docs publishes them.
+The Spanish guide publishes through GitHub Pages from the `docs/` folder on `main`: merging to `main` is what publishes it, so nothing goes live before a merge is approved. For Mintlify, connect `paconaranjo/ComicEditor` in the dashboard and select the production branch. In Git Settings, enable **docs.json is in a subdirectory** and enter `/packages/docs` without a trailing slash. Do not point this fork at `koharu.rs`; that domain belongs to the original Koharu project, which keeps its own documentation and credits.
 
 <Note>
   Publishing and custom-domain activation require the Mintlify GitHub integration and domain
