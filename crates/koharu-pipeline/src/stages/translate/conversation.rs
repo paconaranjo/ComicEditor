@@ -3,13 +3,12 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use icu_locale_core::LanguageIdentifier;
 use koharu_llm::rig::{
     completion::{Message, Usage},
     driver::DynModel,
     operation::Completion,
 };
-use koharu_scene::{PageId, Project, ProjectId};
+use koharu_scene::{PageId, ProjectId};
 use rig_memory::estimate_tokens;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 
@@ -28,58 +27,30 @@ pub(super) struct Exchange {
     tokens: u64,
 }
 
-/// An exchange for each page before `page`, in page order, with a translation
-/// into `target`.
-pub(super) fn history(
-    project: &Project,
+/// One earlier page's exchange, from its texts and translations as the
+/// project has them now; `None` when it holds no translation. Built in
+/// the same pass that reads the translation memory, so a long volume's
+/// pages are read once per translation, not once for each.
+pub(super) fn exchange(
     page: PageId,
-    target: &LanguageIdentifier,
-) -> Vec<Exchange> {
-    project
-        .pages()
-        .map(|before| before.id)
-        .take_while(|&before| before != page)
-        .filter_map(|before| {
-            let (texts, translations): (Vec<_>, Vec<_>) = project
-                .blocks(before)
-                .ok()?
-                .into_iter()
-                .filter_map(|(_, block)| {
-                    let translation = block.translation.as_ref()?;
-                    // One typed where the model gave none is undetermined, and
-                    // the user's own.
-                    let language = &translation.language;
-                    if language != target && *language != LanguageIdentifier::UNKNOWN {
-                        return None;
-                    }
-                    let (text, translated) =
-                        (block.source.content.text(), translation.content.text());
-                    let blank = text.trim().is_empty() || translated.trim().is_empty();
-                    (!blank).then_some((text, translated))
-                })
-                .unzip();
-            if texts.is_empty() {
-                return None;
-            }
-            let keys = turn::keys(texts.len());
-            let messages = [
-                Message::user(turn::numbered(&keys, &texts)),
-                Message::assistant(turn::answer(&keys, &translations)),
-            ];
-            Some(Exchange {
-                page: before,
-                tokens: estimate_tokens(&messages),
-                texts,
-                translations,
-                messages,
-            })
-        })
-        .collect()
-}
-
-/// rig's estimate of `exchanges`' tokens.
-fn tokens(exchanges: &[Exchange]) -> u64 {
-    exchanges.iter().map(|it| it.tokens).sum()
+    texts: Vec<String>,
+    translations: Vec<String>,
+) -> Option<Exchange> {
+    if texts.is_empty() {
+        return None;
+    }
+    let keys = turn::keys(texts.len());
+    let messages = [
+        Message::user(turn::numbered(&keys, &texts)),
+        Message::assistant(turn::answer(&keys, &translations)),
+    ];
+    Some(Exchange {
+        page,
+        tokens: estimate_tokens(&messages),
+        texts,
+        translations,
+        messages,
+    })
 }
 
 /// What a project's translation keeps from one page to the next; its history
@@ -134,13 +105,21 @@ impl Conversation {
             return window;
         };
         let settings = koharu_llm::compaction(spec);
-        let full = settings.should_compact(self.scaled(tokens(window) + asked), limit.into());
+        // Suffix sums, counted once: each candidate window's tokens are
+        // read off them instead of summed again per candidate, which on
+        // a long volume's history is the difference between one pass
+        // and a pass per page held.
+        let mut suffix = vec![0u64; window.len() + 1];
+        for (at, exchange) in window.iter().enumerate().rev() {
+            suffix[at] = suffix[at + 1] + exchange.tokens;
+        }
+        let full = settings.should_compact(self.scaled(suffix[0] + asked), limit.into());
         if self.counted.is_some() && !full {
             return window;
         }
         (0..=window.len())
+            .find(|&start| self.scaled(suffix[start]) <= settings.keep_recent_tokens)
             .map(|start| &window[start..])
-            .find(|newest| self.scaled(tokens(newest)) <= settings.keep_recent_tokens)
             .unwrap_or_default()
     }
 
@@ -157,7 +136,8 @@ impl Conversation {
     ) {
         self.from = sent.first().or(window.first()).map(|it| it.page);
         if let Some(counted) = usage.input_tokens {
-            self.counted = Some((counted, (asked + tokens(sent)).max(1)));
+            let sent: u64 = sent.iter().map(|it| it.tokens).sum();
+            self.counted = Some((counted, (asked + sent).max(1)));
         }
     }
 
