@@ -346,7 +346,11 @@ export function RestoreChain({
                       }
                     >
                       {[1, 2, 4].map((option) => (
-                        <option key={option} value={option} className='bg-[Canvas] text-[CanvasText]'>
+                        <option
+                          key={option}
+                          value={option}
+                          className='bg-[Canvas] text-[CanvasText]'
+                        >
                           {option}×
                         </option>
                       ))}

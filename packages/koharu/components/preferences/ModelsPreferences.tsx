@@ -65,7 +65,11 @@ export function ModelsPreferences({
             aria-label={t('settings.models.limit')}
           >
             {limits.map((limit) => (
-              <option key={limit ?? 'none'} value={limit ?? ''} className='bg-[Canvas] text-[CanvasText]'>
+              <option
+                key={limit ?? 'none'}
+                value={limit ?? ''}
+                className='bg-[Canvas] text-[CanvasText]'
+              >
                 {limit === null ? t('settings.models.noLimit') : `${limit} GB`}
               </option>
             ))}
