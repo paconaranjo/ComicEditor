@@ -3,31 +3,31 @@ title: 'Translate your first page'
 description: 'Create a project, run the pipeline, review the page, and export it.'
 ---
 
-Start with one readable PNG, JPEG, WebP, AVIF, or JPEG XL manga page and an [installed copy of Koharu](/installation).
+Start with one readable PNG, JPEG, WebP, AVIF, or JPEG XL page — manga or western comic — and an [installed copy of ComicEditor](/installation). For a western comic, set the reading order to left-to-right and choose a detector Layout (Oriental, Mixto, or Occidental) under Settings → Pipeline → Detector; for English, Spanish, or French text, RapidOCR PP-OCRv5 latin is the recommended recognizer.
 
 <Steps>
   <Step title="Create a project">
-    On the start screen, enter a name under **New project** and choose **Create**. Koharu creates a single `.khr` project file in its projects folder and opens the editor.
+    On the start screen, enter a name under **New project** and choose **Create**. ComicEditor creates a single `.khr` project file in its projects folder and opens the editor.
   </Step>
   <Step title="Import your page">
-    Choose **File → Import Pages → Files…**, or use the **Import** button shown in the empty page list. Select your image. Koharu copies it into the project file, so you can move the original later.
+    Choose **File → Import Pages → Files…**, or use the **Import** button shown in the empty page list. Select your image. ComicEditor copies it into the project file, so you can move the original later.
   </Step>
   <Step title="Choose the translation output">
-    Open the processing selector above the canvas. Choose a **Model** and, under **Output**, a target language. Both are saved with Koharu's settings and apply to every project. Rules for the model, such as how to spell names, go under **Additional instructions** in **Settings → Pipeline**.
+    Open the processing selector above the canvas. Choose a **Model** and, under **Output**, a target language. Both are saved with ComicEditor's settings and apply to every project. Rules for the model, such as how to spell names, go under **Additional instructions** in **Settings → Pipeline**.
 
     For a hosted model, first add its API key or sign in under **Settings → Providers**. See [translation providers](/models/providers).
 
   </Step>
   <Step title="Run the pipeline">
-    Select the page in **Pages**, set **Scope** to **Selected pages**, keep all four **Stages** selected, and click **Run**.
+    Select the page in **Pages**, set **Scope** to **Selected pages**, keep the **Stages** selected (Restore is optional and runs first), and click **Run**.
 
-    Detection finds panels, speech bubbles, and text. OCR reads the source text, inpainting removes the source lettering, and translation writes and places the target-language text.
+    Restore optionally cleans JPEG artifacts, halftone, or low resolution. Detection finds panels, speech bubbles, and text — with Layout Mixto or Occidental it also classifies blocks as dialogue, narration, or onomatopoeia. OCR reads the source text, inpainting removes the source lettering, and translation writes and places the target-language text.
 
     Follow the page and stage in the activity center. The first run also downloads the runtime and the models.
 
   </Step>
   <Step title="Review the result">
-    In **Story**, compare each text block's **Source text** with its **Translation**. Correct OCR, wording, names, and line breaks.
+    In **Story** (Guion), compare each text block's **Source text** with its **Translation**. The compact Story bar adapts to its width, counts blocks by state, and shows approved progress; page headers fold and stay pinned while scrolling. Use **Review OCR** (Revisar OCR), beside Translate, to see the enlarged original crop over the editable OCR: **Correct** clears the doubtful mark, approves when a translation exists, and moves on. The **Activity** pill beside “Page N” summarizes the last stage run on that page.
 
     Paint over missed source lettering with **Remove**; releasing the stroke inpaints that area right away. Use **Brush** or **Eraser** for raster touch-ups and **Text block** for text that detection missed. Undo an unwanted edit with **Edit → Undo**.
 
@@ -41,7 +41,7 @@ Start with one readable PNG, JPEG, WebP, AVIF, or JPEG XL manga page and an [ins
 
   </Step>
   <Step title="Export">
-    Choose **File → Export Project**, then **PNG…**, **JPEG…**, **WebP…**, **AVIF…**, or **JPEG XL…** for flattened images, **PSD…** for layered documents, **CBZ…** for a comic archive, or **PDF…** for one document. Select where to save.
+    Choose **File → Export Project**, then **PNG…**, **JPEG…**, **WebP…**, **AVIF…**, or **JPEG XL…** for flattened images, **PSD…** for layered documents with typed folders such as `#3 · Globo` and `#5 · Cartela`, **CBZ…** for a comic archive, or **PDF…** for one document. Select where to save. If a visible block has opacity below 100% in Layers, export warns first and lists the affected blocks.
   </Step>
 </Steps>
 

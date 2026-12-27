@@ -1,8 +1,8 @@
 {
   "$schema": "https://mintlify.com/docs.json",
   "theme": "luma",
-  "name": "Koharu",
-  "description": "Editable manga translation, from the first page to the final export.",
+  "name": "ComicEditor",
+  "description": "Editable manga and western-comic translation, from the first page to the final export. Spanish guide at paconaranjo.github.io/ComicEditor.",
   "colors": {
     "primary": "#D85B6A",
     "light": "#F07B89",
@@ -34,20 +34,19 @@
           "links": [
             {
               "type": "github",
-              "href": "https://github.com/koharu-rs/koharu"
+              "href": "https://github.com/paconaranjo/ComicEditor"
             }
           ],
           "primary": {
             "type": "button",
-            "label": "Download Koharu",
-            "href": "https://github.com/koharu-rs/koharu/releases/latest"
+            "label": "Download ComicEditor",
+            "href": "https://github.com/paconaranjo/ComicEditor/releases"
           }
         },
         "footer": {
           "socials": {
-            "github": "https://github.com/koharu-rs/koharu",
-            "discord": "https://discord.gg/mHvHkxGnUY",
-            "x": "https://x.com/mayo_irl"
+            "github": "https://github.com/paconaranjo/ComicEditor",
+            "discord": "https://discord.gg/db5KnqSPk"
           },
           "links": [
             {
@@ -72,11 +71,11 @@
               "items": [
                 {
                   "label": "GitHub",
-                  "href": "https://github.com/koharu-rs/koharu"
+                  "href": "https://github.com/paconaranjo/ComicEditor"
                 },
                 {
                   "label": "Releases",
-                  "href": "https://github.com/koharu-rs/koharu/releases"
+                  "href": "https://github.com/paconaranjo/ComicEditor/releases"
                 },
                 {
                   "label": "Contribute",
@@ -97,7 +96,7 @@
                 },
                 {
                   "label": "Community",
-                  "href": "https://discord.gg/mHvHkxGnUY"
+                  "href": "https://discord.gg/db5KnqSPk"
                 }
               ]
             }
@@ -172,20 +171,19 @@
           "links": [
             {
               "type": "github",
-              "href": "https://github.com/koharu-rs/koharu"
+              "href": "https://github.com/paconaranjo/ComicEditor"
             }
           ],
           "primary": {
             "type": "button",
             "label": "Koharu をダウンロード",
-            "href": "https://github.com/koharu-rs/koharu/releases/latest"
+            "href": "https://github.com/paconaranjo/ComicEditor/releases"
           }
         },
         "footer": {
           "socials": {
-            "github": "https://github.com/koharu-rs/koharu",
-            "discord": "https://discord.gg/mHvHkxGnUY",
-            "x": "https://x.com/mayo_irl"
+            "github": "https://github.com/paconaranjo/ComicEditor",
+            "discord": "https://discord.gg/db5KnqSPk"
           },
           "links": [
             {
@@ -210,11 +208,11 @@
               "items": [
                 {
                   "label": "GitHub",
-                  "href": "https://github.com/koharu-rs/koharu"
+                  "href": "https://github.com/paconaranjo/ComicEditor"
                 },
                 {
                   "label": "リリース",
-                  "href": "https://github.com/koharu-rs/koharu/releases"
+                  "href": "https://github.com/paconaranjo/ComicEditor/releases"
                 },
                 {
                   "label": "開発に参加",
@@ -235,7 +233,7 @@
                 },
                 {
                   "label": "コミュニティ",
-                  "href": "https://discord.gg/mHvHkxGnUY"
+                  "href": "https://discord.gg/db5KnqSPk"
                 }
               ]
             }
@@ -310,20 +308,19 @@
           "links": [
             {
               "type": "github",
-              "href": "https://github.com/koharu-rs/koharu"
+              "href": "https://github.com/paconaranjo/ComicEditor"
             }
           ],
           "primary": {
             "type": "button",
             "label": "下载 Koharu",
-            "href": "https://github.com/koharu-rs/koharu/releases/latest"
+            "href": "https://github.com/paconaranjo/ComicEditor/releases"
           }
         },
         "footer": {
           "socials": {
-            "github": "https://github.com/koharu-rs/koharu",
-            "discord": "https://discord.gg/mHvHkxGnUY",
-            "x": "https://x.com/mayo_irl"
+            "github": "https://github.com/paconaranjo/ComicEditor",
+            "discord": "https://discord.gg/db5KnqSPk"
           },
           "links": [
             {
@@ -348,11 +345,11 @@
               "items": [
                 {
                   "label": "GitHub",
-                  "href": "https://github.com/koharu-rs/koharu"
+                  "href": "https://github.com/paconaranjo/ComicEditor"
                 },
                 {
                   "label": "发行版",
-                  "href": "https://github.com/koharu-rs/koharu/releases"
+                  "href": "https://github.com/paconaranjo/ComicEditor/releases"
                 },
                 {
                   "label": "参与贡献",
@@ -373,7 +370,7 @@
                 },
                 {
                   "label": "社区",
-                  "href": "https://discord.gg/mHvHkxGnUY"
+                  "href": "https://discord.gg/db5KnqSPk"
                 }
               ]
             }
@@ -449,9 +446,8 @@
   },
   "footer": {
     "socials": {
-      "github": "https://github.com/koharu-rs/koharu",
-      "discord": "https://discord.gg/mHvHkxGnUY",
-      "x": "https://x.com/mayo_irl"
+      "github": "https://github.com/paconaranjo/ComicEditor",
+      "discord": "https://discord.gg/db5KnqSPk"
     }
   }
 }

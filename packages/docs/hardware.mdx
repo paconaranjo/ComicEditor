@@ -1,19 +1,19 @@
 ---
 title: 'Hardware and runtimes'
-description: 'Check that your GPU and driver can run Koharu, and what the first run downloads.'
+description: 'Check that your GPU and driver can run ComicEditor, and what the first run downloads.'
 ---
 
-Koharu runs every model on one GPU and draws pages with it. It downloads the native libraries and model files that GPU needs; you don't need a CUDA or ROCm SDK installed to run a release.
+ComicEditor runs its models on one GPU and draws pages with it. It downloads the native libraries and model files that GPU needs; you don't need a CUDA or ROCm SDK installed to run a release.
 
-There is no CPU-only mode: without a supported GPU, models don't run. Koharu also draws the canvas, exports, and thumbnails on the GPU, so it needs a working graphics driver even to open a project.
+Without a supported GPU, models run on CPU, more slowly; the Restore stage uses any DirectX 12 GPU through DirectML on Windows, with automatic CPU fallback. ComicEditor also draws the canvas, exports, and thumbnails on the GPU, so it needs a working graphics driver even to open a project.
 
 ## Supported GPUs
 
 <Tabs>
   <Tab title='NVIDIA'>
-    CUDA 13 is supported on Windows and Linux. Koharu uses a CUDA GPU when the driver reports CUDA
-    13.0 or newer and the GPU has compute capability 7.5 or newer: a Turing-class or newer GPU with
-    an R580-series or newer driver. See NVIDIA's [driver and architecture
+    CUDA 13 is supported on Windows and Linux. ComicEditor uses a CUDA GPU when the driver reports
+    CUDA 13.0 or newer and the GPU has compute capability 7.5 or newer: a Turing-class or newer GPU
+    with an R580-series or newer driver. See NVIDIA's [driver and architecture
     matrix](https://docs.nvidia.com/datacenter/tesla/drivers/cuda-toolkit-driver-and-architecture-matrix.html)
     and [driver downloads](https://www.nvidia.com/en-us/drivers/).
   </Tab>
@@ -24,7 +24,7 @@ There is no CPU-only mode: without a supported GPU, models don't run. Koharu als
     matrix](https://rocm.docs.amd.com/en/docs-10.2.0/compatibility/compatibility-matrix.html) for
     platform requirements.
   </Tab>
-  <Tab title='Apple silicon'>Koharu uses Metal on Apple-silicon macOS.</Tab>
+  <Tab title='Apple silicon'>ComicEditor uses Metal on Apple-silicon macOS.</Tab>
   <Tab title='Vulkan'>
     Vulkan is the remaining option on Windows and Linux. Language models and the diffusion
     inpainters run on the Vulkan GPU. libtorch has no Vulkan build, so detection, OCR, and LaMa run
@@ -32,7 +32,7 @@ There is no CPU-only mode: without a supported GPU, models don't run. Koharu als
   </Tab>
 </Tabs>
 
-With more than one GPU, Koharu picks the best one and keeps it; see [models on your GPU](/how-it-works/runtime#one-gpu) for the order.
+With more than one GPU, ComicEditor picks the best one and keeps it; see [models on your GPU](/how-it-works/runtime#one-gpu) for the order.
 
 ## The first run
 
@@ -40,7 +40,7 @@ With more than one GPU, Koharu picks the best one and keeps it; see [models on y
 | ----------------------------------------------------------- | ------------------------------------------ |
 | libtorch, llama.cpp, stable-diffusion.cpp, and CUDA or ROCm | The first time any model runs              |
 | Model weights, pinned to a Hugging Face commit              | The first time that model loads            |
-| Fonts from Koharu's font dataset                            | When a text needs a face your system lacks |
+| Fonts from the inherited font dataset                       | When a text needs a face your system lacks |
 
 Downloads come from GitHub, PyPI for CUDA, AMD's repository for ROCm, and Hugging Face for weights and fonts. The activity center shows their progress. Everything goes into one store; see [data locations](/reference/data#runtime-and-model-store).
 

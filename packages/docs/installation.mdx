@@ -1,52 +1,51 @@
 ---
-title: 'Install Koharu'
+title: 'Install ComicEditor'
 description: 'Download a release, complete the first run, and keep the app up to date.'
 ---
 
+ComicEditor is in beta / pre-release: published builds are preliminary, may contain errors, and the project format can change. Back up your projects before updating.
+
 <Steps>
   <Step title="Choose a release">
-    Open the [latest GitHub release](https://github.com/koharu-rs/koharu/releases/latest) and select the package for your operating system and processor.
+    Open the [ComicEditor releases](https://github.com/paconaranjo/ComicEditor/releases) and select the package for your operating system.
 
     <Tabs>
       <Tab title="Windows">
-        Run the Windows installer (`-setup.exe` or `.msi`) from the release, or install with WinGet:
-
-        ```powershell
-        winget install --id mayocream.koharu
-        ```
+        Windows 10/11 64-bit is the development and testing platform. Download the installer (`setup.exe`) and run it, or download the portable ZIP, extract it completely, and open `ComicEditor.exe`; the portable build carries the libraries it needs beside the executable and does not need Visual C++ installed.
       </Tab>
       <Tab title="macOS">
-        Koharu needs macOS 26 or later. Choose the Apple-silicon release and place Koharu in Applications, or install with Homebrew:
-
-        ```bash
-        brew install --cask koharu
-        ```
+        Nightly builds publish a separate `.dmg` for Apple silicon. It is not signed or notarized by Apple, so Gatekeeper asks for confirmation the first time each version opens. The fork's own features are not tested on macOS yet.
       </Tab>
       <Tab title="Linux">
-        Choose the `.deb` or `.rpm` package for your processor (x86-64 or ARM64). Install any desktop-library dependencies reported by your package manager. On other distributions, use the `.AppImage`, which needs GTK 4 installed.
+        Releases include Linux packages inherited from Koharu. The fork's own features are not tested on Linux yet; install any desktop-library dependencies your package manager reports.
       </Tab>
     </Tabs>
 
+    Nightly builds test the latest `main` only when it changed. They are for trying new work, not the most stable option.
+
   </Step>
   <Step title="Check your GPU">
-    Koharu runs its models on a GPU and draws pages with one. Check [hardware and runtimes](/hardware) before your first run.
+    A GPU helps a lot: CUDA, ROCm/HIP, or Vulkan for the inherited models, and any DirectX 12 GPU for the Restore stage (DirectML). Without a GPU everything runs on CPU, more slowly. See [hardware and runtimes](/hardware) before your first run.
   </Step>
   <Step title="Let the first run download">
-    The first time a model runs, Koharu downloads the native runtime packages for your GPU and that model's weights. Keep the app open while downloads finish; the activity center shows their progress.
+    Models are not bundled in the installer. The first time a model runs, ComicEditor downloads it on demand from a pinned revision and verifies its SHA-256 before use. Keep the app open while downloads finish; the activity center shows their progress. Each model keeps its own license, shown in the selector before download; academic or non-commercial models are optional downloads only, never packaged and never the default.
 
-    Runtime packages come from GitHub release assets, PyPI for CUDA, and AMD's repository for ROCm; model weights and fonts come from Hugging Face.
+    If Koharu was already installed, the first start migrates its models, settings, and keys into ComicEditor's own data folder; close Koharu before that first start.
 
   </Step>
   <Step title="Create your first project">
-    Follow the [quickstart](/quickstart) with one readable manga page.
+    Follow the [quickstart](/quickstart) with one readable page. For western comics, set the reading order to left-to-right and pick a detector Layout (Oriental, Mixto, or Occidental) under Settings → Pipeline → Detector.
   </Step>
 </Steps>
 
 ## Install updates
 
-Release builds check a signed GitHub release feed once at startup. To check at any other time, choose **Help → Check for Updates**; the update dialog answers either way, with the new version's notes or that you're up to date. When an update is offered, choose **Update** and let the download finish; Koharu installs it and relaunches. **Later** keeps the current version until the next start.
+ComicEditor does not connect at startup and never installs anything on its own. Choose **Help → Check for Updates**: it checks ComicEditor's own published releases (never Koharu's, never nightlies) and, when a release carries a signed manifest, downloads and installs it after verifying the signature, then relaunches. Without a signed manifest it opens the download page instead.
 
 <Tip>
   Use a release build for translation work. Use the [development setup](/development/setup) when you
-  want to change Koharu's code.
+  want to change ComicEditor's code; on Windows that means PowerShell, with `bun dev` to try changes
+  and `bun run build` for a release build.
 </Tip>
+
+ComicEditor is a fork of [Koharu](https://github.com/koharu-rs/koharu), created by Mayo Takanashi and contributors. The credit for the base — detection, manga OCR, inpainting, canvas, typesetting, and export — is theirs.
