@@ -137,7 +137,7 @@ impl WesternOcr {
                 }
                 Ok(Reading {
                     text: lines.join(" "),
-                    confidence: (characters > 0).then(|| weighted / characters as f32),
+                    confidence: (characters > 0).then_some(weighted / characters as f32),
                     low_words,
                 })
             })
@@ -221,7 +221,7 @@ fn ctc_decode(data: &[f32], steps: usize, classes: usize, dictionary: &[String])
         .map(|(_, value)| *value)
         .collect();
     let confidence =
-        (!letters.is_empty()).then(|| letters.iter().sum::<f32>() / letters.len() as f32);
+        (!letters.is_empty()).then_some(letters.iter().sum::<f32>() / letters.len() as f32);
     let mut low_words = Vec::new();
     let mut word = String::new();
     let mut least = 1f32;

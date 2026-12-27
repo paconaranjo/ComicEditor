@@ -509,7 +509,7 @@ fn write(
         ExportFormat::Images(format) => {
             let runs = runs(&project, pages, format)?;
             let mut taken = HashSet::new();
-            for batch in runs.chunks(rayon::current_num_threads()) {
+            for batch in batches(&runs) {
                 let drawn: Vec<_> = batch.iter().map(&join).collect();
                 let encoded: Vec<_> = (drawn.into_par_iter())
                     .map(|image| image.and_then(|image| format.encode(image)))
@@ -542,7 +542,7 @@ fn write(
                 // Already-compressed images gain nothing from deflate.
                 let options = ::zip::write::SimpleFileOptions::default()
                     .compression_method(::zip::CompressionMethod::Stored);
-                for batch in runs.chunks(rayon::current_num_threads()) {
+                for batch in batches(&runs) {
                     let drawn: Vec<_> = batch.iter().map(&join).collect();
                     let encoded: Vec<_> = (drawn.into_par_iter())
                         .map(|image| image.and_then(|image| format.encode(image)))
@@ -587,6 +587,31 @@ fn write(
         }
     }
     Ok(written)
+}
+
+/// Runs drawn and encoded together: at most one per thread, and at most
+/// 64 megapixels in all, so exporting large pages holds a bounded amount
+/// of image memory however many threads the machine has. A single run
+/// larger than that still goes out, alone.
+fn batches(runs: &[Run]) -> Vec<&[Run]> {
+    const MOST_PIXELS: u64 = 64 * 1024 * 1024;
+    let most = rayon::current_num_threads().max(1);
+    let mut batches = Vec::new();
+    let mut start = 0;
+    let mut pixels = 0u64;
+    for (index, run) in runs.iter().enumerate() {
+        let its = u64::from(run.width) * u64::from(run.height);
+        if index > start && (index - start >= most || pixels + its > MOST_PIXELS) {
+            batches.push(&runs[start..index]);
+            start = index;
+            pixels = 0;
+        }
+        pixels += its;
+    }
+    if start < runs.len() {
+        batches.push(&runs[start..]);
+    }
+    batches
 }
 
 /// Writes `bytes` to `path` through a temporary file beside it, renamed
@@ -793,6 +818,26 @@ mod tests {
         assert_eq!(std::fs::read(&path).unwrap(), b"archive");
         assert_eq!(std::fs::read(&target).unwrap(), b"original");
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn batches_bound_the_pixels_held_at_once() {
+        let run = |width, height| Run {
+            number: String::new(),
+            pages: Vec::new(),
+            width,
+            height,
+        };
+        // Four 4000x6000 pages are 96 megapixels: never all at once.
+        let runs: Vec<_> = (0..4).map(|_| run(4000, 6000)).collect();
+        let grouped = batches(&runs);
+        assert!(grouped.iter().all(|batch| batch.len() <= 2));
+        assert_eq!(grouped.iter().map(|batch| batch.len()).sum::<usize>(), 4);
+        // One run larger than the bound still goes out, alone.
+        let runs = vec![run(8000, 12000), run(100, 100)];
+        let grouped = batches(&runs);
+        assert_eq!(grouped.len(), 2);
+        assert_eq!(grouped[0].len(), 1);
     }
 
     #[cfg(unix)]
