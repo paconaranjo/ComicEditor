@@ -28,8 +28,10 @@
     "done": "Done"
   },
   "agent": {
+    "allow": "Allow",
     "cancel": "取消",
     "cancelled": "取消哉。",
+    "confirmTool": "Allow the agent to use {{tool}}?",
     "emptyDescription": "让智能体检查、翻译、编辑或者处理箇个项目。有需要个辰光，伊才会查看页面图像。",
     "emptyTitle": "侬想让 {{name}} 做啥？",
     "failed": "智能体个请求失败哉。",
@@ -39,6 +41,7 @@
     "newChat": "新对话",
     "placeholder": "让 {{name}} 帮侬处理箇个项目…",
     "reasoning": "推理",
+    "reject": "Reject",
     "send": "发送",
     "thinking": "来勒忖…",
     "thought": "想了 {{seconds}} 秒",

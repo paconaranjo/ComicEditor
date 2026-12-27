@@ -28,8 +28,10 @@
     "done": "Done"
   },
   "agent": {
+    "allow": "Allow",
     "cancel": "取消",
     "cancelled": "已取消。",
+    "confirmTool": "Allow the agent to use {{tool}}?",
     "emptyDescription": "讓代理檢查、翻譯、編輯或處理此專案。它只會在需要時查看頁面影像。",
     "emptyTitle": "要讓 {{name}} 做什麼？",
     "failed": "代理要求失敗。",
@@ -39,6 +41,7 @@
     "newChat": "新對話",
     "placeholder": "讓 {{name}} 處理此專案…",
     "reasoning": "推理",
+    "reject": "Reject",
     "send": "傳送",
     "thinking": "正在思考…",
     "thought": "思考了 {{seconds}} 秒",

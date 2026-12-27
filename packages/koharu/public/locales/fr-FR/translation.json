@@ -28,8 +28,10 @@
     "done": "Done"
   },
   "agent": {
+    "allow": "Autoriser",
     "cancel": "Annuler",
     "cancelled": "Annulé.",
+    "confirmTool": "Autoriser l'agent à utiliser {{tool}} ?",
     "emptyDescription": "Demandez à l’agent d’analyser, de traduire, de modifier ou de traiter ce projet. Il ne consultera les images des pages qu’en cas de besoin.",
     "emptyTitle": "Que doit faire {{name}} ?",
     "failed": "La requête de l’agent a échoué.",
@@ -39,6 +41,7 @@
     "newChat": "Nouvelle discussion",
     "placeholder": "Demandez à {{name}} de travailler sur ce projet…",
     "reasoning": "Raisonnement",
+    "reject": "Refuser",
     "send": "Envoyer",
     "thinking": "Réflexion…",
     "thought": "Réflexion : {{seconds}} s",

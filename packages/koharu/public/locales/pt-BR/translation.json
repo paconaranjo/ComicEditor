@@ -28,8 +28,10 @@
     "done": "Done"
   },
   "agent": {
+    "allow": "Allow",
     "cancel": "Cancelar",
     "cancelled": "Cancelado.",
+    "confirmTool": "Allow the agent to use {{tool}}?",
     "emptyDescription": "Peça ao agente para inspecionar, traduzir, editar ou processar este projeto. Ele verá as imagens das páginas somente quando necessário.",
     "emptyTitle": "O que o {{name}} deve fazer?",
     "failed": "A solicitação do agente falhou.",
@@ -39,6 +41,7 @@
     "newChat": "Novo chat",
     "placeholder": "Peça ao {{name}} para trabalhar neste projeto…",
     "reasoning": "Raciocínio",
+    "reject": "Reject",
     "send": "Enviar",
     "thinking": "Pensando…",
     "thought": "Pensou por {{seconds}} s",

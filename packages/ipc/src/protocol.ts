@@ -423,6 +423,7 @@ export type Event =
   | { type: 'text'; delta: string }
   | { type: 'reasoning'; delta: string }
   | { type: 'tool_started'; tool: string; arguments: Value }
+  | { type: 'confirmation'; id: number; tool: string; arguments: Value }
   | { type: 'tool_finished'; tool: string; error: string | null }
 
 /**
@@ -1885,6 +1886,10 @@ export const commands = {
   /** Runs `prompt` on the open project, in its conversation, in place of the run going, and answers the run's id at once; `on_event` hears the run's events and how it ended. The model connects inside the run, so closing the project stops a connection as it stops a run. */
   runAgent: (prompt: string, onEvent: Channel<AgentEvent>) =>
     runner('run_agent', (options) => invoke<number>('run_agent', { prompt, onEvent }, options)),
+  answerAgentConfirmation: (id: number, approved: boolean) =>
+    runner('answer_agent_confirmation', (options) =>
+      invoke<null>('answer_agent_confirmation', { id, approved }, options),
+    ),
   stopAgent: (run: number) =>
     runner('stop_agent', (options) => invoke<null>('stop_agent', { run }, options)),
   /** Starts the open project's conversation over, as a chat app's new chat does: the run going stops, and the next run begins a new conversation. */

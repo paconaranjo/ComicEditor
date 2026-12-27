@@ -2,13 +2,16 @@
 //! time, in the project's conversation, both of which close with it. Its
 //! settings are the preferences' `[agent]`.
 
-use std::sync::{
-    Arc,
-    atomic::{AtomicU64, Ordering},
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 use anyhow::Context as _;
-use koharu_agent::{Agent, AgentConfig, Tools};
+use koharu_agent::{Agent, AgentConfig, Confirm, Tools};
 use koharu_llm::{Context, Size};
 use rig_agent::tool::ToolSet;
 use serde::Serialize;
@@ -22,6 +25,47 @@ use crate::app::App;
 
 /// The agent's runs, numbered in the order they started.
 static RUNS: AtomicU64 = AtomicU64::new(0);
+
+/// Confirmations waiting for the panel's answer, by the run's own numbering
+/// made unique across runs. A confirmation whose run is cancelled leaves its
+/// entry until answered, when sending fails and it goes.
+fn confirmations() -> &'static Mutex<HashMap<u64, tokio::sync::oneshot::Sender<bool>>> {
+    static WAITING: OnceLock<Mutex<HashMap<u64, tokio::sync::oneshot::Sender<bool>>>> =
+        OnceLock::new();
+    WAITING.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Asks the panel before a call that changes, runs, imports, or exports:
+/// registers the answer under the confirmation's id first, so the panel can
+/// answer as soon as the agent tells the confirmation event with that id. A
+/// run cancelled while waiting drops the receiver, and the entry goes when
+/// the panel answers or the next confirmation is registered.
+fn confirm() -> Confirm {
+    Arc::new(|id, _tool, _arguments| {
+        let (answer, waiting) = tokio::sync::oneshot::channel();
+        let mut waiting_for = confirmations()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        waiting_for.retain(|_, sender| !sender.is_closed());
+        waiting_for.insert(id, answer);
+        Box::pin(async move { waiting.await.unwrap_or(false) })
+    })
+}
+
+/// Answers a confirmation the panel was asked: the call goes on only when
+/// `approved`. An id nobody waits on, as a late answer to a cancelled run,
+/// does nothing.
+#[tauri::command]
+#[specta::specta]
+pub fn answer_agent_confirmation(id: u64, approved: bool) {
+    let answer = confirmations()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .remove(&id);
+    if let Some(answer) = answer {
+        let _ = answer.send(approved);
+    }
+}
 
 /// The tools the in-app agent and the MCP server call: the agent's own, and
 /// the app's import and export.
@@ -72,9 +116,13 @@ pub async fn run_agent(
                 agent.set_config(config);
                 anyhow::Ok(
                     agent
-                        .run(&prompt, move |event| {
-                            let _ = events.send(AgentEvent::Event { event });
-                        })
+                        .run(
+                            &prompt,
+                            move |event| {
+                                let _ = events.send(AgentEvent::Event { event });
+                            },
+                            confirm(),
+                        )
                         .await?,
                 )
             }

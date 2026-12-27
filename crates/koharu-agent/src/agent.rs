@@ -3,9 +3,11 @@
 
 use std::{
     collections::HashMap,
+    future::Future,
+    pin::Pin,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
 
@@ -42,7 +44,7 @@ const PROMPT: &str = indoc! {"
     You are Koharu Agent, operating a manga translation project inside Koharu.
     The project's state when the request began is the JSON file with id project; tool results report changes since.
     Use the provided tools whenever the user asks to inspect or change the project. Never claim a change succeeded unless its tool result says it succeeded.
-    All project changes are revisioned and reversible. Do not ask for permission. Continue using tools until the request is complete or cannot be completed.
+    All project changes are revisioned and reversible. The app asks the user to confirm edit, run, import, and export calls; if one is declined, do not retry it. Continue using tools until the request is complete or cannot be completed.
     Do not invent identifiers. Preserve artwork and existing authored content unless the user asks to change them."};
 
 /// `[agent]`: the agent's model and how much it reasons.
@@ -73,10 +75,33 @@ pub enum Event {
     Text { delta: String },
     Reasoning { delta: String },
     ToolStarted { tool: String, arguments: Value },
+    /// A call that changes, runs, imports, or exports waits for the user's
+    /// answer to this confirmation before it reaches its tool.
+    Confirmation {
+        id: u64,
+        tool: String,
+        arguments: Value,
+    },
     ToolFinished { tool: String, error: Option<String> },
 }
 
 type Events = Arc<dyn Fn(Event) + Send + Sync>;
+
+/// Asked before a call that changes, runs, imports, or exports reaches its
+/// tool, with the confirmation's id, the tool, and its arguments; the call
+/// goes on only when the answer is true. Called before the confirmation
+/// event is told, so the answer can be registered before it can be given.
+pub type Confirm =
+    Arc<dyn Fn(u64, String, Value) -> Pin<Box<dyn Future<Output = bool> + Send>> + Send + Sync>;
+
+/// The tools whose calls the user confirms first: editing the project,
+/// running its stages, and importing or exporting files. Reading, looking,
+/// waiting, stopping, and unloading go on without asking.
+const CONFIRMED: [&str; 4] = ["edit", "run", "import", "export"];
+
+/// Confirmations asked, numbered across runs so a late answer can't settle
+/// another run's.
+static CONFIRMATIONS: AtomicU64 = AtomicU64::new(0);
 
 /// The agent's conversation about one open project, on one model.
 pub struct Agent {
@@ -129,12 +154,13 @@ impl Agent {
         &mut self,
         prompt: &str,
         events: impl Fn(Event) + Send + Sync + 'static,
+        confirm: Confirm,
     ) -> Result<String> {
         let events: Events = Arc::new(events);
-        match self.attempt(prompt, &events).await {
+        match self.attempt(prompt, &events, &confirm).await {
             Err(Failure::Overflow(_)) => {
                 self.context.compact(&self.model).await?;
-                self.attempt(prompt, &events)
+                self.attempt(prompt, &events, &confirm)
                     .await
                     .map_err(|failure| match failure {
                         Failure::Overflow(error) | Failure::Other(error) => error,
@@ -145,7 +171,12 @@ impl Agent {
         }
     }
 
-    async fn attempt(&mut self, prompt: &str, events: &Events) -> Result<String, Failure> {
+    async fn attempt(
+        &mut self,
+        prompt: &str,
+        events: &Events,
+        confirm: &Confirm,
+    ) -> Result<String, Failure> {
         let acted = Arc::new(AtomicBool::new(false));
         let earlier = self.context.messages().len();
         let run = Arc::new(Mutex::new(Run {
@@ -161,6 +192,7 @@ impl Agent {
                 .map(|tool| (tool.name.as_str().to_owned(), tool.parameters.clone()))
                 .collect(),
             events: Arc::clone(events),
+            confirm: Arc::clone(confirm),
             acted: Arc::clone(&acted),
         };
         let tools = ToolServer::new().run();
@@ -258,6 +290,7 @@ fn overflowed(error: &PromptError) -> bool {
 struct Calls {
     schemas: HashMap<String, Value>,
     events: Events,
+    confirm: Confirm,
     /// Whether a call reached its tool, after which a run can't start over.
     acted: Arc<AtomicBool>,
 }
@@ -299,6 +332,23 @@ impl AgentHook for Calls {
                 error: Some(refusal.clone()),
             });
             return DispatchAction::skip(refusal);
+        }
+        if CONFIRMED.contains(&name.as_str()) {
+            let id = CONFIRMATIONS.fetch_add(1, Ordering::Relaxed) + 1;
+            let answer = (self.confirm)(id, name.clone(), arguments.clone());
+            (self.events)(Event::Confirmation {
+                id,
+                tool: name.clone(),
+                arguments,
+            });
+            if !answer.await {
+                let refusal = "the user declined this call; do not retry it".to_owned();
+                (self.events)(Event::ToolFinished {
+                    tool: name.clone(),
+                    error: Some(refusal.clone()),
+                });
+                return DispatchAction::skip(refusal);
+            }
         }
         self.acted.store(true, Ordering::Relaxed);
         DispatchAction::proceed()
@@ -416,6 +466,11 @@ mod tests {
         MockCompletionModel::from_stream_turns(turns).priced_as(spec)
     }
 
+    /// Confirms every call, as the panel does once the user allows it.
+    fn allow() -> Confirm {
+        Arc::new(|_, _, _| Box::pin(async { true }))
+    }
+
     fn reply(text: &str) -> Vec<MockStreamEvent> {
         vec![
             MockStreamEvent::text(text),
@@ -452,12 +507,16 @@ mod tests {
         let events = Arc::new(Mutex::new(Vec::new()));
         let heard = Arc::clone(&events);
         let answer = agent
-            .run("What is on the page?", move |event| {
-                heard
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .push(event);
-            })
+            .run(
+                "What is on the page?",
+                move |event| {
+                    heard
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push(event);
+                },
+                allow(),
+            )
             .await
             .expect("an answer");
         assert_eq!(answer, "The page is empty.");
@@ -494,7 +553,7 @@ mod tests {
             Context::default(),
         );
         let answer = agent
-            .run("Read the page.", |_| {})
+            .run("Read the page.", |_| {}, allow())
             .await
             .expect("an answer");
         assert_eq!(answer, "Done.");
@@ -527,7 +586,7 @@ mod tests {
         context.record([(earlier, usage(10_000))]);
         let mut agent = Agent::new(tools, Tools::toolset(), model.clone().erase(), context);
         let answer = agent
-            .run("Read the page.", |_| {})
+            .run("Read the page.", |_| {}, allow())
             .await
             .expect("an answer");
         assert_eq!(answer, "Done.");
@@ -553,8 +612,45 @@ mod tests {
             model.clone().erase(),
             Context::default(),
         );
-        let answer = agent.run("Go on.", |_| {}).await.expect("an answer");
+        let answer = agent.run("Go on.", |_| {}, allow()).await.expect("an answer");
         assert_eq!(answer, "Done.");
         assert_eq!(model.request_count(), 2);
+    }
+    /// An edit the user declines never reaches its tool, and the model is
+    /// told not to retry it.
+    #[tokio::test]
+    async fn a_declined_edit_does_not_run() {
+        let (_dir, tools, page) = project();
+        let before = tools.session().lock().history().steps.len();
+        let edit = json!({"label": "Add a layer", "ops": [
+            {"op": "add_layer", "page": page, "index": 0, "layer": {"kind": "raster"}},
+        ]});
+        let model = model(vec![call("1", "edit", edit), reply("Understood.")]);
+        let mut agent = Agent::new(
+            tools.clone(),
+            Tools::toolset(),
+            model.clone().erase(),
+            Context::default(),
+        );
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let heard = Arc::clone(&asked);
+        let decline: Confirm = Arc::new(move |id, tool, _| {
+            heard
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push((id, tool));
+            Box::pin(async { false })
+        });
+        let answer = agent
+            .run("Add a layer.", |_| {}, decline)
+            .await
+            .expect("an answer");
+        assert_eq!(answer, "Understood.");
+        let asked = asked.lock().unwrap_or_else(PoisonError::into_inner);
+        assert_eq!(asked.len(), 1);
+        assert_eq!(asked[0].1, "edit");
+        assert_eq!(tools.session().lock().history().steps.len(), before);
+        let second = format!("{:?}", model.requests()[1]);
+        assert!(second.contains("declined"), "{second}");
     }
 }
