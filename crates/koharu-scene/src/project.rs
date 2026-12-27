@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::{
-    Blend, Block, Content, Error, Face, Hash, Kernel, Layer, LayerId, LayerKind, Offset, Opacity,
-    LanguageIdentifier, PageId, PixelFormat, ProjectId, Rect, Result, Script, Size,
+    Blend, Block, Content, Error, Face, Hash, Kernel, LanguageIdentifier, Layer, LayerId,
+    LayerKind, Offset, Opacity, PageId, PixelFormat, ProjectId, Rect, Result, Script, Size,
 };
 
 /// A picture's stored tiles: tile position, then the hash of its compressed

@@ -294,8 +294,7 @@ fn remembered(project: &Project, target_language: &LanguageIdentifier) -> Vec<Me
             .filter(|entry| match &entry.language {
                 None => true,
                 Some(language) => {
-                    *language == *target_language
-                        || *language == LanguageIdentifier::UNKNOWN
+                    *language == *target_language || *language == LanguageIdentifier::UNKNOWN
                 }
             })
             .cloned(),
@@ -314,8 +313,7 @@ fn recorded(memory: &[MemoryEntry], learned: Vec<MemoryEntry>) -> Vec<MemoryEntr
             continue;
         }
         kept.retain(|held| {
-            normalized(&held.source) != normalized(&entry.source)
-                || held.language != entry.language
+            normalized(&held.source) != normalized(&entry.source) || held.language != entry.language
         });
         kept.push(entry);
     }
