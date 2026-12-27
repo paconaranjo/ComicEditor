@@ -395,9 +395,7 @@ export function questionedWordSuggestions(text: string): QuestionedWord[] {
     const suggestions = [...vocabularyWords]
       .map((candidate) => {
         const apart =
-          fold(candidate) === fold(lower) && candidate !== lower
-            ? 0
-            : distance(lower, candidate)
+          fold(candidate) === fold(lower) && candidate !== lower ? 0 : distance(lower, candidate)
         return { candidate, apart }
       })
       .filter(({ apart }) => apart <= limit)
