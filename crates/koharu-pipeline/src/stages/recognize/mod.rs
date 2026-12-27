@@ -16,9 +16,6 @@ pub use self::model::Recognizer;
 use super::{Member, Task, action, key, writable};
 use crate::{PipelineConfig, Stage};
 
-/// A mean OCR confidence under this marks the block doubtful.
-const DOUBTFUL_BELOW: f32 = 0.8;
-
 /// A block, the source text it held when its crop was cut (so an edit made
 /// while the model works isn't overwritten), and the crop itself.
 type Crop = (LayerId, String, DynamicImage);
@@ -62,13 +59,10 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
                 images.push(image);
             }
             let _span = tracing::info_span!("ocr", crops = images.len()).entered();
-            let texts: Vec<model::Reading> = recognizer
+            let texts: Vec<String> = recognizer
                 .inference(&images)?
-                .into_iter()
-                .map(|reading| model::Reading {
-                    text: clean::clean(&reading.text),
-                    ..reading
-                })
+                .iter()
+                .map(|text| clean::clean(text))
                 .collect();
             anyhow::ensure!(
                 texts.len() == images.len(),
@@ -77,7 +71,7 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
                 images.len()
             );
             let mut read = blocks.into_iter().zip(before).zip(texts);
-            let texts: Vec<Vec<((LayerId, String), model::Reading)>> = counts
+            let texts: Vec<Vec<((LayerId, String), String)>> = counts
                 .into_iter()
                 .map(|count| read.by_ref().take(count).collect())
                 .collect();
@@ -91,7 +85,7 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
             .apply(Stage::Recognize, move |session| {
                 let project = session.project();
                 let mut ops = Vec::new();
-                for ((block, before), reading) in texts {
+                for ((block, before), text) in texts {
                     let Some(found) = writable(&project, block) else {
                         continue;
                     };
@@ -106,40 +100,13 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
                     // The project's persistent corrections settle the OCR
                     // as it's written, as they settle a translation.
                     let text = apply_corrections(
-                        &reading.text,
+                        &text,
                         &project.meta().corrections,
                         CorrectionField::Source,
                     );
-                    // A reading the recognizer itself doubts is marked
-                    // doubtful for review; a sure one clears a mark an
-                    // earlier doubtful reading left. A recognizer with
-                    // no confidence leaves the mark as it stands.
-                    let mut patch = json!({"source": {"content": text, "language": language}});
-                    if let Some(confidence) = reading.confidence {
-                        patch["doubtful"] = json!(confidence < DOUBTFUL_BELOW);
-                    }
                     ops.push(koharu_scene::Op::UpdateLayer {
                         layer: block.into(),
-                        patch,
-                    });
-                    // The confidence itself, for the Guion's warning; a
-                    // reading without one clears any an earlier reading
-                    // left, so it never describes another recognizer's
-                    // text.
-                    ops.push(koharu_scene::Op::SetAttribute {
-                        layer: block.into(),
-                        namespace: "ocr".to_owned(),
-                        key: "confidence".to_owned(),
-                        value: reading.confidence.map(|confidence| {
-                            json!({
-                                "mean": confidence,
-                                "lowWords": reading
-                                    .low_words
-                                    .iter()
-                                    .map(|(word, sure)| json!({"word": word, "confidence": sure}))
-                                    .collect::<Vec<_>>(),
-                            })
-                        }),
+                        patch: json!({"source": {"content": text, "language": language}}),
                     });
                     ops.push(koharu_scene::Op::SetAttribute {
                         layer: block.into(),

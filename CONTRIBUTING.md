@@ -11,15 +11,7 @@ Everyone participating in the ComicEditor community is expected to follow our [C
 - Before starting a new product feature, significant UI change, model or provider integration, platform integration, public API, schema change, or architectural refactor, open an issue and discuss the problem and direction with the maintainers.
 - Ask for guidance on [Discord](https://discord.gg/db5KnqSPk) if you are unsure where to begin.
 
-Keep each pull request small and focused on one change. Review the complete diff and run the relevant checks before opening it. Explain what changed and include the verification results so reviewers can help efficiently.
-
-Project rules that apply to every change:
-
-- New user-visible text is translated to Spanish at minimum. Add new keys to all 13 locales with the same schema; untranslated locales use English until translated.
-- New interface work starts with a description and a mockup, incorporates the requested changes, and only then moves to implementation. Keep the mockup aligned with the final interface.
-- Models are optional downloads from a pinned revision, verified by SHA-256 before use. Academic or non-commercial models are labelled before download, are never packaged, and are never the default.
-- Pull-request titles and bodies are impersonal, with no personal mentions. Apply one type label and one area label.
-- Merge requires the complete CI to be green, including macOS, plus explicit maintainer approval for that pull request. A macOS job cancelled while queued is relaunched; it is not treated as a code failure.
+Keep your change focused, review the complete diff, and run the relevant checks before opening a pull request. Explain what changed and include the verification results so reviewers can help efficiently.
 
 An open issue, feature request, or working implementation is not a promise that a change will be accepted. Maintainers consider product fit, user value, UX, architecture, performance, security, platform support, dependencies, and long-term maintenance. A feature may be declined, postponed, reduced in scope, or better kept outside the core project.
 

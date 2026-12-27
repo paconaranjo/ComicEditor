@@ -342,7 +342,6 @@ mod tests {
             align: Align::Start,
             line_height: 1.2,
             hyphenation: None,
-            hyphenation_forbidden: false,
             chinese: false,
             vietnamese: false,
             frame: Frame::Point,

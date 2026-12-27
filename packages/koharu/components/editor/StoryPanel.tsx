@@ -18,7 +18,7 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CommitTextarea } from '@/components/controls/CommitTextarea'
@@ -129,7 +129,7 @@ export function StoryPanel() {
   // translation. Pages are read as SearchPanel reads them, one by one until
   // the target is found.
   const doubtfulBusy = useRef(false)
-  const doubtfulNext = async (mark: 'doubtful' | 'correct' | 'next' = 'doubtful') => {
+  const doubtfulNext = async (mark: 'doubtful' | 'correct' = 'doubtful') => {
     if (doubtfulBusy.current || pages.length === 0) return
     doubtfulBusy.current = true
     try {
@@ -140,10 +140,6 @@ export function StoryPanel() {
           : null
       const currentId =
         (focusedId as LayerId | null) ?? useKoharuStore.getState().selectedLayers[0] ?? null
-      // A translation just typed, not yet committed by its field, still
-      // counts for approving: it is sent first, as the Approve button acts
-      // on the draft.
-      const draft = active instanceof HTMLTextAreaElement && focusedId ? active.value : null
       let pastCurrent = currentId === null
       let firstEligible: { page: PageId; index: number; id: LayerId } | null = null
       let target: { page: PageId; index: number; id: LayerId } | null = null
@@ -157,13 +153,9 @@ export function StoryPanel() {
             if (isBlockLayer(placed.layer) && !isLockedLayer(placed)) {
               if (mark === 'doubtful') {
                 send(setDoubtful, id, true)
-              } else if (mark === 'correct') {
+              } else {
                 send(setDoubtful, id, false)
-                const translation = draft ?? plainText(placed.layer.translation)
-                if (translation.trim()) {
-                  if (draft !== null && draft !== plainText(placed.layer.translation)) {
-                    send(setText, id, draft)
-                  }
+                if (plainText(placed.layer.translation).trim()) {
                   send(setApproved, id, true)
                 }
               }
@@ -226,63 +218,6 @@ export function StoryPanel() {
     enableOnFormTags: true,
   })
 
-  // A text selected on the canvas is brought into view here even when its
-  // page is collapsed, a state filter hides it, or the virtual list has not
-  // mounted its page: expanding, unfiltering and scrolling to the shown
-  // page, where a canvas selection lies. A selection made in this list is
-  // already in view and focused, so it changes nothing.
-  useEffect(() => {
-    if (selected.length === 0 || shown === null) return
-    if (list.current?.contains(document.activeElement)) return
-    setCollapsed((current) => {
-      if (!current.has(shown)) return current
-      const next = new Set(current)
-      next.delete(shown)
-      return next
-    })
-    if (!list.current?.querySelector('[data-selected=true]')) {
-      setFilter(null)
-      if (shownIndex >= 0) virtualizer.scrollToIndex(shownIndex, { align: 'center' })
-    }
-  }, [selected, shown, shownIndex, virtualizer])
-
-  // Review keys, only while a block's source or translation field holds the
-  // focus, so they never take the canvas's own: Tab and ↓ at the field's
-  // end go to the next block to review, Ctrl+Enter approves and goes on,
-  // and Ctrl+D toggles doubtful in place (Ctrl+Shift+D, doubtful and next,
-  // stays the configurable shortcut; the canvas's Ctrl+D deselect keeps
-  // working everywhere else).
-  const onReviewKeys = (event: KeyboardEvent) => {
-    const field = event.target
-    if (!(field instanceof HTMLTextAreaElement)) return
-    const id =
-      field.getAttribute('data-story-translation') ?? field.getAttribute('data-story-source')
-    if (!id || event.altKey || event.nativeEvent.isComposing) return
-    const mod = event.ctrlKey || event.metaKey
-    if (mod && !event.shiftKey && event.key === 'Enter') {
-      event.preventDefault()
-      event.stopPropagation()
-      void doubtfulNext('correct')
-    } else if (mod && !event.shiftKey && event.key.toLowerCase() === 'd') {
-      event.preventDefault()
-      event.stopPropagation()
-      const data = shown ? queryClient.getQueryData(pageStoryQuery(shown).queryKey) : undefined
-      const placed = data ? findLayer(data.page.layers, id as LayerId) : undefined
-      if (placed && isBlockLayer(placed.layer) && !isLockedLayer(placed)) {
-        send(setDoubtful, id as LayerId, !placed.layer.doubtful)
-      }
-    } else if (
-      !mod &&
-      !event.shiftKey &&
-      (event.key === 'Tab' ||
-        (event.key === 'ArrowDown' && field.selectionStart === field.value.length))
-    ) {
-      event.preventDefault()
-      event.stopPropagation()
-      void doubtfulNext('next')
-    }
-  }
-
   if (pages.length === 0) {
     return (
       <p className='px-4 py-8 text-center text-[10px] leading-4 text-muted-foreground'>
@@ -296,7 +231,7 @@ export function StoryPanel() {
     ['memory', Brain, t('story.memory.title'), t('story.memory.short')],
   ] as const
   return (
-    <div className='@container/story flex min-h-0 flex-1 flex-col' onKeyDownCapture={onReviewKeys}>
+    <div className='@container/story flex min-h-0 flex-1 flex-col'>
       <div className='flex items-center justify-between gap-1 px-2 pt-1.5'>
         {tools.map(([id, Icon, label, short]) => (
           <Button
@@ -1014,13 +949,7 @@ function StoryText({
         'group px-3 py-2.5 hover:bg-accent/20 data-[selected=true]:bg-primary/5',
         !first && 'border-t border-border/50',
       )}
-      onFocus={() => {
-        focus()
-        if (shown) setStoryHover(layer.id)
-      }}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setStoryHover(null)
-      }}
+      onFocus={focus}
       // The canvas outlines only the texts of the page it shows.
       onPointerEnter={() => shown && setStoryHover(layer.id)}
       onPointerLeave={() => setStoryHover(null)}

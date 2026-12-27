@@ -5,7 +5,6 @@ import {
   cleanCorrections,
   findMatches,
   parseCorrections,
-  questionedWords,
   replaceOccurrences,
   spellIssues,
   type SearchEntry,
@@ -168,14 +167,5 @@ describe('spellIssues', () => {
     const french = spellIssues(entries.slice(2), { source: 'fr', translation: 'fr' }, [], true)
     expect(french.map((issue) => issue.word)).toContain('recu')
     expect(french.find((issue) => issue.word === 'recu')?.suggestions).toContain('reçu')
-  })
-})
-
-describe('questionedWords', () => {
-  it('names a likely OCR error in the language that fits, names pass', () => {
-    expect(questionedWords("I'll kill you myself, CURSED SWORTE")).toContain('SWORTE')
-    expect(questionedWords('Lo he resivido ayer')).toContain('resivido')
-    expect(questionedWords('Wallace Gromit')).toEqual([])
-    expect(questionedWords('')).toEqual([])
   })
 })

@@ -7,11 +7,7 @@ Select a text block on the canvas, in **Layers**, or in **Story**. A text block 
 
 ## Correct the text
 
-**Story** (Guion) lists every page's text blocks and text layers, page by page, each page's in reading order, the hidden ones left out. Its bar adapts to the panel width, counts blocks by state (pending, OCR untranslated, doubtful, translated, approved, protected), and shows approved progress; page headers fold and stay pinned while scrolling, and a block's actions appear only while it is selected, hovered, or focused. Panels and texts are numbered separately and balloons are not numbered: Story shows “Panel 5 · Text 4”, a narrow panel shows the text number in a pink circle, and a wide panel adds the compact `5-4` form, with the full label on hover. Clicking into a text on another page shows that page. Story and canvas stay in sync: hovering or focusing a block highlights it on the page, and selecting on the canvas brings its block into view even when its page is folded or filtered out. Edit **Source text** when OCR is wrong. Edit **Translation** for meaning, tone, names, or line breaks. A field commits when it loses focus.
-
-**Review OCR** (Revisar OCR), the eye button beside Translate, shows the selected block's enlarged original crop above its editable OCR and translation. **Correct** clears the doubtful mark, approves when a translation exists, and advances; **Next doubtful** marks the block doubtful and advances. A per-page counter shows how many blocks have been reviewed. Inside Story fields, `Tab` or `↓` moves to the next block needing review without marking it, `Ctrl+Enter` approves and advances (including a just-typed translation), and `Ctrl+D` toggles doubtful without moving; outside Story, `Ctrl+D` keeps its canvas meaning and `Ctrl+Shift+D` marks doubtful and jumps to the next block.
-
-The **Activity** pill beside “Page N” names the last stage run on that page and when; selecting it expands the full summary of that run without pushing Story down.
+**Story** lists every page's text blocks and text layers, page by page, each page's in reading order, the hidden ones left out. Clicking into a text on another page shows that page. While it's open, the canvas outlines each text's frame with its number at the top-left corner, outlined for a sound effect, and pointing at an entry draws its frame stronger. Edit **Source text** when OCR is wrong. Edit **Translation** for meaning, tone, names, or line breaks. A field commits when it loses focus.
 
 **View → Show Original**, or `\`, shows the page's scan alone, so you can check a reading against it. It hides nothing from **Story** and changes nothing in the project; choose it again to go back. A quick press of `\` switches it; holding the key shows the original only until you let go.
 
@@ -20,13 +16,13 @@ The **Activity** pill beside “Page N” names the last stage run on that page 
 With the **Text** tool, select a text block or text layer on the canvas to type its translation in place. Click away or press `Ctrl+Enter` to commit; `Escape` leaves the text as it was.
 
 <Note>
-  ComicEditor draws translations only. A block without a translation shows its clean-up but no text,
-  and source text never appears on the canvas or in exports.
+  Koharu draws translations only. A block without a translation shows its clean-up but no text, and
+  source text never appears on the canvas or in exports.
 </Note>
 
 ## Manage layers
 
-The layer list shows the page's tree frontmost first: panels, balloons, text blocks, text, rasters, and other layers, nested as they are. Each text block row names its type — Dialogue, Caption (Cartela), or Onomatopoeia — instead of a generic text-block label, and PSD export carries that type in the folder name, for example `#3 · Globo` and `#5 · Cartela`. Select several with `Ctrl`, `Command`, or `Shift`, or with **Edit → Select All Layers**. Each row can show or hide and lock or unlock its layer; an expanded row sets opacity and deletes the layer with everything inside it. Drag rows to reorder them, or onto a panel, group, or balloon to put them inside it; a balloon holds only text blocks and text layers. A text block's row has a button for its clean-up and one for its mask: click one to select it for painting, or `Shift`-click it to show or hide it. These buttons are the only way to select them; the canvas never selects a clean-up or a mask. A selected mask shows on the canvas as a red overlay over what it hides, as Photoshop shows a mask, and a selected clean-up shows with the rest of the page greyed out.
+The layer list shows the page's tree frontmost first: panels, balloons, text blocks, text, rasters, and other layers, nested as they are. Select several with `Ctrl`, `Command`, or `Shift`, or with **Edit → Select All Layers**. Each row can show or hide and lock or unlock its layer; an expanded row sets opacity and deletes the layer with everything inside it. Drag rows to reorder them, or onto a panel, group, or balloon to put them inside it; a balloon holds only text blocks and text layers. A text block's row has a button for its clean-up and one for its mask: click one to select it for painting, or `Shift`-click it to show or hide it. These buttons are the only way to select them; the canvas never selects a clean-up or a mask. A selected mask shows on the canvas as a red overlay over what it hides, as Photoshop shows a mask, and a selected clean-up shows with the rest of the page greyed out.
 
 Deleting a text block removes its clean-up too, so the original lettering shows again. A locked layer, and everything inside it, can still be shown or hidden, as in Photoshop, but can't be moved, faded, or deleted, and detection leaves it in place on a rerun.
 

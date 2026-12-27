@@ -1,6 +1,6 @@
 ---
 name: runtime
-description: Sync ComicEditor's llama.cpp and stable-diffusion.cpp headers and Rust bindings. Use when updating native runtime releases, vendored C/C++ headers, koharu-llama, or koharu-diffusion after upstream API changes.
+description: Sync Koharu's llama.cpp and stable-diffusion.cpp headers and Rust bindings. Use when updating native runtime releases, vendored C/C++ headers, koharu-llama, or koharu-diffusion after upstream API changes.
 ---
 
 # Runtime
@@ -13,9 +13,9 @@ Run from the repository root:
 
 The script updates only the vendored C/C++ headers and prints the latest published llama.cpp and stable-diffusion.cpp versions.
 
-Use those versions to update the `RELEASE` constants that identify the vendored headers:
+Use those versions to update:
 
-- `crates/koharu-llama-sys/src/lib.rs`
-- `crates/koharu-diffusion-sys/src/lib.rs`
+- `crates/koharu-runtime/src/runtime/packages/llama.rs`
+- `crates/koharu-runtime/src/runtime/packages/diffusion.rs`
 
-Then review the generated bindings, update the safe wrappers in `koharu-llama` and `koharu-diffusion` as needed, and run focused Cargo checks for `koharu-llama-sys`, `koharu-diffusion-sys`, `koharu-llama`, `koharu-diffusion`, and `koharu-runtime`. State plainly if a native runtime was not tested on a real machine.
+Then review the generated bindings, update the safe wrappers as needed, and run the focused Cargo checks for the five runtime crates.

@@ -5,20 +5,12 @@ description: 'Run the desktop app, choose a focused check, and regenerate derive
 
 ## Prerequisites
 
-ComicEditor is developed against Rust 1.97.1 with the 2024 edition, Bun 1.3.14, and LLVM 22.1.8. The repository does not pin these versions. LLVM supplies the libclang that the `-sys` crates' bindings are generated with. The model runtimes are prebuilt packages downloaded at runtime, but libjxl, which reads and writes JPEG XL, and CEF's wrapper are built from source with CMake, and on x86-64 the AV1 codecs that read and write AVIF assemble their code with NASM.
+Koharu is developed against Rust 1.97.1 with the 2024 edition, Bun 1.3.14, and LLVM 22.1.8. The repository does not pin these versions. LLVM supplies the libclang that the `-sys` crates' bindings are generated with. The model runtimes are prebuilt packages downloaded at runtime, but libjxl, which reads and writes JPEG XL, and CEF's wrapper are built from source with CMake, and on x86-64 the AV1 codecs that read and write AVIF assemble their code with NASM.
 
 <Tabs>
   <Tab title='Windows'>
-    Install the MSVC C/C++ build tools, CMake, Ninja, LLVM, and NASM. libjxl builds with LLVM's
-    `clang-cl`, as MSVC's own compiler can't build it. Verify `nasm -v` and `clang-cl --version`;
-    if an installer did not update `PATH`, prepend it for the PowerShell session:
-
-    ```powershell
-    $env:Path = "C:\Program Files\LLVM\bin;$env:LOCALAPPDATA\bin\NASM;C:\Program Files\NASM;" + $env:Path
-    ```
-
-    In PowerShell instructions, use `bun x ...`, not `bunx`.
-
+    Install the MSVC C/C++ build tools, CMake, Ninja, and NASM. libjxl builds with LLVM's
+    `clang-cl`, as MSVC's own compiler can't build it.
   </Tab>
   <Tab title='Linux'>
     Install CMake and the packages the CI workflow uses: `build-essential`, `nasm`, `libgtk-4-dev`,
@@ -34,8 +26,8 @@ ComicEditor is developed against Rust 1.97.1 with the 2024 edition, Bun 1.3.14, 
 ## Start development
 
 ```bash
-git clone https://github.com/paconaranjo/ComicEditor.git
-cd ComicEditor
+git clone https://github.com/koharu-rs/koharu.git
+cd koharu
 bun install
 bun dev
 ```
@@ -79,7 +71,7 @@ Do not hand-edit `packages/ipc/src/protocol.ts`.
 
 ## Build an executable
 
-When you need a release build, `bun run build` runs `cargo tauri build` and writes the executable and installers under `target/release`. For the executable alone, use `bun run build -- --no-bundle`.
+When you need a release executable, `bun run build` runs `cargo tauri build --no-bundle` and writes to `target/release`. Installer packaging belongs to the release workflow.
 
 <Card title='Work on the documentation' icon='book-open' href='/development/documentation'>
   Preview Mintlify and maintain the English, Japanese, and Chinese documentation.

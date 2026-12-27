@@ -27,7 +27,7 @@
   <p class="lead">Editor y traductor de manga y cómics occidentales con IA local, en español.</p>
   <nav aria-label="Secciones">
     <a href="#descarga">Descarga</a><a href="#flujo">Flujo</a><a href="#funciones">Funciones</a>
-    <a href="#photoshop">Photoshop</a><a href="#modelos">Modelos y licencias</a><a href="#privacidad">Privacidad</a><a href="#ayuda">Ayuda</a>
+    <a href="#privacidad">Privacidad</a><a href="#ayuda">Ayuda</a>
   </nav>
   <div class="actions">
     <a class="button" href="https://github.com/paconaranjo/ComicEditor/releases">Descargar ComicEditor</a>
@@ -41,8 +41,7 @@
     <div class="grid">
       <article class="card"><h3>Windows portable</h3><p>Descarga el ZIP portable de la versión publicada, descomprímelo completo y abre <code>ComicEditor.exe</code>. Incluye las librerías necesarias junto al ejecutable.</p></article>
       <article class="card"><h3>Windows instalador</h3><p>Usa el instalador <code>setup.exe</code> si prefieres instalarlo como una aplicación normal.</p></article>
-      <article class="card"><h3>Nightly</h3><p>Las versiones <em>nightly</em> prueban lo último de <code>main</code> solo cuando hay cambios: portable e instalador para Windows y, en una publicación aparte, <code>.dmg</code> para macOS Apple silicon sin firma de Apple (Gatekeeper pedirá confirmación la primera vez que abras cada versión). Son para probar, no la opción más estable.</p></article>
-      <article class="card"><h3>macOS y Linux</h3><p>Windows 10/11 de 64 bits es la plataforma de desarrollo y prueba. El código heredado también compila para macOS (Apple silicon) y Linux y las versiones publicadas incluyen paquetes para esas plataformas, pero las funciones propias del fork no están probadas ahí.</p></article>
+      <article class="card"><h3>Nightly</h3><p>Las versiones <em>nightly</em> prueban lo último de <code>main</code> solo cuando hay cambios. Son para probar, no la opción más estable.</p></article>
     </div>
     <p>Para saber si hay una versión nueva, usa <strong>Ayuda → Buscar actualizaciones</strong> dentro de ComicEditor: comprueba las versiones publicadas y, cuando traen manifiesto firmado, descarga e instala verificando la firma antes de reiniciar; si no, abre la página de descarga. No se conecta al arrancar ni instala nada sin que lo elijas.</p>
     <p>ComicEditor es un fork de <a href="https://github.com/koharu-rs/koharu">Koharu</a>, adaptado sobre todo a cómics occidentales y traducción inglés/francés → español.</p>
@@ -53,13 +52,12 @@
     <ol>
       <li><strong>Crea o abre un proyecto</strong> y añade las páginas.</li>
       <li><strong>Restaurar</strong> (opcional): limpia compresión JPEG, tramas o escala la página antes de detectar.</li>
-      <li><strong>Detectar:</strong> localiza viñetas, globos y bloques de texto. En cómics occidentales elige orden de lectura izquierda → derecha y, en Opciones → Etapas → Detector, el <strong>Layout</strong>: <em>Oriental</em> (el detector de manga de Koharu), <em>Mixto</em> (ese detector más la clasificación occidental en diálogo, narración u onomatopeya, reagrupando solo en globos y viñetas ya encontrados) u <em>Occidental</em> (Mixto más un rescate de texto en globo y texto libre que el detector principal no vio, añadido como Dudoso).</li>
+      <li><strong>Detectar:</strong> localiza viñetas, globos y bloques de texto. En cómics occidentales elige orden de lectura izquierda → derecha.</li>
       <li><strong>OCR:</strong> lee el texto original. Para inglés, español o francés empieza con RapidOCR PP-OCRv5 latin.</li>
       <li><strong>Traducir:</strong> usa un modelo local o un proveedor en la nube con tu propia clave.</li>
       <li><strong>Rellenar:</strong> limpia el lettering original y coloca la traducción.</li>
       <li><strong>Historia por etapa y página:</strong> en Ver → Historia cada resultado automático lleva su página (por ejemplo «Relleno · página 3»); pulsa el paso anterior para revertir solo esa etapa sin perder la traducción. Guarda los 100 pasos más recientes.</li>
-      <li><strong>Actividad:</strong> junto a «Página N», la píldora de Actividad resume la última etapa ejecutada en esa página; al pulsarla se despliega el detalle completo (clasificados, reagrupados, rescatados y ambiguos) sin empujar el Guion.</li>
-      <li><strong>Revisar y exportar:</strong> corrige en el panel Guion, comprueba el OCR con <strong>Revisar OCR</strong> y exporta imagen, CBZ, PDF o PSD por capas. Si algún bloque visible tiene opacidad menor del 100 % en Capas, la exportación avisa antes con la lista de afectados.</li>
+      <li><strong>Revisar y exportar:</strong> corrige en el panel Guion y exporta imagen, CBZ, PDF o PSD por capas.</li>
     </ol>
   </section>
 
@@ -69,45 +67,16 @@
       <article class="card"><h3>OCR occidental y manga</h3><p>RapidOCR PP-OCRv5 latin local para inglés, español y francés; PaddleOCR-VL 1.8 Manga local para japonés, coreano y chino; Surya OCR 2.5 y Qwen3-VL 4B como rescate local; Mistral OCR opcional en la nube con tu clave. Revisa la licencia indicada junto a cada modelo.</p></article>
       <article class="card"><h3>Galería y Mis páginas</h3><p>Mis páginas va primero, después el cómic occidental y los catálogos, y al final manga y manhwa. Añade la página de cualquier serie y ComicEditor buscará sus tomos y portadas para que corrijas la lista antes de guardarla.</p></article>
       <article class="card"><h3>Glosario y memoria</h3><p>Glosario por serie con términos protegidos, memoria de traducción reutilizable y correcciones permanentes «siempre», con importar/exportar.</p></article>
-      <article class="card"><h3>Transcribir tomo</h3><p>En Ejecutar, el preset Transcribir tomo corre solo Detectar + OCR en todo el proyecto, sin traductor. Después, en Guion → Memoria, Exportar transcripción guarda cada globo con su número página-texto (<code>num</code>, por ejemplo <code>3-4</code>), origen y texto revisado, para construir el glosario desde tomos anteriores y reimportarlo como memoria.</p></article>
-      <article class="card"><h3>Guion compacto</h3><p>Barra que se adapta al ancho, contadores por estado (Pendiente, OCR sin traducir, Dudoso, Traducido, Aprobado y Protegido), progreso de aprobados, acciones solo en el bloque activo y cabeceras de página plegables que se quedan fijas al desplazar. El Guion y el lienzo se sincronizan: pasar el ratón o enfocar un bloque lo resalta en la página, y seleccionar en el lienzo trae su bloque a la vista aunque la página esté plegada o filtrada. Atajos dentro del Guion: Tab o ↓ pasa al siguiente bloque por revisar, Ctrl+Enter aprueba y avanza, Ctrl+D marca o desmarca Dudoso.</p></article>
-      <article class="card"><h3>Revisar OCR</h3><p>El botón Revisar OCR, junto a Traducir, muestra el recorte original ampliado sobre el OCR editable de cada bloque. <strong>Correcto</strong> quita la marca de dudoso, aprueba si ya hay traducción y avanza; <strong>Siguiente dudoso</strong> marca y avanza, con contador de revisados por página.</p></article>
-      <article class="card"><h3>Actividad consultable</h3><p>La píldora junto a «Página N» indica la última etapa ejecutada y su hora; al pulsarla se despliega el resumen completo de esa ejecución en la página, incluido cuántos bloques clasificó, reagrupó, rescató o dejó ambiguos la detección occidental.</p></article>
+      <article class="card"><h3>Transcribir tomo</h3><p>En Ejecutar, el preset Transcribir tomo corre solo Detectar + OCR en todo el proyecto, sin traductor. Después, en Guion → Memoria, Exportar transcripción guarda cada globo con su número página-viñeta-globo-texto (<code>num</code>), origen y texto revisado, para construir el glosario desde tomos anteriores y reimportarlo como memoria.</p></article>
+      <article class="card"><h3>Revisión por estados</h3><p>Pendiente, OCR sin traducir, Dudoso, Traducido, Aprobado y Protegido, con colores, etiquetas y filtro. Ctrl+Shift+D marca Dudoso y salta al siguiente bloque por revisar.</p></article>
       <article class="card"><h3>Buscar y corregir</h3><p>Buscar/reemplazar en OCR, traducción o ambas, en una página o todo el proyecto, con vista previa, deshacer y sugerencias ortográficas EN/ES/FR.</p></article>
-      <article class="card"><h3>Numeración sencilla y tipo</h3><p>Viñetas y textos cuentan por separado (1, 2, 3…) y los globos no llevan número: en el Guion verás «Viñeta 5 · Texto 4», en panel estrecho el número del texto en un círculo rosa y en panel ancho el círculo más la forma compacta <code>5-4</code>. Capas muestra el tipo de cada bloque —Diálogo, Cartela u Onomatopeya— y el PSD nombra sus carpetas con ese tipo, por ejemplo <code>#3 · Globo</code> o <code>#5 · Cartela</code>. Al borrar o mover, todo renumera solo.</p></article>
+      <article class="card"><h3>Numeración clara</h3><p>Viñeta.globo.texto —por ejemplo <code>2.1.1</code>— coincide en Capas, Guion, lienzo y PSD. Borrar una viñeta o globo elimina también lo generado dentro.</p></article>
       <article class="card"><h3>Restaurar y escalar</h3><p>Cadenas de modelos ONNX como 1xDeJPG, Bendel Halftone, AnimeSharp, UltraSharp, MangaJaNai automático B/N e IllustrationJaNai. Algunos son de uso no comercial y se etiquetan antes de descargar. También puedes añadir tus propios modelos ONNX, un archivo o una carpeta entera, agrupados por escala 1x/2x/4x.</p></article>
       <article class="card"><h3>Modelos</h3><p>En Opciones → Modelos ves el tamaño de cada modelo descargado, puedes desinstalarlo y poner un límite para detener descargas demasiado grandes.</p></article>
       <article class="card"><h3>Fuentes</h3><p>En Opciones → Fuentes puedes importar .ttf, .otf o .ttc a la carpeta de ComicEditor, marcar favoritos, ocultar fuentes y borrar solo las importadas.</p></article>
       <article class="card"><h3>Estilos de texto</h3><p>Barra de tipo fijable, estilos guardados con muestras y ajuste de tamaño, interlineado, tracking y borde arrastrando o con la rueda.</p></article>
-      <article class="card"><h3>PSD editable</h3><p>Exporta carpetas numeradas con tipo (<code>#3 · Globo</code>, <code>#5 · Cartela</code>), limpieza enmascarada, original oculto y traducción como capa de texto editable para seguir en Photoshop, con el diccionario de Photoshop en el idioma destino y composición latina de izquierda a derecha para el texto occidental.</p></article>
+      <article class="card"><h3>PSD editable</h3><p>Exporta carpetas numeradas <code>#2.1.1</code>, limpieza enmascarada, original oculto y traducción como capa de texto editable para seguir en Photoshop, con el diccionario de Photoshop en el idioma destino y composición latina de izquierda a derecha para el texto occidental.</p></article>
     </div>
-  </section>
-
-  <section id="photoshop">
-    <h2>Photoshop</h2>
-    <p>Además del PSD por capas, el panel de Photoshop (UXP, en <code>photoshop-uxp/</code> del repositorio) lista las páginas del proyecto abierto y abre cada una como PSD editable sin salir de Photoshop. Trae a ese PSD los textos, estilos y posición cambiados en ComicEditor y envía de vuelta los cambiados en Photoshop, con elección por globo si ambos lados tocaron lo mismo. La conexión es un puente local en tu equipo, emparejado con el código de seis dígitos de Opciones → Photoshop; nada pasa por la nube.</p>
-  </section>
-
-  <section id="modelos">
-    <h2>Modelos y licencias</h2>
-    <p>ComicEditor no incluye los modelos en el instalador: cada uno se descarga bajo demanda, desde una revisión fijada y verificando su SHA-256 antes de usarlo. Cada modelo conserva su propia licencia, distinta de la del programa, y el selector la indica antes de descargar. Los modelos académicos o no comerciales son siempre opcionales, nunca vienen empaquetados ni son la opción por defecto.</p>
-    <ul>
-      <li><strong>Detección occidental</strong> (Layout Mixto y Occidental): el modelo de regiones RF-DETR Seg 2XL de meangrinch es <strong>solo para uso académico y no comercial</strong>; el rescate ogkalu de Layout Occidental es Apache-2.0.</li>
-      <li><strong>Restaurar:</strong> 1xDeJPG y Bendel Halftone son CC BY 4.0; 2x AnimeSharpV3, 4x UltraSharp y MangaJaNai/IllustrationJaNai son de <strong>uso no comercial</strong> (CC BY-NC-SA / CC BY-NC 4.0).</li>
-      <li><strong>OCR:</strong> Surya OCR 2.5 usa una licencia modificada OpenRAIL-M con límites comerciales; Qwen3-VL 4B y PaddleOCR-VL 1.8 Manga son Apache-2.0. Mistral OCR es un servicio en la nube con tu propia clave.</li>
-      <li><strong>Traducción:</strong> Sakura 14B es <strong>solo uso no comercial</strong> y traduce japonés → chino simplificado. Revisa la ficha de cada modelo antes de un uso comercial.</li>
-    </ul>
-    <p>En Opciones → Modelos ves el tamaño de cada modelo descargado, puedes desinstalarlo y poner un límite para detener descargas demasiado grandes.</p>
-  </section>
-
-  <section id="desarrollo">
-    <h2>Compilar desde el código</h2>
-    <p>En Windows se compila desde <strong>PowerShell</strong> (GitHub Desktop solo clona y actualiza). Instala Git, Bun, Rust, CMake, LLVM, NASM y las herramientas de compilación C++ de Visual Studio 2022 —con <code>winget</code> basta—, cierra y abre PowerShell, y después:</p>
-    <p><code>git clone https://github.com/paconaranjo/ComicEditor.git</code><br>
-    <code>cd ComicEditor</code><br>
-    <code>bun install</code><br>
-    <code>bun dev</code> para probar cambios, o <code>bun run build</code> para la versión final con instaladores.</p>
-    <p>Si <code>clang-cl</code> o <code>nasm</code> no se reconocen, añade su carpeta al PATH de esa ventana, por ejemplo <code>$env:Path = "C:\Program Files\LLVM\bin;" + $env:Path</code>, y repite el comando. En PowerShell usa <code>bun x ...</code>, no <code>bunx</code>.</p>
   </section>
 
   <section id="privacidad">
@@ -121,8 +90,6 @@
     <ul>
       <li><strong>El OCR pega palabras:</strong> repite el reconocimiento con RapidOCR actualizado; el OCR ya guardado no se corrige solo.</li>
       <li><strong>El orden sale como manga:</strong> cambia Opciones → Etapas → Detector → Orden de lectura a Occidental y vuelve a detectar.</li>
-      <li><strong>No sé qué hizo la detección:</strong> pulsa la píldora de Actividad junto a «Página N» para ver el resumen de la última etapa en esa página.</li>
-      <li><strong>macOS bloquea la nightly:</strong> el <code>.dmg</code> no lleva firma de Apple; la primera vez que abras cada versión, confírmalo en Ajustes del sistema → Privacidad y seguridad.</li>
       <li><strong>Un modelo tarda en descargar:</strong> la primera vez se descarga bajo demanda; después queda en la carpeta de datos de ComicEditor.</li>
       <li><strong>Exportar memoria o glosario:</strong> usa el botón Exportar y elige dónde guardar el JSON en el diálogo del sistema.</li>
       <li><strong>Importar memoria:</strong> cada origen reemplaza su entrada sin duplicarla y actualiza los globos sin bloquear que lo contienen; el diálogo recuerda la última carpeta de exportar/importar.</li>
@@ -131,7 +98,7 @@
   </section>
 </main>
 <footer>
-  <p>ComicEditor es software libre bajo MIT o Apache-2.0. Es un fork de <a href="https://github.com/koharu-rs/koharu">Koharu</a>, creado por Mayo Takanashi y sus colaboradores: todo el mérito de la base —detección, OCR manga, relleno, lienzo, maquetación y exportación— es suyo. Si Koharu te resulta útil, considera patrocinar el <a href="https://github.com/sponsors/mayocream">proyecto original</a>. Cada modelo conserva su propia licencia.</p>
+  <p>ComicEditor es software libre bajo MIT o Apache-2.0. Fork de Koharu, creado por Mayo Takanashi y sus colaboradores. Cada modelo conserva su propia licencia.</p>
 </footer>
 </body>
 </html>

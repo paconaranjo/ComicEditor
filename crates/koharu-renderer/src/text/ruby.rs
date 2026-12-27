@@ -77,7 +77,6 @@ pub(super) fn style(content: &RichText, styled: &Styled) -> Vec<Ruby> {
                 align: Align::Center,
                 line_height: 1.0,
                 hyphenation: None,
-                hyphenation_forbidden: false,
                 chinese: styled.chinese,
                 vietnamese: false,
                 frame: Frame::Point,

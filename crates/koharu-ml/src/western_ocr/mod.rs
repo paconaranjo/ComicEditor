@@ -25,20 +25,6 @@ pub struct WesternOcr {
     dictionary: Vec<String>,
 }
 
-/// One crop read: its text, the recognizer's mean confidence over the
-/// characters it emitted (0..=1), and the words it read least surely.
-/// Confidence is the CTC softmax probability of each emitted character,
-/// averaged; a word's is its least sure character's.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Reading {
-    pub text: String,
-    pub confidence: Option<f32>,
-    pub low_words: Vec<(String, f32)>,
-}
-
-/// A word read below this is worth a reviewer's eye.
-pub const LOW_WORD: f32 = 0.6;
-
 /// Loads ONNX Runtime once, from `ORT_DYLIB_PATH` or beside the executable.
 /// It is never linked into the app: the prebuilt static library carries the
 /// dynamic MSVC runtime, which cannot link beside CEF's static one.
@@ -108,43 +94,25 @@ impl WesternOcr {
         })
     }
 
-    /// Each crop read, its lines joined with spaces.
-    pub fn inference(&self, images: &[DynamicImage]) -> Result<Vec<Reading>> {
+    /// The text of each crop, its lines joined with spaces.
+    pub fn inference(&self, images: &[DynamicImage]) -> Result<Vec<String>> {
         images
             .iter()
             .map(|image| {
                 let mut lines = Vec::new();
-                let mut weighted = 0f32;
-                let mut characters = 0usize;
-                let mut low_words = Vec::new();
                 for line in text_lines(image) {
-                    let reading = self.recognize(&line)?;
-                    let text = reading
-                        .text
-                        .split_whitespace()
-                        .collect::<Vec<_>>()
-                        .join(" ");
-                    if text.is_empty() {
-                        continue;
+                    let text = self.recognize(&line)?;
+                    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                    if !text.is_empty() {
+                        lines.push(text);
                     }
-                    if let Some(confidence) = reading.confidence {
-                        let count = text.chars().filter(|c| !c.is_whitespace()).count();
-                        weighted += confidence * count as f32;
-                        characters += count;
-                    }
-                    low_words.extend(reading.low_words);
-                    lines.push(text);
                 }
-                Ok(Reading {
-                    text: lines.join(" "),
-                    confidence: (characters > 0).then(|| weighted / characters as f32),
-                    low_words,
-                })
+                Ok(lines.join(" "))
             })
             .collect()
     }
 
-    fn recognize(&self, line: &GrayImage) -> Result<Reading> {
+    fn recognize(&self, line: &GrayImage) -> Result<String> {
         let width = ((line.width() * HEIGHT) / line.height().max(1)).clamp(16, 2048);
         let resized = image::imageops::resize(line, width, HEIGHT, FilterType::Triangle);
         let mut input = vec![0f32; 3 * (HEIGHT * width) as usize];
@@ -188,61 +156,26 @@ fn with_space(mut dictionary: Vec<String>) -> Vec<String> {
 }
 
 /// CTC greedy decode: blank is class 0, dictionary entry `i` is class
-/// `i + 1`, and a repeated class with no blank between counts once. The
-/// winning class's probability is kept per emitted character, so the
-/// reading carries how sure the recognizer was, word by word.
-fn ctc_decode(data: &[f32], steps: usize, classes: usize, dictionary: &[String]) -> Reading {
+/// `i + 1`, and a repeated class with no blank between counts once.
+fn ctc_decode(data: &[f32], steps: usize, classes: usize, dictionary: &[String]) -> String {
     let mut text = String::new();
-    let mut sure: Vec<f32> = Vec::new();
     let mut last = 0usize;
     for step in 0..steps {
         let row = &data[step * classes..(step + 1) * classes];
-        let (best, probability) = row
+        let best = row
             .iter()
             .enumerate()
             .max_by(|a, b| a.1.total_cmp(b.1))
-            .map_or((0, 0.0), |(index, value)| (index, *value));
+            .map_or(0, |(index, _)| index);
         if best != 0
             && best != last
             && let Some(entry) = dictionary.get(best - 1)
         {
             text.push_str(entry);
-            sure.extend(std::iter::repeat_n(
-                probability.clamp(0.0, 1.0),
-                entry.chars().count(),
-            ));
         }
         last = best;
     }
-    let letters: Vec<f32> = text
-        .chars()
-        .zip(&sure)
-        .filter(|(c, _)| !c.is_whitespace())
-        .map(|(_, value)| *value)
-        .collect();
-    let confidence =
-        (!letters.is_empty()).then(|| letters.iter().sum::<f32>() / letters.len() as f32);
-    let mut low_words = Vec::new();
-    let mut word = String::new();
-    let mut least = 1f32;
-    for (c, value) in text.chars().zip(&sure).chain([(' ', &1.0)]) {
-        if c.is_whitespace() {
-            if !word.is_empty() && least < LOW_WORD {
-                low_words.push((std::mem::take(&mut word), least));
-            } else {
-                word.clear();
-            }
-            least = 1.0;
-        } else {
-            word.push(c);
-            least = least.min(*value);
-        }
-    }
-    Reading {
-        text,
-        confidence,
-        low_words,
-    }
+    text
 }
 
 /// Splits a crop into horizontal text lines. Ink is whatever differs from
@@ -343,7 +276,7 @@ mod tests {
         for (step, class) in [1usize, 1, 0, 1, 2].into_iter().enumerate() {
             data[step * 4 + class] = 1.0;
         }
-        assert_eq!(ctc_decode(&data, 5, 4, &dictionary).text, "aab");
+        assert_eq!(ctc_decode(&data, 5, 4, &dictionary), "aab");
     }
 
     #[test]
@@ -366,31 +299,11 @@ mod tests {
             data[step * classes + class] = 1.0;
         }
         assert_eq!(
-            ctc_decode(&data, sequence.len(), classes, &dictionary).text,
+            ctc_decode(&data, sequence.len(), classes, &dictionary),
             "Born in"
         );
         // A dictionary that already carries space is left alone.
         assert_eq!(with_space(dictionary.clone()), dictionary);
-    }
-
-    #[test]
-    fn confidence_keeps_the_winning_probability() {
-        let dictionary: Vec<String> = ["a", "b", " "].iter().map(|s| s.to_string()).collect();
-        // "ab" read surely, then a space, then "ba" barely: the second
-        // word is flagged, the mean sits between the two.
-        let sequence = [(1usize, 0.99f32), (2, 0.98), (3, 0.9), (2, 0.55), (1, 0.58)];
-        let mut data = vec![0f32; sequence.len() * 4];
-        for (step, (class, probability)) in sequence.into_iter().enumerate() {
-            data[step * 4 + class] = probability;
-            data[step * 4] = 1.0 - probability;
-        }
-        let reading = ctc_decode(&data, sequence.len(), 4, &dictionary);
-        assert_eq!(reading.text, "ab ba");
-        assert_eq!(reading.low_words, vec![("ba".to_owned(), 0.55)]);
-        let mean = reading.confidence.expect("letters were read");
-        assert!((0.77..0.78).contains(&mean), "{mean}");
-        // Nothing read, no confidence invented.
-        assert_eq!(ctc_decode(&[1.0, 0.0], 1, 2, &dictionary).confidence, None);
     }
 
     #[test]
