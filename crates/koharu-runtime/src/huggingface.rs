@@ -1,11 +1,20 @@
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    fs::File,
+    io::Read,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use backon::Retryable;
 use hf_hub::{
     HFClient, HFError, RepoType, RepoTypeAny,
     progress::{DownloadEvent, ProgressEvent, ProgressHandler},
+    repository::RepoTreeEntry,
 };
+use sha1::Digest as _;
+use sha2::Digest as _;
 use tokio::sync::OnceCell;
 
 use crate::{
@@ -72,31 +81,19 @@ impl Repository {
     }
 
     /// Fetches `name` into `folder` through the Hub's client and returns where
-    /// it put it. The client's local-folder download follows the Hub's
-    /// redirect before it reads the Xet hash on it, so it never takes Xet's
-    /// chunks: the file comes as one plain stream, which starts over when it
-    /// breaks off.
+    /// it put it, once the file matches the pinned commit's own hashes. The
+    /// client's local-folder download follows the Hub's redirect before it
+    /// reads the Xet hash on it, so it never takes Xet's chunks: the file
+    /// comes as one plain stream, which starts over when it breaks off.
     async fn fetch(&self, name: &str, folder: PathBuf) -> Result<PathBuf> {
+        let expected = self.expected(name).await?;
         if let Some(limit) = koharu_config::ModelsConfig::configured_limit_bytes() {
-            let kind = if self.kind == RepoTypeAny::Dataset {
-                "datasets/"
-            } else {
-                ""
-            };
-            let url = format!(
-                "https://huggingface.co/{kind}{}/resolve/{}/{name}",
-                self.id, self.commit
+            ensure!(
+                expected.size <= limit,
+                "download is {:.1} GB, over the {:.1} GB limit in Options → Models; raise the limit to download it",
+                expected.size as f64 / 1e9,
+                limit as f64 / 1e9
             );
-            if let Ok(response) = transfer::client().await?.head(&url).send().await
-                && let Some(total) = response.content_length()
-            {
-                anyhow::ensure!(
-                    total <= limit,
-                    "download is {:.1} GB, over the {:.1} GB limit in Options → Models; raise the limit to download it",
-                    total as f64 / 1e9,
-                    limit as f64 / 1e9
-                );
-            }
         }
         let (owner, repository) = hf_hub::split_id(self.id);
         let activity = Arc::new(Activity::start(name.rsplit('/').next().unwrap_or(name)));
@@ -116,7 +113,64 @@ impl Repository {
         .when(broke_off)
         .notify(|error, delay| tracing::warn!(?delay, "retrying {name}: {error:#}"))
         .await;
-        activity.finish(fetched)
+        // A file that doesn't match the pinned commit never reaches the
+        // store: it is still in the staging folder, which the store drops.
+        let verified = async {
+            let path = fetched?;
+            let checked = path.clone();
+            tokio::task::spawn_blocking(move || verify(&checked, &expected)).await??;
+            Ok(path)
+        }
+        .await;
+        activity.finish(verified)
+    }
+
+    /// What the pinned commit says `name` is: its size, and the hash its
+    /// content has there. The commit hash pins the tree these come from, so
+    /// a download matching them is the file the pin names, whoever served
+    /// the bytes.
+    async fn expected(&self, name: &str) -> Result<Expected> {
+        let (owner, repository) = hf_hub::split_id(self.id);
+        let entries = client()
+            .await?
+            .repository(self.kind, owner, repository)
+            .get_paths_info()
+            .paths(vec![name.to_owned()])
+            .revision(self.commit)
+            .send()
+            .await
+            .with_context(|| format!("couldn't ask the Hub what {name} is at {}", self.commit))?;
+        entries
+            .into_iter()
+            .find_map(|entry| match entry {
+                RepoTreeEntry::File {
+                    oid,
+                    size,
+                    path,
+                    lfs,
+                    ..
+                } if path == name => Some((oid, size, lfs)),
+                _ => None,
+            })
+            .map(|(oid, size, lfs)| match lfs {
+                // An LFS file's content hash is its SHA-256; without one
+                // there is nothing to verify against, so refuse it.
+                Some(lfs) => lfs
+                    .sha256
+                    .map(|sha256| Expected {
+                        size: lfs.size.unwrap_or(size),
+                        hash: Hash::Sha256(sha256),
+                    })
+                    .context("the Hub gave no SHA-256 for an LFS file"),
+                // A file in git itself is named by its blob id, the SHA-1
+                // of its git framing.
+                None => Ok(Expected {
+                    size,
+                    hash: Hash::GitBlob(oid),
+                }),
+            })
+            .transpose()?
+            .with_context(|| format!("{name} is not in {} at {}", self.id, self.commit))
     }
 
     fn path(&self, name: &str) -> PathBuf {
@@ -127,6 +181,63 @@ impl Repository {
             .join("snapshots")
             .join(self.commit)
             .join(name)
+    }
+}
+
+/// What a file of a pinned commit is: its size, and the hash of its content
+/// there.
+struct Expected {
+    size: u64,
+    hash: Hash,
+}
+
+enum Hash {
+    /// An LFS file's SHA-256.
+    Sha256(String),
+    /// A git file's blob id.
+    GitBlob(String),
+}
+
+/// Whether the file at `path` is the one `expected` names, by size and hash.
+fn verify(path: &Path, expected: &Expected) -> Result<()> {
+    let mut file = File::open(path)?;
+    let size = file.metadata()?.len();
+    ensure!(
+        size == expected.size,
+        "{} is {size} bytes, not the {} the pinned commit names",
+        path.display(),
+        expected.size
+    );
+    let (kind, wanted, actual) = match &expected.hash {
+        Hash::Sha256(wanted) => {
+            let mut hasher = sha2::Sha256::new();
+            copy(&mut file, |chunk| hasher.update(chunk))?;
+            ("sha256", wanted, format!("{:x}", hasher.finalize()))
+        }
+        Hash::GitBlob(wanted) => {
+            let mut hasher = sha1::Sha1::new();
+            hasher.update(format!("blob {size}\0"));
+            copy(&mut file, |chunk| hasher.update(chunk))?;
+            ("git blob", wanted, format!("{:x}", hasher.finalize()))
+        }
+    };
+    ensure!(
+        &actual == wanted,
+        "{} has {kind} {actual}, not the {wanted} the pinned commit names",
+        path.display()
+    );
+    Ok(())
+}
+
+/// Feeds `file` to `sink` a chunk at a time.
+fn copy(file: &mut File, mut sink: impl FnMut(&[u8])) -> Result<()> {
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            return Ok(());
+        }
+        sink(&buffer[..read]);
     }
 }
 
@@ -179,5 +290,56 @@ impl ProgressHandler for Activity {
             } => self.progress(*bytes_completed, *total_bytes),
             DownloadEvent::Complete => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn staged(content: &[u8]) -> (tempfile::TempDir, PathBuf) {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("weights.bin");
+        std::fs::write(&path, content).unwrap();
+        (folder, path)
+    }
+
+    #[test]
+    fn an_lfs_file_matches_its_sha256_and_size() {
+        let (_folder, path) = staged(b"weights");
+        let expected = Expected {
+            size: 7,
+            hash: Hash::Sha256(format!("{:x}", sha2::Sha256::digest(b"weights"))),
+        };
+        verify(&path, &expected).unwrap();
+
+        let wrong_hash = Expected {
+            size: 7,
+            hash: Hash::Sha256(format!("{:x}", sha2::Sha256::digest(b"other"))),
+        };
+        assert!(verify(&path, &wrong_hash).is_err());
+
+        let wrong_size = Expected {
+            size: 8,
+            hash: expected.hash,
+        };
+        assert!(verify(&path, &wrong_size).is_err());
+    }
+
+    #[test]
+    fn a_git_file_matches_its_blob_id() {
+        let (_folder, path) = staged(b"config");
+        // `git hash-object` of "config" without a trailing newline.
+        let expected = Expected {
+            size: 6,
+            hash: Hash::GitBlob("30fa1ceaf36334498cbd5a1e976cd4e7a7b63cc2".to_owned()),
+        };
+        verify(&path, &expected).unwrap();
+
+        let wrong = Expected {
+            size: 6,
+            hash: Hash::GitBlob("0".repeat(40)),
+        };
+        assert!(verify(&path, &wrong).is_err());
     }
 }
