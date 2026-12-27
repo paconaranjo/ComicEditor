@@ -6,10 +6,18 @@ export interface MemoryRow {
   target: string
 }
 
-/** A source as entries are told apart: case folded, whitespace collapsed,
- * as the translator compares a repeat. */
+/** A source as entries are told apart, as the translator compares a
+ * repeat: case folded, whitespace collapsed, and the punctuation a
+ * balloon's lettering varies dropped from the ends — except ¿?¡!, kept
+ * exactly, so saving "WAIT  for me..." over "Wait for me" replaces its
+ * entry instead of duplicating it, while "Wait!" and "Wait?" stay
+ * different lines. */
 function key(source: string): string {
-  return source.trim().toLocaleLowerCase().replace(/\s+/g, ' ')
+  const folded = source.trim().toLocaleLowerCase().replace(/\s+/g, ' ')
+  const stripped = folded.replace(/^[^\p{L}\p{N}¿?¡!]+|[^\p{L}\p{N}¿?¡!]+$/gu, '')
+  // A source of punctuation alone keeps its own key, rather than every
+  // such line collapsing into one entry.
+  return stripped || folded
 }
 
 export function memoryRows(entries: MemoryEntry[] | undefined): MemoryRow[] {
