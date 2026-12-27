@@ -749,8 +749,7 @@ fn page(member: &Member, vision: bool, target: &LanguageIdentifier) -> Result<Op
             {
                 continue;
             }
-            let (source, translated) =
-                (block.source.content.text(), translation.content.text());
+            let (source, translated) = (block.source.content.text(), translation.content.text());
             if before && !source.trim().is_empty() && !translated.trim().is_empty() {
                 said.push(source.clone());
                 answered.push(translated.clone());
@@ -781,9 +780,7 @@ fn page(member: &Member, vision: bool, target: &LanguageIdentifier) -> Result<Op
             .iter()
             .filter(|entry| match &entry.language {
                 None => true,
-                Some(language) => {
-                    *language == *target || *language == LanguageIdentifier::UNKNOWN
-                }
+                Some(language) => *language == *target || *language == LanguageIdentifier::UNKNOWN,
             })
             .cloned(),
     );
@@ -1124,13 +1121,7 @@ mod tests {
 
     #[test]
     fn instructions_follow_the_whole_template() {
-        let template =
-            system(
-                &TranslatorConfig::default(),
-                &[],
-                &Memory::default(),
-                &[],
-            )
+        let template = system(&TranslatorConfig::default(), &[], &Memory::default(), &[])
             .expect("English names it");
         let config = TranslatorConfig {
             instructions: indoc! {"
@@ -1176,14 +1167,13 @@ mod tests {
             },
         ];
         let texts = vec!["Abe, look at TITAN!".to_owned()];
-        let prompt =
-            system(
-                &TranslatorConfig::default(),
-                &glossary,
-                &Memory::default(),
-                &texts,
-            )
-            .expect("English names it");
+        let prompt = system(
+            &TranslatorConfig::default(),
+            &glossary,
+            &Memory::default(),
+            &texts,
+        )
+        .expect("English names it");
         assert!(
             prompt.contains(r#"- Translate "Abe" as "Abejorro"."#),
             "{prompt}"
@@ -1215,7 +1205,9 @@ mod tests {
         ];
         // Case and spacing don't make a new line; ¿?¡! do, exactly.
         assert_eq!(
-            Memory::new(memory.clone()).exact(" wait  for me! ").as_deref(),
+            Memory::new(memory.clone())
+                .exact(" wait  for me! ")
+                .as_deref(),
             Some("¡Espérame!")
         );
         assert_eq!(Memory::new(memory.clone()).exact("Wait for me?"), None);
@@ -1224,14 +1216,13 @@ mod tests {
         assert_eq!(Memory::new(memory.clone()).exact("Wait for us!"), None);
         // A near line reaches the prompt; an unrelated page's doesn't.
         let texts = vec!["The train leaves at noon".to_owned()];
-        let prompt =
-            system(
-                &TranslatorConfig::default(),
-                &[],
-                &Memory::new(memory.clone()),
-                &texts,
-            )
-            .expect("English names it");
+        let prompt = system(
+            &TranslatorConfig::default(),
+            &[],
+            &Memory::new(memory.clone()),
+            &texts,
+        )
+        .expect("English names it");
         assert!(prompt.contains("El tren sale al amanecer"), "{prompt}");
         assert!(!prompt.contains("Espérame"), "{prompt}");
         // Indexed once, the newest entry wins and a blank target
