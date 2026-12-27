@@ -427,58 +427,58 @@ function AssistantTurn({ turn }: { turn: Extract<Turn, { role: 'assistant' }> })
           </Fold>
         ) : (
           <div key={index} className='grid gap-1.5'>
-          <Fold
-            icon={
-              part.state === 'running' ? (
-                <Spinner className='size-3' />
-              ) : part.state === 'done' ? (
-                <Check className='size-3 text-emerald-600 dark:text-emerald-400' />
-              ) : (
-                <X className='size-3 text-destructive' />
-              )
-            }
-            label={t(
-              part.state === 'running'
-                ? 'agent.using'
-                : part.state === 'done'
-                  ? 'agent.used'
-                  : 'agent.toolFailed',
-              { tool: part.tool },
+            <Fold
+              icon={
+                part.state === 'running' ? (
+                  <Spinner className='size-3' />
+                ) : part.state === 'done' ? (
+                  <Check className='size-3 text-emerald-600 dark:text-emerald-400' />
+                ) : (
+                  <X className='size-3 text-destructive' />
+                )
+              }
+              label={t(
+                part.state === 'running'
+                  ? 'agent.using'
+                  : part.state === 'done'
+                    ? 'agent.used'
+                    : 'agent.toolFailed',
+                { tool: part.tool },
+              )}
+            >
+              <pre className='max-h-40 overflow-auto rounded-md bg-muted p-2 font-mono text-[10px] leading-4 whitespace-pre-wrap text-muted-foreground select-text'>
+                {JSON.stringify(part.arguments, null, 2)}
+              </pre>
+              {part.error && (
+                <p className='mt-1 text-[11px] leading-4 whitespace-pre-wrap text-destructive select-text'>
+                  {formatError(part.error, t)}
+                </p>
+              )}
+            </Fold>
+            {part.confirmation?.state === 'pending' && (
+              <div className='flex flex-wrap items-center gap-2 rounded-md border border-input px-2.5 py-2'>
+                <span className='min-w-0 flex-1 text-[11px] leading-4'>
+                  {t('agent.confirmTool', { tool: part.tool })}
+                </span>
+                <Button
+                  type='button'
+                  size='sm'
+                  className='h-6 px-2 text-[11px]'
+                  onClick={() => answer(part.confirmation!.id, true)}
+                >
+                  {t('agent.allow')}
+                </Button>
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='outline'
+                  className='h-6 px-2 text-[11px]'
+                  onClick={() => answer(part.confirmation!.id, false)}
+                >
+                  {t('agent.reject')}
+                </Button>
+              </div>
             )}
-          >
-            <pre className='max-h-40 overflow-auto rounded-md bg-muted p-2 font-mono text-[10px] leading-4 whitespace-pre-wrap text-muted-foreground select-text'>
-              {JSON.stringify(part.arguments, null, 2)}
-            </pre>
-            {part.error && (
-              <p className='mt-1 text-[11px] leading-4 whitespace-pre-wrap text-destructive select-text'>
-                {formatError(part.error, t)}
-              </p>
-            )}
-          </Fold>
-          {part.confirmation?.state === 'pending' && (
-            <div className='flex flex-wrap items-center gap-2 rounded-md border border-input px-2.5 py-2'>
-              <span className='min-w-0 flex-1 text-[11px] leading-4'>
-                {t('agent.confirmTool', { tool: part.tool })}
-              </span>
-              <Button
-                type='button'
-                size='sm'
-                className='h-6 px-2 text-[11px]'
-                onClick={() => answer(part.confirmation!.id, true)}
-              >
-                {t('agent.allow')}
-              </Button>
-              <Button
-                type='button'
-                size='sm'
-                variant='outline'
-                className='h-6 px-2 text-[11px]'
-                onClick={() => answer(part.confirmation!.id, false)}
-              >
-                {t('agent.reject')}
-              </Button>
-            </div>
-          )}
           </div>
         ),
       )}

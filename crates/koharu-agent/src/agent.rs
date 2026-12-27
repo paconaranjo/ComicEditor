@@ -72,9 +72,16 @@ impl koharu_config::Section for AgentConfig {
 #[serde(tag = "type", rename_all = "snake_case")]
 #[derive(specta::Type)]
 pub enum Event {
-    Text { delta: String },
-    Reasoning { delta: String },
-    ToolStarted { tool: String, arguments: Value },
+    Text {
+        delta: String,
+    },
+    Reasoning {
+        delta: String,
+    },
+    ToolStarted {
+        tool: String,
+        arguments: Value,
+    },
     /// A call that changes, runs, imports, or exports waits for the user's
     /// answer to this confirmation before it reaches its tool.
     Confirmation {
@@ -82,7 +89,10 @@ pub enum Event {
         tool: String,
         arguments: Value,
     },
-    ToolFinished { tool: String, error: Option<String> },
+    ToolFinished {
+        tool: String,
+        error: Option<String>,
+    },
 }
 
 type Events = Arc<dyn Fn(Event) + Send + Sync>;
@@ -612,7 +622,10 @@ mod tests {
             model.clone().erase(),
             Context::default(),
         );
-        let answer = agent.run("Go on.", |_| {}, allow()).await.expect("an answer");
+        let answer = agent
+            .run("Go on.", |_| {}, allow())
+            .await
+            .expect("an answer");
         assert_eq!(answer, "Done.");
         assert_eq!(model.request_count(), 2);
     }
