@@ -830,14 +830,14 @@ mod tests {
         };
         // Four 4000x6000 pages are 96 megapixels: never all at once.
         let runs: Vec<_> = (0..4).map(|_| run(4000, 6000)).collect();
-        let batches = batches(&runs);
-        assert!(batches.iter().all(|batch| batch.len() <= 2));
-        assert_eq!(batches.iter().map(|batch| batch.len()).sum::<usize>(), 4);
+        let grouped = batches(&runs);
+        assert!(grouped.iter().all(|batch| batch.len() <= 2));
+        assert_eq!(grouped.iter().map(|batch| batch.len()).sum::<usize>(), 4);
         // One run larger than the bound still goes out, alone.
         let runs = vec![run(8000, 12000), run(100, 100)];
-        let batches = batches(&runs);
-        assert_eq!(batches.len(), 2);
-        assert_eq!(batches[0].len(), 1);
+        let grouped = batches(&runs);
+        assert_eq!(grouped.len(), 2);
+        assert_eq!(grouped[0].len(), 1);
     }
 
     #[cfg(unix)]
