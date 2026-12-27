@@ -22,6 +22,24 @@ describe('translation memory', () => {
     ).toEqual([{ source: 'wait  for me!', target: '¡Aguántame!' }])
   })
 
+  it('saves no duplicate for case, spacing, or lettering punctuation, but keeps ¿?¡! exact', () => {
+    expect(
+      cleanMemory([
+        { source: 'Wait for me', target: 'Espérame' },
+        { source: '  WAIT   for me... ', target: '¡Espérame!' },
+        { source: '"wait for me"', target: 'Aguántame' },
+        { source: 'Wait for me!', target: '¡Aguántame!' },
+        { source: 'Wait for me?', target: '¿Me esperas?' },
+        { source: '¡Wait for me!', target: '¡Espérame a mí!' },
+      ]),
+    ).toEqual([
+      { source: '"wait for me"', target: 'Aguántame' },
+      { source: 'Wait for me!', target: '¡Aguántame!' },
+      { source: 'Wait for me?', target: '¿Me esperas?' },
+      { source: '¡Wait for me!', target: '¡Espérame a mí!' },
+    ])
+  })
+
   it('imports its own JSON and one entry a line', () => {
     const entries = [{ source: 'Wait for me!', target: '¡Espérame!' }]
     expect(parseMemory(memoryJson(entries))).toEqual(entries)
