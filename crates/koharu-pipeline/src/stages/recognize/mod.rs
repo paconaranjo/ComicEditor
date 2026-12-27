@@ -221,9 +221,7 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
             }
         }
     }
-    if !applied_any
-        && let Some(error) = failed
-    {
+    if !applied_any && let Some(error) = failed {
         return Err(error);
     }
     Ok(())
