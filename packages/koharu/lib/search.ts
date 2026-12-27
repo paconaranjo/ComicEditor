@@ -356,12 +356,20 @@ export function spellIssues(
   return issues
 }
 
+/** One word a dictionary questions in OCR text, with the known words it
+ * may have meant, nearest first. */
+export interface QuestionedWord {
+  word: string
+  suggestions: string[]
+}
+
 /** The words of `text` a dictionary questions, for the OCR review: read
  * in whichever of the known languages fits best (the recognizer does not
  * say which it read), a word is questioned only when a known word sits a
  * typo away, as in the spelling pass, so names pass in silence. Nothing
- * is corrected; the words are only named for the reviewer. */
-export function questionedWords(text: string): string[] {
+ * is corrected; the words and their likely readings are only named for
+ * the reviewer, who applies one by hand or saves it as a correction. */
+export function questionedWordSuggestions(text: string): QuestionedWord[] {
   const words = text.match(/[\p{L}][\p{L}'’-]*/gu) ?? []
   if (!words.length) return []
   const languages: SpellLanguage[] = ['en', 'es', 'fr']
@@ -375,20 +383,32 @@ export function questionedWords(text: string): string[] {
   // sound effects, which a dictionary has no business questioning.
   if (fit.known * 2 < words.length) return []
   const { words: vocabularyWords } = vocabulary(fit.language)
-  const questioned: string[] = []
+  const questioned: QuestionedWord[] = []
   for (const word of words) {
     if (word.length < 3 || known(word, fit.language, new Set())) continue
     // A capitalized word is a name until proven otherwise; shouted
     // lettering (all capitals) is still questioned.
     if (/^\p{Lu}\p{Ll}+$/u.test(word)) continue
+    if (questioned.some((held) => held.word === word)) continue
     const lower = word.toLocaleLowerCase()
     const limit = lower.length <= 4 ? 1 : 2
-    const near = [...vocabularyWords].some(
-      (candidate) =>
-        (fold(candidate) === fold(lower) && candidate !== lower) ||
-        distance(lower, candidate) <= limit,
-    )
-    if (near && !questioned.includes(word)) questioned.push(word)
+    const suggestions = [...vocabularyWords]
+      .map((candidate) => ({
+        candidate,
+        apart:
+          fold(candidate) === fold(lower) && candidate !== lower
+            ? 0
+            : distance(lower, candidate),
+      }))
+      .filter(({ apart }) => apart <= limit)
+      .sort((a, b) => a.apart - b.apart || a.candidate.localeCompare(b.candidate))
+      .slice(0, 3)
+      .map(({ candidate }) => candidate)
+    if (suggestions.length) questioned.push({ word, suggestions })
   }
   return questioned
+}
+
+export function questionedWords(text: string): string[] {
+  return questionedWordSuggestions(text).map(({ word }) => word)
 }

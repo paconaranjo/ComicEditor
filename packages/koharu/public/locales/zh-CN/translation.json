@@ -933,7 +933,12 @@
         "nextDoubtful": "Next doubtful",
         "progress": "{{reviewed}}/{{total}} reviewed",
         "crop": "Original crop of the block",
-        "cropError": "The original crop could not be read."
+        "cropError": "The original crop could not be read.",
+        "corrections": "OCR corrections:",
+        "applySaved": "Apply saved correction",
+        "applySuggestion": "Correct {{word}} to {{suggestion}}",
+        "saveCorrection": "Save correction {{word}} → {{suggestion}}",
+        "savedCorrection": "Saved correction {{word}} → {{suggestion}}"
       }
     },
     "pageTextCount_one": "{{count}} text",

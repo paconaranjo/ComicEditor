@@ -5,6 +5,7 @@ import {
   cleanCorrections,
   findMatches,
   parseCorrections,
+  questionedWordSuggestions,
   questionedWords,
   replaceOccurrences,
   spellIssues,
@@ -177,5 +178,10 @@ describe('questionedWords', () => {
     expect(questionedWords('Lo he resivido ayer')).toContain('resivido')
     expect(questionedWords('Wallace Gromit')).toEqual([])
     expect(questionedWords('')).toEqual([])
+    expect(questionedWordSuggestions("I'll kill you myself, CURSED SWORTE")).toContainEqual({
+      word: 'SWORTE',
+      suggestions: expect.arrayContaining(['sword']),
+    })
+    expect(questionedWordSuggestions('Wallace Gromit')).toEqual([])
   })
 })
