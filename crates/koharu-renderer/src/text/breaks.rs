@@ -105,7 +105,7 @@ type Cut = (Range<usize>, usize, Break);
 
 /// The text cut at its break opportunities, as `breaking` allows with the
 /// hyphenation points of `lang`, when it has some.
-fn opportunities(text: &str, breaking: Breaking, lang: Option<Lang>) -> Vec<Cut> {
+fn opportunities(text: &str, breaking: Breaking, lang: Option<Lang>, forbidden: bool) -> Vec<Cut> {
     let scripts = CodePointMapData::<IcuScript>::new();
     let mut options = LineBreakOptions::default();
     // Korean breaks between words, not syllables.
@@ -182,7 +182,7 @@ fn opportunities(text: &str, breaking: Breaking, lang: Option<Lang>) -> Vec<Cut>
         };
         let points = match mandatory(next) {
             true => Vec::new(),
-            false => points(text, start..end, breaking, lang),
+            false => points(text, start..end, breaking, lang, forbidden),
         };
         let mut start = start;
         for point in points {
@@ -196,7 +196,13 @@ fn opportunities(text: &str, breaking: Breaking, lang: Option<Lang>) -> Vec<Cut>
 
 /// Where `breaking` lets a hyphen end a line inside the piece `range`, at
 /// `lang`'s hyphenation points, or in a drawn-out sound's run of one letter.
-fn points(text: &str, range: Range<usize>, breaking: Breaking, lang: Option<Lang>) -> Vec<usize> {
+fn points(
+    text: &str,
+    range: Range<usize>,
+    breaking: Breaking,
+    lang: Option<Lang>,
+    forbidden: bool,
+) -> Vec<usize> {
     // A piece's word is its letters, between whatever else starts or ends
     // it. Photoshop hyphenates words of more than five letters.
     let piece = &text[range.clone()];
@@ -207,7 +213,7 @@ fn points(text: &str, range: Range<usize>, breaking: Breaking, lang: Option<Lang
     if !letters.chars().all(char::is_alphabetic) {
         return Vec::new();
     }
-    if let Some(point) = drawn_out(letters) {
+    if !forbidden && let Some(point) = drawn_out(letters) {
         return vec![word.start + point];
     }
     let Some(lang) = lang.filter(|_| breaking != Breaking::Words) else {
@@ -290,7 +296,12 @@ pub(super) fn segments(shaped: &ShapedText, breaking: Breaking) -> Vec<Segment> 
     // under a ruby joins the next piece.
     let mut segments = Vec::new();
     let mut joined = None;
-    for (range, next, after) in opportunities(&styled.text, breaking, styled.hyphenation) {
+    for (range, next, after) in opportunities(
+        &styled.text,
+        breaking,
+        styled.hyphenation,
+        styled.hyphenation_forbidden,
+    ) {
         let start = joined.take().unwrap_or(range.start);
         if matches!(after, Break::Mandatory | Break::End) || breakable[next] {
             let inside_word = after == Break::Normal
@@ -418,6 +429,7 @@ mod tests {
             align: Align::Start,
             line_height: 1.2,
             hyphenation: None,
+            hyphenation_forbidden: false,
             chinese: false,
             vietnamese: false,
             frame: Frame::Point,
@@ -428,7 +440,7 @@ mod tests {
 
     /// The text of each piece.
     fn pieces(text: &str, breaking: Breaking) -> Vec<&str> {
-        opportunities(text, breaking, Some(Lang::English))
+        opportunities(text, breaking, Some(Lang::English), false)
             .into_iter()
             .map(|(range, ..)| &text[range])
             .collect()
@@ -438,7 +450,7 @@ mod tests {
     fn a_line_break_ends_its_piece_and_belongs_to_no_line() {
         let text = "Hello, \nWorld!";
         assert_eq!(
-            opportunities(text, Breaking::Words, None),
+            opportunities(text, Breaking::Words, None, false),
             [(0..7, 8, Break::Mandatory), (8..14, 14, Break::End)]
         );
     }
@@ -510,7 +522,7 @@ mod tests {
     #[test]
     fn a_drawn_out_sound_breaks_in_its_run_as_a_word_does_in_any_language() {
         let text = "Gwaaaaah! Hmmm";
-        let unknown: Vec<&str> = opportunities(text, Breaking::Words, None)
+        let unknown: Vec<&str> = opportunities(text, Breaking::Words, None, false)
             .into_iter()
             .map(|(range, ..)| &text[range])
             .collect();
@@ -541,6 +553,7 @@ mod tests {
         // A kerning pair, A and V, crosses its hyphenation point: car-a-van.
         let styled = Styled {
             hyphenation: Some(Lang::English),
+            hyphenation_forbidden: false,
             chinese: false,
             ..styled("CARAVAN")
         };
