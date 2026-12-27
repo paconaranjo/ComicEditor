@@ -277,9 +277,11 @@
     "alignTop": "محاذاة للأعلى",
     "alignment": "المحاذاة",
     "auto": "تلقائي",
+    "blockType": "Block type",
     "border": "الحدود",
     "borderColor": "لون الحدود",
     "borderWidth": "عرض الحدود",
+    "case": "Uppercase / Sentence case",
     "chooseBorderWidth": "اختر عرض الحدود",
     "chooseFontSize": "اختر حجم الخط",
     "chooseLeading": "اختر تباعد الأسطر",
@@ -298,6 +300,7 @@
       "sesame": "سمسم",
       "triangle": "مثلث"
     },
+    "fitBalloon": "Fit to balloon",
     "font": "الخط",
     "fontSize": "حجم الخط",
     "fontStyles": {
@@ -309,6 +312,7 @@
     },
     "fontWeight": "وزن الخط",
     "horizontal": "أفقي",
+    "hyphenation": "Hyphenation",
     "leading": "تباعد الأسطر (%)",
     "opacity": "العتامة",
     "orientation": "اتجاه الأحرف",
@@ -320,6 +324,7 @@
     "removeRuby": "إزالة شرح روبي",
     "ruby": "شرح روبي",
     "selectPage": "اختر صفحة لعرض طبقاتها.",
+    "sentenceCase": "Sentence case",
     "source": "النص المصدر",
     "text": "نص",
     "textColor": "لون النص",
@@ -327,6 +332,7 @@
     "tracking": "تتبع الأحرف (1/1000 em)",
     "translation": "الترجمة",
     "type": "النوع",
+    "uppercase": "Uppercase",
     "vertical": "عمودي"
   },
   "layers": {

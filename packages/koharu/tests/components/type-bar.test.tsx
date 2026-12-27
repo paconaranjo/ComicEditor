@@ -20,9 +20,12 @@ const changed = {
 } satisfies Change
 
 /** Shows the type bar on `layers`, all selected, and spies on the edits it sends. */
-function showBar(layers: Layer[]) {
+function showBar(layers: Layer[], readingOrder: 'manga' | 'western' = 'manga') {
   queryClient.setQueryData(pageKey, { id: 'p', size: bounds, background: null, layers })
-  queryClient.setQueryData(preferencesKey, { renderer: {} })
+  queryClient.setQueryData(preferencesKey, {
+    renderer: {},
+    pipeline: { detector: { reading_order: readingOrder } },
+  })
   queryClient.setQueryData(fontsKey, [])
   useKoharuStore.setState({ selectedLayers: layers.map(({ id }) => id), selectionBounds: bounds })
   const edit = vi.spyOn(commands, 'edit').mockResolvedValue(changed)
@@ -191,5 +194,65 @@ describe('type bar wheel', () => {
       [{ op: 'update_layer', layer: 'a', patch: { style: { chars: { size: 23 } } } }],
     ])
     expect(preview).toHaveBeenCalled()
+  })
+})
+
+describe('western type bar group', () => {
+  const block: Layer = {
+    ...base,
+    id: 'balloon',
+    name: 'balloon',
+    kind: 'block',
+    role: 'text',
+    source: { content },
+    translation: { content: [{ insert: 'Hello there.' }], frame: { box: { bounds, fit: 'none' } } },
+  }
+
+  it('swaps the manga four for case, fit, hyphenation and block type', async () => {
+    const edit = showBar([block], 'western')
+    expect(screen.queryByLabelText('Vertical')).toBeNull()
+    expect(screen.getByLabelText('Uppercase / Sentence case')).toBeTruthy()
+    expect(screen.getByLabelText('Fit to balloon')).toBeTruthy()
+    expect(screen.getByLabelText('Hyphenation')).toBeTruthy()
+    expect(screen.getByLabelText('Block type')).toBeTruthy()
+
+    fireEvent.click(screen.getByLabelText('Fit to balloon'))
+    fireEvent.click(screen.getByLabelText('Hyphenation'))
+    await waitFor(() => expect(edit).toHaveBeenCalledTimes(2))
+    expect(edit.mock.calls.map(([{ ops }]) => ops)).toEqual([
+      [
+        {
+          op: 'update_layer',
+          layer: 'balloon',
+          patch: { translation: { frame: { box: { fit: 'best' } } } },
+        },
+      ],
+      [
+        {
+          op: 'update_layer',
+          layer: 'balloon',
+          patch: { translation: { style: { hyphenation: false } } },
+        },
+      ],
+    ])
+  })
+
+  it('recases the translation and changes the block type', async () => {
+    const edit = showBar([block], 'western')
+    fireEvent.click(screen.getByLabelText('Uppercase / Sentence case'))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: /Uppercase/ }))
+    fireEvent.click(screen.getByLabelText('Block type'))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: /Caption|Narration/ }))
+    await waitFor(() => expect(edit).toHaveBeenCalledTimes(2))
+    expect(edit.mock.calls.map(([{ ops }]) => ops)).toEqual([
+      [{ op: 'set_rich_text', layer: 'balloon', spans: [{ insert: 'HELLO THERE.' }] }],
+      [{ op: 'update_layer', layer: 'balloon', patch: { role: 'narration' } }],
+    ])
+  })
+
+  it('keeps the manga group in manga reading order', () => {
+    showBar([block], 'manga')
+    expect(screen.getByLabelText('Vertical')).toBeTruthy()
+    expect(screen.queryByLabelText('Block type')).toBeNull()
   })
 })

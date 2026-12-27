@@ -277,9 +277,11 @@
     "alignTop": "Выровнять по верхнему краю",
     "alignment": "Выравнивание",
     "auto": "Авто",
+    "blockType": "Block type",
     "border": "Обводка",
     "borderColor": "Цвет обводки",
     "borderWidth": "Ширина обводки",
+    "case": "Uppercase / Sentence case",
     "chooseBorderWidth": "Выбрать ширину обводки",
     "chooseFontSize": "Выбрать размер шрифта",
     "chooseLeading": "Выбрать интерлиньяж",
@@ -298,6 +300,7 @@
       "sesame": "Кунжут",
       "triangle": "Треугольник"
     },
+    "fitBalloon": "Fit to balloon",
     "font": "Шрифт",
     "fontSize": "Размер шрифта",
     "fontStyles": {
@@ -309,6 +312,7 @@
     },
     "fontWeight": "Насыщенность шрифта",
     "horizontal": "Горизонтально",
+    "hyphenation": "Hyphenation",
     "leading": "Интерлиньяж (%)",
     "opacity": "Непрозрачность",
     "orientation": "Ориентация символов",
@@ -320,6 +324,7 @@
     "removeRuby": "Убрать руби",
     "ruby": "Руби",
     "selectPage": "Выберите страницу для просмотра её слоёв.",
+    "sentenceCase": "Sentence case",
     "source": "Исходный текст",
     "text": "Текст",
     "textColor": "Цвет текста",
@@ -327,6 +332,7 @@
     "tracking": "Трекинг (1/1000 em)",
     "translation": "Перевод",
     "type": "Типографика",
+    "uppercase": "Uppercase",
     "vertical": "Вертикально"
   },
   "layers": {

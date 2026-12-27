@@ -15,10 +15,12 @@ import {
   type Op,
   type PageId,
   type PathFit,
+  type Role,
   type TextStyle,
   type Value,
 } from '@koharu/ipc/protocol'
 
+import { recaseSpans, type TextCase } from './case'
 import {
   isBlockLayer,
   isTextLayer,
@@ -282,4 +284,28 @@ export function setDoubtful(layer: LayerId, doubtful: boolean): Promise<Change> 
 /** Replaces a block's kept alternative translations. */
 export function setAlternatives(layer: LayerId, alternatives: string[]): Promise<Change> {
   return edit('update_layer', [{ op: 'update_layer', layer, patch: { alternatives } }])
+}
+
+/** Sets what each block's text is: dialogue, narration or a sound effect,
+ * as the Layers panel and the PSD folders name it. */
+export function setRole(layers: LayerId[], role: Role): Promise<Change> {
+  return edit(
+    'update_layer',
+    layers.map((layer) => ({ op: 'update_layer', layer, patch: { role } })),
+  )
+}
+
+/** Recases each text's lettering whole, a block's translation or a text
+ * layer's own, keeping its spans' marks and the glossary's writing. */
+export function setCase(
+  layers: Layer[],
+  mode: TextCase,
+  glossary: GlossaryTerm[] = [],
+): Promise<Change> {
+  const ops = layers.flatMap((layer): Op[] => {
+    const content = letteringOf(layer)?.content
+    if (!content?.length) return []
+    return [{ op: 'set_rich_text', layer: layer.id, spans: recaseSpans(content, mode, glossary) }]
+  })
+  return edit('set_text', ops)
 }

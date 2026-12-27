@@ -277,9 +277,11 @@
     "alignTop": "上揃え",
     "alignment": "文字揃え",
     "auto": "自動",
+    "blockType": "Block type",
     "border": "縁取り",
     "borderColor": "縁取りの色",
     "borderWidth": "縁取り幅",
+    "case": "Uppercase / Sentence case",
     "chooseBorderWidth": "縁取り幅を選択",
     "chooseFontSize": "フォントサイズを選択",
     "chooseLeading": "行送りを選択",
@@ -298,6 +300,7 @@
       "sesame": "ゴマ",
       "triangle": "黒三角"
     },
+    "fitBalloon": "Fit to balloon",
     "font": "フォント",
     "fontSize": "フォントサイズ",
     "fontStyles": {
@@ -309,6 +312,7 @@
     },
     "fontWeight": "フォントの太さ",
     "horizontal": "横書き",
+    "hyphenation": "Hyphenation",
     "leading": "行送り (%)",
     "opacity": "不透明度",
     "orientation": "文字の向き",
@@ -320,6 +324,7 @@
     "removeRuby": "ルビを削除",
     "ruby": "ルビ",
     "selectPage": "ページを選択してレイヤーを確認します。",
+    "sentenceCase": "Sentence case",
     "source": "原文",
     "text": "テキスト",
     "textColor": "文字色",
@@ -327,6 +332,7 @@
     "tracking": "トラッキング (1/1000 em)",
     "translation": "翻訳",
     "type": "タイポグラフィ",
+    "uppercase": "Uppercase",
     "vertical": "縦書き"
   },
   "layers": {
