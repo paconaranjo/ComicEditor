@@ -64,6 +64,9 @@ export function OcrCorrections({
               rule.replace.toLocaleLowerCase() === suggestion.toLocaleLowerCase() &&
               (rule.field ?? 'both') !== 'translation',
           )
+          const saveLabel = held
+            ? 'story.review.ocr.savedCorrection'
+            : 'story.review.ocr.saveCorrection'
           return (
             <span key={`${word}-${suggestion}`} className='inline-flex items-center'>
               <Button
@@ -92,14 +95,8 @@ export function OcrCorrections({
                 size='icon-xs'
                 className='size-6 rounded-full text-muted-foreground hover:text-foreground'
                 disabled={locked || held}
-                aria-label={t(
-                  held ? 'story.review.ocr.savedCorrection' : 'story.review.ocr.saveCorrection',
-                  { word, suggestion },
-                )}
-                title={t(
-                  held ? 'story.review.ocr.savedCorrection' : 'story.review.ocr.saveCorrection',
-                  { word, suggestion },
-                )}
+                aria-label={t(saveLabel, { word, suggestion })}
+                title={t(saveLabel, { word, suggestion })}
                 onClick={() =>
                   send(
                     setCorrections,

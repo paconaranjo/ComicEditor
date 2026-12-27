@@ -393,13 +393,13 @@ export function questionedWordSuggestions(text: string): QuestionedWord[] {
     const lower = word.toLocaleLowerCase()
     const limit = lower.length <= 4 ? 1 : 2
     const suggestions = [...vocabularyWords]
-      .map((candidate) => ({
-        candidate,
-        apart:
+      .map((candidate) => {
+        const apart =
           fold(candidate) === fold(lower) && candidate !== lower
             ? 0
-            : distance(lower, candidate),
-      }))
+            : distance(lower, candidate)
+        return { candidate, apart }
+      })
       .filter(({ apart }) => apart <= limit)
       .sort((a, b) => a.apart - b.apart || a.candidate.localeCompare(b.candidate))
       .slice(0, 3)
