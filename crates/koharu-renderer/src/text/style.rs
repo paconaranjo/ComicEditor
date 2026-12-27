@@ -23,6 +23,8 @@ pub(super) struct Styled {
     pub line_height: f32,
     /// The patterns that hyphenate the text's language, when it has some.
     pub hyphenation: Option<Lang>,
+    /// The paragraph forbids hyphenation altogether, drawn-out sounds too.
+    pub hyphenation_forbidden: bool,
     /// Its language is Chinese, whose vertical stop marks sit in the middle
     /// of their cells.
     pub chinese: bool,
@@ -96,15 +98,19 @@ impl Styled {
             vertical: text.direction == Direction::Vertical,
             align: text.style.align.unwrap_or_default(),
             line_height: text.style.line_height.unwrap_or(1.2) as f32,
-            // By the language's two-letter code.
-            hyphenation: text
-                .language
-                .language
-                .as_str()
-                .as_bytes()
-                .try_into()
-                .ok()
-                .and_then(Lang::from_iso),
+            // By the language's two-letter code, unless the paragraph forbids it.
+            hyphenation: (text.style.hyphenation != Some(false))
+                .then(|| {
+                    text.language
+                        .language
+                        .as_str()
+                        .as_bytes()
+                        .try_into()
+                        .ok()
+                        .and_then(Lang::from_iso)
+                })
+                .flatten(),
+            hyphenation_forbidden: text.style.hyphenation == Some(false),
             chinese: text.language.language.as_str() == "zh",
             vietnamese: text.language.language.as_str() == "vi",
             frame: text.frame.clone(),

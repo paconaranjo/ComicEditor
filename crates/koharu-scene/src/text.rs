@@ -132,6 +132,13 @@ pub struct TextStyle {
     /// A paragraph key: a multiple of each line's largest size.
     #[serde(default)]
     pub line_height: Option<f64>,
+    // A paragraph key: whether its words may hyphenate, as Photoshop's
+    // Hyphenate sets a paragraph; unset hyphenates where the language does.
+    // Agents never set it, the type bar does, so their schema leaves it out:
+    // the tools' descriptions and schemas share a small context budget.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    pub hyphenation: Option<bool>,
     /// A text key: the kind of face it's lettered in, whose style sets its
     /// family, weight, and italic where `chars` and the marks don't. Agents
     /// never set it, translation and the type bar do, so their schema leaves

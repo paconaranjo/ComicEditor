@@ -99,6 +99,14 @@ fn text<'a>(frame: &'a Frame, change: &Change, name: &str) -> &'a ResolvedText {
 
 /// The resolved text of one word in `frame`.
 fn word(frame: Value, language: &str) -> ResolvedText {
+    word_styled(
+        frame,
+        language,
+        json!({"chars": {"family": "Arial", "size": 40.0}}),
+    )
+}
+
+fn word_styled(frame: Value, language: &str, style: Value) -> ResolvedText {
     let (_dir, session, page, change) = page(
         400,
         400,
@@ -106,7 +114,7 @@ fn word(frame: Value, language: &str) -> ResolvedText {
             "op": "add_layer", "id": "$text", "page": "$page", "index": 0, "layer": {
                 "kind": "text",
                 "content": "Incomprehensibilities",
-                "style": {"chars": {"family": "Arial", "size": 40.0}},
+                "style": style,
                 "language": language,
                 "frame": frame,
             },
@@ -149,6 +157,18 @@ fn a_long_word_shrinks_before_it_hyphenates_and_never_breaks_between_letters() {
     // And without hyphenation points it runs past the box whole.
     let whole = word_in_box(0.3, "und");
     assert!(whole.hyphens.is_empty() && whole.overflowed, "{whole:?}");
+
+    // A paragraph that forbids hyphenation runs past the box whole too.
+    let bounds = json!({"x": 0.0, "y": 0.0, "width": 0.3 * width, "height": 400.0});
+    let forbidden = word_styled(
+        json!({"box": {"bounds": bounds}}),
+        "en",
+        json!({"chars": {"family": "Arial", "size": 40.0}, "hyphenation": false}),
+    );
+    assert!(
+        forbidden.hyphens.is_empty() && forbidden.overflowed,
+        "{forbidden:?}"
+    );
 }
 
 #[test]
