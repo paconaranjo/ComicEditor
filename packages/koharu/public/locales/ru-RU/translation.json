@@ -567,6 +567,8 @@
           "numbering": "Number in reading order (e.g. 4). Shown in the Script and in Layers.",
           "kind": "Sound effect (SFX) or a lettering style different from the usual one.",
           "sameAsSource": "The translation is identical to the source text.",
+          "ocrLow": "The recognizer read this block with low confidence; the source is worth checking.",
+          "ocrWord": "A source word is in no dictionary and sits a typo away from a known one; it may be an OCR error.",
           "glossary": "A glossary term whose agreed translation —or protected form— does not appear in the translation.",
           "inconsistent": "The same source text is translated differently in another block on the page."
         }
@@ -915,7 +917,9 @@
       "issue": {
         "inconsistent": "Тот же оригинал, другой перевод",
         "glossary": "Термин глоссария не применён",
-        "sameAsSource": "Как оригинал"
+        "sameAsSource": "Как оригинал",
+        "ocrLow": "Unsure OCR",
+        "ocrWord": "Doubtful OCR word"
       },
       "blockCount_one": "{{count}} block",
       "blockCount_other": "{{count}} blocks",

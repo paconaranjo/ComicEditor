@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { StoryPanel } from '@/components/editor/StoryPanel'
 import { pagesKey, projectKey, queryClient, type ProjectView } from '@/lib/queries'
+import { useKoharuStore } from '@/lib/store'
 import type { Layer, PageSummary } from '@koharu/ipc/protocol'
 
 function summary(id: string): PageSummary {
@@ -97,5 +98,36 @@ describe('StoryPanel', () => {
       target: { value: 'Hola' },
     })
     expect(approve).toBeEnabled()
+  })
+
+  it('highlights the focused block on the canvas and keeps review keys in its fields', () => {
+    const block = {
+      id: 'b1',
+      name: 'b1',
+      kind: 'block',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blend: 'normal',
+      attributes: {},
+      source: { content: [{ insert: 'Hello' }] },
+      translation: { content: [{ insert: 'Hola' }] },
+    } as unknown as Layer
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Panel ids={['p1']} layers={[block]} />
+      </QueryClientProvider>,
+    )
+
+    const field = screen.getByPlaceholderText('Write the translation…')
+    fireEvent.focus(field)
+    expect(useKoharuStore.getState().storyHover).toBe('b1')
+    // Ctrl+D toggles doubtful here instead of deselecting on the canvas,
+    // and Tab goes to the next block instead of leaving the panel.
+    expect(fireEvent.keyDown(field, { key: 'd', ctrlKey: true })).toBe(false)
+    expect(fireEvent.keyDown(field, { key: 'Tab' })).toBe(false)
+    expect(fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true })).toBe(false)
+    fireEvent.blur(field)
+    expect(useKoharuStore.getState().storyHover).toBeNull()
   })
 })

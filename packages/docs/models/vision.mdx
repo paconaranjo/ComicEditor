@@ -3,11 +3,17 @@ title: 'Vision and inpainting models'
 description: 'Choose models for detection, OCR, and artwork reconstruction.'
 ---
 
-Open **Settings → Pipeline** and choose a model for each stage. Every model runs on your machine; the [workflow](/guides/processing) stays the same whichever you choose.
+Open **Settings → Etapas** and choose a model for each stage. Every model runs on your machine; the [workflow](/guides/processing) stays the same whichever you choose.
 
 ## Detection
 
-**Koharu Layout HighRes**, an RF-DETR segmenter, finds panels, speech bubbles, text, and sound effects, and gives each text block its mask and reading order. See [detection and OCR](/how-it-works/detection).
+Three detector Layouts are available under Settings → Etapas → Detector:
+
+- **Layout Oriental**: the inherited **Koharu Layout HighRes** RF-DETR segmenter finds panels, speech bubbles, text, and sound effects, and gives each text block its mask and reading order.
+- **Layout Mixto**: the same detection, plus a western region model (RF-DETR Seg 2XL by meangrinch) that classifies blocks as dialogue, narration, or onomatopoeia and regroups them only into balloons and panels already found; it never creates new caption boxes or panels, and an ambiguous block keeps the inherited classification. The region model's weights are **academic and non-commercial use only**: they download on demand, are never bundled, and are never the default.
+- **Layout Occidental**: Layout Mixto plus ogkalu (Apache-2.0) rescue for balloon and free text the main detector missed; rescued text is added as doubtful blocks with its origin recorded, duplicates of existing blocks are not added, and the balloon class creates no layer.
+
+The license note under the detector selector states the region model's terms before anything downloads. See [detection and OCR](/how-it-works/detection).
 
 **Onomatopoeia** and **Style detection** are off by default. **Onomatopoeia** gives sound effects text blocks. **Style detection** has YuzuMarker.FontDetection read each text's style, which translation letters it in; with it off, every text takes **Antique**.
 
@@ -15,17 +21,17 @@ Under **Advanced**, **Mask dilation** sets how many pixels each text's mask reac
 
 ## OCR
 
-| Model                                                                            | Reads                                                             |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| [Manga OCR AR](https://huggingface.co/muscgab/manga-ocr-ar-experimental)         | Japanese manga text                                               |
-| [Baberu OCR](https://huggingface.co/genshiai-daichi/baberu-ocr)                  | Japanese manga text                                               |
-| [Hayai OCR](https://huggingface.co/JustANormalTinkerer/hayai-ocr-v2.7-supernova) | Japanese, Chinese, Korean, and English; the default               |
-| RapidOCR PP-OCRv5 (occidental)                                                   | English, Spanish, French and other latin-script text; local, fast |
-| Surya OCR (preparado)                                                            | Western layout and lines; engine not integrated yet               |
-| Qwen3-VL / GLM-OCR (preparado)                                                   | Advanced vision rescue; not integrated yet                        |
-| Mistral OCR nube BYOK (preparado)                                                | Cloud OCR under your own Mistral API key; not integrated yet      |
+| Model                                                                            | Reads                                                                 |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [Manga OCR AR](https://huggingface.co/muscgab/manga-ocr-ar-experimental)         | Japanese manga text                                                   |
+| [Baberu OCR](https://huggingface.co/genshiai-daichi/baberu-ocr)                  | Japanese manga text                                                   |
+| [Hayai OCR](https://huggingface.co/JustANormalTinkerer/hayai-ocr-v2.7-supernova) | Japanese, Chinese, Korean, and English; the default                   |
+| RapidOCR PP-OCRv5 (occidental)                                                   | English, Spanish, French and other latin-script text; local, fast     |
+| Surya OCR 2.5                                                                    | Western layout and lines; local GGUF, modified OpenRAIL-M license     |
+| Qwen3-VL 4B                                                                      | Advanced vision rescue; local GGUF, Apache-2.0                        |
+| Mistral OCR (cloud, BYOK)                                                        | Cloud OCR under your own Mistral API key; only the block crop is sent |
 
-Manga OCR AR is licensed CC BY-NC-SA 4.0, so choosing it holds you to non-commercial use. Check each model card for its license.
+Manga OCR AR is licensed CC BY-NC-SA 4.0, so choosing it holds you to non-commercial use. Surya OCR 2.5 uses a modified OpenRAIL-M license with commercial limits. Every model downloads on demand from a pinned revision and is verified by SHA-256 before use; academic or non-commercial models are labelled in the selector before download, are never packaged, and are never the default. Check each model card for its license. The same applies to Restore models: 1xDeJPG and Bendel Halftone are CC BY 4.0, while 2x AnimeSharpV3, 4x UltraSharp, and MangaJaNai/IllustrationJaNai are non-commercial only.
 
 <Note>
   OCR reads detected text blocks. Check detection first when text is missing: changing the
@@ -39,7 +45,7 @@ Manga OCR AR is licensed CC BY-NC-SA 4.0, so choosing it holds you to non-commer
     **LaMa**, fine-tuned on manga, is the default. Start here for routine lettering removal.
   </Tab>
   <Tab title="Generative">
-    **FLUX.3 Klein**, **Qwen-Image 2.1 Turbo**, **Qwen-Image 2.1 Uncensored**, and **Ideogram 4.6 dev** run on stable-diffusion.cpp and follow the **Prompt** in **Settings → Pipeline**, which by default asks the model to remove all text and keep everything else.
+    **FLUX.3 Klein**, **Qwen-Image 2.1 Turbo**, **Qwen-Image 2.1 Uncensored**, and **Ideogram 4.6 dev** run on stable-diffusion.cpp and follow the **Prompt** in **Settings → Etapas**, which by default asks the model to remove all text and keep everything else.
 
     These models need more download space, memory, and time. Describe the removal of lettering; typeset the translation with text layers. Qwen-Image 2.1 Uncensored is ChatR Labs' fine-tune of Qwen-Image 2.1, run in 8 steps with their Turbo LoRA. Qwen-Image 2.1 Turbo and Uncensored are under the Qwen Research License, for research and evaluation only. Ideogram 4.6 dev is under the Ideogram Non-Commercial Model Agreement, which allows commercial use only below 1 million US dollars in annual revenue.
 

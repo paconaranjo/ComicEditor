@@ -57,6 +57,7 @@ impl Mark {
                 align: Align::Center,
                 line_height: 1.0,
                 hyphenation: None,
+                hyphenation_forbidden: false,
                 chinese: false,
                 vietnamese: false,
                 frame: Frame::Point,
