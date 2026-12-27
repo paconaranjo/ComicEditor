@@ -178,14 +178,15 @@ fn exact(glossary: &[GlossaryTerm], text: &str) -> Option<String> {
 }
 
 /// A text as the memory compares it: case folded, whitespace collapsed,
-/// and the punctuation a balloon's lettering varies dropped, so "Wait!"
-/// and " wait " are the same line.
+/// and the punctuation a balloon's lettering varies dropped — except
+/// ¿?¡!, which are kept exactly, so "Wait!", "Wait?" and "Wait" are
+/// different lines and a question never reuses an exclamation's entry.
 fn normalized(text: &str) -> String {
     text.to_lowercase()
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
-        .trim_matches(|c: char| !c.is_alphanumeric())
+        .trim_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '¿' | '?' | '¡' | '!'))
         .to_owned()
 }
 
@@ -1049,11 +1050,14 @@ mod tests {
                 target: "El tren sale al amanecer".to_owned(),
             },
         ];
-        // Case, spacing, and trailing punctuation don't make a new line.
+        // Case and spacing don't make a new line; ¿?¡! do, exactly.
         assert_eq!(
-            memory_exact(&memory, " wait  for me ").as_deref(),
+            memory_exact(&memory, " wait  for me! ").as_deref(),
             Some("¡Espérame!")
         );
+        assert_eq!(memory_exact(&memory, "Wait for me?"), None);
+        assert_eq!(memory_exact(&memory, "Wait for me"), None);
+        assert_eq!(memory_exact(&memory, "¡Wait for me!"), None);
         assert_eq!(memory_exact(&memory, "Wait for us!"), None);
         // A near line reaches the prompt; an unrelated page's doesn't.
         let texts = vec!["The train leaves at noon".to_owned()];
@@ -1065,7 +1069,7 @@ mod tests {
         let kept = recorded(
             &memory,
             vec![MemoryEntry {
-                source: "wait for me".to_owned(),
+                source: "wait for me!".to_owned(),
                 target: "¡Aguántame!".to_owned(),
             }],
         );
