@@ -25,6 +25,10 @@ const DOUBTFUL_BELOW: f32 = 0.8;
 /// while the model works isn't overwritten), and the crop itself.
 type Crop = (LayerId, String, DynamicImage);
 
+/// One page's readings paired with their blocks; `None` when that page
+/// could not be read and the rest went on without it.
+type PageReadings = Option<Vec<((LayerId, String), model::Reading)>>;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 #[derive(specta::Type)]
@@ -40,13 +44,25 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
     let members = task.members.clone();
     let read = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
         let mut read = Vec::new();
+        let mut failed = None;
         for member in members {
             let _span =
                 tracing::info_span!("read", stage = %Stage::Recognize, page = member.index + 1)
                     .entered();
-            if let Some(crops) = crops(&member)? {
-                read.push((member, crops));
+            // One page that cannot be cropped does not stop the rest.
+            match crops(&member) {
+                Ok(Some(crops)) => read.push((member, crops)),
+                Ok(None) => {}
+                Err(error) => {
+                    tracing::warn!(%error, "no se pudo preparar una página para el OCR; se sigue con las demás");
+                    failed.get_or_insert(error);
+                }
             }
+        }
+        if read.is_empty()
+            && let Some(error) = failed
+        {
+            return Err(error);
         }
         Ok(read)
     })
@@ -68,32 +84,79 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
                 images.push(image);
             }
             let _span = tracing::info_span!("ocr", crops = images.len()).entered();
-            let texts: Vec<model::Reading> = recognizer
-                .inference(&images)?
+            let clean = |readings: Vec<model::Reading>| {
+                readings
+                    .into_iter()
+                    .map(|reading| model::Reading {
+                        text: clean::clean(&reading.text),
+                        ..reading
+                    })
+                    .collect::<Vec<_>>()
+            };
+            // Every page in one batch, as before; if that fails, page by
+            // page, so one page the recognizer chokes on does not lose
+            // the readings of the rest.
+            let texts: Vec<Option<Vec<model::Reading>>> = match recognizer.inference(&images) {
+                Ok(readings) if readings.len() == images.len() => {
+                    let mut readings = clean(readings).into_iter();
+                    counts
+                        .iter()
+                        .map(|count| Some(readings.by_ref().take(*count).collect()))
+                        .collect()
+                }
+                batch => {
+                    let mut texts = Vec::new();
+                    let mut at = 0;
+                    for count in &counts {
+                        match recognizer.inference(&images[at..at + count]) {
+                            Ok(readings) if readings.len() == *count => {
+                                texts.push(Some(clean(readings)));
+                            }
+                            Ok(readings) => {
+                                tracing::warn!(
+                                    "{} texts for {} blocks; se salta esa página",
+                                    readings.len(),
+                                    count
+                                );
+                                texts.push(None);
+                            }
+                            Err(error) => {
+                                tracing::warn!(%error, "el OCR falló en una página; se sigue con las demás");
+                                texts.push(None);
+                            }
+                        }
+                        at += count;
+                    }
+                    if texts.iter().all(Option::is_none) {
+                        let readings = batch?;
+                        anyhow::bail!(
+                            "{} texts for {} blocks",
+                            readings.len(),
+                            images.len()
+                        );
+                    }
+                    texts
+                }
+            };
+            let mut read = blocks.into_iter().zip(before);
+            let texts: Vec<PageReadings> = counts
                 .into_iter()
-                .map(|reading| model::Reading {
-                    text: clean::clean(&reading.text),
-                    ..reading
+                .zip(texts)
+                .map(|(count, texts)| {
+                    let page: Vec<_> = read.by_ref().take(count).collect();
+                    texts.map(|texts| page.into_iter().zip(texts).collect())
                 })
-                .collect();
-            anyhow::ensure!(
-                texts.len() == images.len(),
-                "{} texts for {} blocks",
-                texts.len(),
-                images.len()
-            );
-            let mut read = blocks.into_iter().zip(before).zip(texts);
-            let texts: Vec<Vec<((LayerId, String), model::Reading)>> = counts
-                .into_iter()
-                .map(|count| read.by_ref().take(count).collect())
                 .collect();
             Ok((texts, recognizer.language()))
         })
         .await?;
     let name = model.to_string();
+    let mut failed = None;
+    let mut applied_any = false;
     for (member, texts) in members.iter().zip(texts) {
+        let Some(texts) = texts else { continue };
         let name = name.clone();
-        member
+        let applied = member
             .apply(Stage::Recognize, move |session| {
                 let project = session.project();
                 let mut ops = Vec::new();
@@ -156,7 +219,18 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
                 }
                 Ok(ops)
             })
-            .await?;
+            .await;
+        // A page that cannot take its readings does not stop the rest.
+        match applied {
+            Ok(()) => applied_any = true,
+            Err(error) => {
+                tracing::warn!(%error, "no se pudo aplicar el OCR de una página; se sigue con las demás");
+                failed.get_or_insert(error);
+            }
+        }
+    }
+    if !applied_any && let Some(error) = failed {
+        return Err(error);
     }
     Ok(())
 }
