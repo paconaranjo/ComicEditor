@@ -75,6 +75,27 @@ describe('picker order', () => {
     )
   })
 
+  it('lists a repeated reference once, however often the catalog repeats it', () => {
+    const repeated = [
+      model('copilot/gpt-4o', 'GPT-4o'),
+      model('copilot/gpt-4.1', 'GPT-4.1'),
+      model('copilot/gpt-4o', 'GPT-4o'),
+      model('copilot/gpt-4.1', 'GPT-4.1'),
+      model('copilot/claude-sonnet', 'Claude Sonnet'),
+    ]
+    const ordered = orderModels(repeated, ['copilot/gpt-4o'], 'es')
+    expect(ordered.map(({ model }) => model.reference)).toEqual([
+      'copilot/gpt-4o',
+      'copilot/claude-sonnet',
+      'copilot/gpt-4.1',
+    ])
+    expect(new Set(ordered.map(({ model }) => model.reference)).size).toBe(ordered.length)
+    expect(recommendedModels(repeated, 'es').map(({ reference }) => reference)).toEqual([
+      'copilot/claude-sonnet',
+      'copilot/gpt-4o',
+    ])
+  })
+
   it('has no recommended section without a target language', () => {
     const ordered = orderModels(catalog, [])
     expect(ordered.every(({ section }) => section === 'all')).toBe(true)
