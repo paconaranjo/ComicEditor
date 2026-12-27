@@ -9,7 +9,9 @@ import {
   Bold,
   ChevronDown,
   ChevronsLeftRight,
+  Expand,
   Italic,
+  MessageSquare,
   Pilcrow,
   RefreshCw,
   RemoveFormatting,
@@ -39,9 +41,17 @@ import {
   walkLayers,
 } from '@/lib/document'
 import { preview } from '@/lib/preview'
-import { readPage, send, useFonts, usePage, useProject } from '@/lib/queries'
+import { readPage, send, useFonts, usePage, usePreferences, useProject } from '@/lib/queries'
 import { savedPart } from '@/lib/savedStyles'
-import { previewStyle, setFit, setStyle, updateLettering, updateStyle } from '@/lib/scene'
+import {
+  previewStyle,
+  setCase,
+  setFit,
+  setRole,
+  setStyle,
+  updateLettering,
+  updateStyle,
+} from '@/lib/scene'
 import { useKeyboard, useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore, type CanvasTool } from '@/lib/store'
 import {
@@ -68,6 +78,7 @@ import {
   type Layer,
   type LayerId,
   type Orientation,
+  type Role,
   type Text,
   type TextStyle,
 } from '@koharu/ipc/protocol'
@@ -105,7 +116,13 @@ export function TypeBar() {
   const tool = useKoharuStore((state) => state.tool)
   const page = usePage().data
   const selectedIds = useKoharuStore((state) => state.selectedLayers)
-  const styles = useProject().data?.meta.styles
+  const project = useProject().data
+  const styles = project?.meta.styles
+  const glossary = project?.meta.glossary
+  // Ajustes → Etapas' reading order chooses the group of four: manga keeps
+  // direction, orientation, ruby and emphasis; western swaps in case, fit,
+  // hyphenation and block type. Unset is western, as the setting defaults.
+  const western = usePreferences().data?.pipeline?.detector?.reading_order !== 'manga'
   const availableFonts = useFonts().data
   const placed = useMemo(() => {
     if (!page) return []
@@ -231,6 +248,12 @@ export function TypeBar() {
   const direction: Direction = lettering?.direction ?? 'horizontal'
   // A text that sets none draws at the start, the scene's default, whichever way it runs.
   const align: Align = style.align ?? 'start'
+  const hyphenations = targets.map((layer) => letteringOf(layer)?.style?.hyphenation !== false)
+  const hyphenation = hyphenations.length > 0 && hyphenations.every(Boolean)
+  const mixedHyphenation = hyphenations.includes(true) && hyphenations.includes(false)
+  const blocks = editable.filter(isBlockLayer)
+  const roles = new Set(blocks.map((layer) => layer.role ?? 'text'))
+  const role: Role | null = roles.size === 1 ? [...roles][0] : null
 
   // The bar sits by the selection as the canvas lays it out, a point text's lines and the text
   // being typed included.
@@ -586,66 +609,145 @@ export function TypeBar() {
           />
         </div>
         <div className={cn(cell, 'w-26 grow')}>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Toggle
-                  size='sm'
-                  aria-label={t('inspector.vertical')}
-                  className={toggle}
-                  disabled={!paragraph}
-                  pressed={direction === 'vertical'}
-                  onPressedChange={(vertical) =>
-                    send(updateLettering, editable, {
-                      direction: vertical ? 'vertical' : 'horizontal',
-                    })
+          {western ? (
+            <>
+              {/* Western lettering is shouted or sentenced whole; the glossary's
+                own writing survives either. */}
+              <SampleMenu
+                label={t('inspector.case')}
+                values={CASES}
+                value={null}
+                unset='sentence'
+                disabled={Boolean(typing) || targets.length === 0}
+                name={(value) =>
+                  t(`inspector.${value === 'uppercase' ? 'uppercase' : 'sentenceCase'}`)
+                }
+                sample={(value) => (
+                  <span className='text-[9px] font-bold'>
+                    {value === 'uppercase' ? 'AA' : 'Aa'}
+                  </span>
+                )}
+                onPick={(mode) => send(setCase, editable, mode, glossary)}
+              />
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Toggle
+                      size='sm'
+                      aria-label={t('inspector.fitBalloon')}
+                      className={toggle}
+                      disabled={!fitted}
+                      pressed={autoFit}
+                      onPressedChange={(fit) => send(setFit, editable, fit ? 'best' : 'none')}
+                    />
                   }
-                />
-              }
-            >
-              {/* Columns of text read from the right, as vertical text sets. */}
-              <svg
-                aria-hidden='true'
-                viewBox='0 0 24 24'
-                fill='none'
-                stroke='currentColor'
-                strokeWidth={2}
-                strokeLinecap='round'
-                className='size-3.5'
-              >
-                <path d='M18 4v16M12 4v11M6 4v7' />
-              </svg>
-            </TooltipTrigger>
-            <TooltipContent>
-              {t('inspector.textDirection')}
-              <span className='ml-2 opacity-60'>{t(`inspector.${direction}`)}</span>
-            </TooltipContent>
-          </Tooltip>
-          {/* How the selected characters stand in a column, as Clip Studio Paint's TateChuYoko
+                >
+                  <Expand className='size-3.5' />
+                </TooltipTrigger>
+                <TooltipContent>{t('inspector.fitBalloon')}</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Toggle
+                      size='sm'
+                      aria-label={t('inspector.hyphenation')}
+                      className={toggle}
+                      disabled={!paragraph}
+                      pressed={hyphenation && !mixedHyphenation}
+                      onPressedChange={(allowed) => apply({ hyphenation: allowed })}
+                    />
+                  }
+                >
+                  <span className='text-[9px] leading-none font-bold'>
+                    ab-
+                    <br />
+                    cd
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>{t('inspector.hyphenation')}</TooltipContent>
+              </Tooltip>
+              <SampleMenu
+                label={t('inspector.blockType')}
+                values={ROLES}
+                value={role}
+                unset='text'
+                disabled={blocks.length === 0}
+                name={(value) => t(`layers.roles.${value}`)}
+                sample={() => <MessageSquare className='size-3.5' />}
+                onPick={(next) =>
+                  send(
+                    setRole,
+                    blocks.map((layer) => layer.id),
+                    next,
+                  )
+                }
+              />
+            </>
+          ) : (
+            <>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Toggle
+                      size='sm'
+                      aria-label={t('inspector.vertical')}
+                      className={toggle}
+                      disabled={!paragraph}
+                      pressed={direction === 'vertical'}
+                      onPressedChange={(vertical) =>
+                        send(updateLettering, editable, {
+                          direction: vertical ? 'vertical' : 'horizontal',
+                        })
+                      }
+                    />
+                  }
+                >
+                  {/* Columns of text read from the right, as vertical text sets. */}
+                  <svg
+                    aria-hidden='true'
+                    viewBox='0 0 24 24'
+                    fill='none'
+                    stroke='currentColor'
+                    strokeWidth={2}
+                    strokeLinecap='round'
+                    className='size-3.5'
+                  >
+                    <path d='M18 4v16M12 4v11M6 4v7' />
+                  </svg>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {t('inspector.textDirection')}
+                  <span className='ml-2 opacity-60'>{t(`inspector.${direction}`)}</span>
+                </TooltipContent>
+              </Tooltip>
+              {/* How the selected characters stand in a column, as Clip Studio Paint's TateChuYoko
             and CSS's text-orientation set them; horizontal text has no use for it. */}
-          <SampleMenu
-            label={t('inspector.orientation')}
-            values={ORIENTATIONS}
-            value={mixed.has('orientation') ? null : (chars.orientation ?? 'mixed')}
-            unset='mixed'
-            disabled={direction !== 'vertical'}
-            name={(value) =>
-              value === 'mixed' ? t('inspector.auto') : t(`inspector.orientations.${value}`)
-            }
-            sample={(value, compact) => <OrientationSample value={value} compact={compact} />}
-            onPick={(orientation) => applyChars({ orientation })}
-          />
-          <RubyField typing={typing} />
-          {/* The mark beside each selected character, as InDesign's Kenten lists them. */}
-          <SampleMenu
-            label={t('inspector.emphasis')}
-            values={EMPHASES}
-            value={mixed.has('emphasis') ? null : (chars.emphasis ?? 'none')}
-            unset='none'
-            name={(value) => t(`inspector.emphasisMarks.${value}`)}
-            sample={(value, compact) => <EmphasisSample value={value} compact={compact} />}
-            onPick={(emphasis) => applyChars({ emphasis })}
-          />
+              <SampleMenu
+                label={t('inspector.orientation')}
+                values={ORIENTATIONS}
+                value={mixed.has('orientation') ? null : (chars.orientation ?? 'mixed')}
+                unset='mixed'
+                disabled={direction !== 'vertical'}
+                name={(value) =>
+                  value === 'mixed' ? t('inspector.auto') : t(`inspector.orientations.${value}`)
+                }
+                sample={(value, compact) => <OrientationSample value={value} compact={compact} />}
+                onPick={(orientation) => applyChars({ orientation })}
+              />
+              <RubyField typing={typing} />
+              {/* The mark beside each selected character, as InDesign's Kenten lists them. */}
+              <SampleMenu
+                label={t('inspector.emphasis')}
+                values={EMPHASES}
+                value={mixed.has('emphasis') ? null : (chars.emphasis ?? 'none')}
+                unset='none'
+                name={(value) => t(`inspector.emphasisMarks.${value}`)}
+                sample={(value, compact) => <EmphasisSample value={value} compact={compact} />}
+                onPick={(emphasis) => applyChars({ emphasis })}
+              />
+            </>
+          )}
         </div>
         <div role='group' aria-label={t('inspector.alignment')} className={cn(cell, 'w-16.5 grow')}>
           {(
@@ -730,6 +832,8 @@ const CHAR_KEYS: CharKey[] = [
   'tracking',
 ]
 
+const CASES: ('uppercase' | 'sentence')[] = ['uppercase', 'sentence']
+const ROLES: Role[] = ['text', 'narration', 'sfx']
 const ORIENTATIONS: Orientation[] = ['mixed', 'upright', 'sideways', 'tate_chu_yoko']
 /** CSS's marks in its order, each filled and then open. */
 const EMPHASES: Emphasis[] = [

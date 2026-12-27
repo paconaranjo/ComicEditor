@@ -277,9 +277,11 @@
     "alignTop": "Üste hizala",
     "alignment": "Hizalama",
     "auto": "Otomatik",
+    "blockType": "Block type",
     "border": "Kenarlık",
     "borderColor": "Kenarlık rengi",
     "borderWidth": "Kenarlık genişliği",
+    "case": "Uppercase / Sentence case",
     "chooseBorderWidth": "Kenarlık genişliğini seç",
     "chooseFontSize": "Yazı tipi boyutunu seç",
     "chooseLeading": "Satır aralığını seç",
@@ -298,6 +300,7 @@
       "sesame": "Susam",
       "triangle": "Üçgen"
     },
+    "fitBalloon": "Fit to balloon",
     "font": "Yazı tipi",
     "fontSize": "Yazı tipi boyutu",
     "fontStyles": {
@@ -309,6 +312,7 @@
     },
     "fontWeight": "Yazı tipi kalınlığı",
     "horizontal": "Yatay",
+    "hyphenation": "Hyphenation",
     "leading": "Satır aralığı (%)",
     "opacity": "Opaklık",
     "orientation": "Karakter yönü",
@@ -320,6 +324,7 @@
     "removeRuby": "Ruby kaldır",
     "ruby": "Ruby",
     "selectPage": "Katmanlarını incelemek için bir sayfa seçin.",
+    "sentenceCase": "Sentence case",
     "source": "Kaynak metin",
     "text": "Metin",
     "textColor": "Metin rengi",
@@ -327,6 +332,7 @@
     "tracking": "Harf aralığı (1/1000 em)",
     "translation": "Çeviri",
     "type": "Tipografi",
+    "uppercase": "Uppercase",
     "vertical": "Dikey"
   },
   "layers": {

@@ -277,9 +277,11 @@
     "alignTop": "Căn trên",
     "alignment": "Căn chỉnh",
     "auto": "Tự động",
+    "blockType": "Block type",
     "border": "Viền chữ",
     "borderColor": "Màu viền",
     "borderWidth": "Độ dày viền",
+    "case": "Uppercase / Sentence case",
     "chooseBorderWidth": "Chọn độ dày viền",
     "chooseFontSize": "Chọn cỡ chữ",
     "chooseLeading": "Chọn khoảng cách dòng",
@@ -298,6 +300,7 @@
       "sesame": "Hạt mè đặc",
       "triangle": "Tam giác đặc"
     },
+    "fitBalloon": "Fit to balloon",
     "font": "Phông chữ",
     "fontSize": "Cỡ chữ",
     "fontStyles": {
@@ -309,6 +312,7 @@
     },
     "fontWeight": "Độ đậm",
     "horizontal": "Ngang",
+    "hyphenation": "Hyphenation",
     "leading": "Khoảng cách dòng (%)",
     "opacity": "Độ mờ đục",
     "orientation": "Hướng ký tự",
@@ -320,6 +324,7 @@
     "removeRuby": "Xóa chữ chú âm",
     "ruby": "Chữ chú âm",
     "selectPage": "Chọn một trang để xem các lớp.",
+    "sentenceCase": "Sentence case",
     "source": "Văn bản gốc",
     "text": "Văn bản",
     "textColor": "Màu chữ",
@@ -327,6 +332,7 @@
     "tracking": "Giãn chữ (1/1000 em)",
     "translation": "Bản dịch",
     "type": "Kiểu chữ",
+    "uppercase": "Uppercase",
     "vertical": "Dọc"
   },
   "layers": {

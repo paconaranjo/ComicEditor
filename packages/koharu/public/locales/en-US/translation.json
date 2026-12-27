@@ -277,9 +277,11 @@
     "alignTop": "Align top",
     "alignment": "Alignment",
     "auto": "Auto",
+    "blockType": "Block type",
     "border": "Border",
     "borderColor": "Border color",
     "borderWidth": "Border width",
+    "case": "Uppercase / Sentence case",
     "chooseBorderWidth": "Choose border width",
     "chooseFontSize": "Choose font size",
     "chooseLeading": "Choose leading",
@@ -298,6 +300,7 @@
       "sesame": "Sesame",
       "triangle": "Triangle"
     },
+    "fitBalloon": "Fit to balloon",
     "font": "Font",
     "fontSize": "Font size",
     "fontStyles": {
@@ -309,6 +312,7 @@
     },
     "fontWeight": "Font weight",
     "horizontal": "Horizontal",
+    "hyphenation": "Hyphenation",
     "leading": "Leading (%)",
     "opacity": "Opacity",
     "orientation": "Character orientation",
@@ -320,6 +324,7 @@
     "removeRuby": "Remove ruby",
     "ruby": "Ruby",
     "selectPage": "Select a page to inspect its layers.",
+    "sentenceCase": "Sentence case",
     "source": "Source text",
     "text": "Text",
     "textColor": "Text color",
@@ -327,6 +332,7 @@
     "tracking": "Tracking (1/1000 em)",
     "translation": "Translation",
     "type": "Type",
+    "uppercase": "Uppercase",
     "vertical": "Vertical"
   },
   "layers": {

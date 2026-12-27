@@ -277,9 +277,11 @@
     "alignTop": "Alinhar em cima",
     "alignment": "Alinhamento",
     "auto": "Automático",
+    "blockType": "Block type",
     "border": "Contorno",
     "borderColor": "Cor do contorno",
     "borderWidth": "Largura do contorno",
+    "case": "Uppercase / Sentence case",
     "chooseBorderWidth": "Escolher largura do contorno",
     "chooseFontSize": "Escolher tamanho da fonte",
     "chooseLeading": "Escolher entrelinha",
@@ -298,6 +300,7 @@
       "sesame": "Gergelim",
       "triangle": "Triângulo"
     },
+    "fitBalloon": "Fit to balloon",
     "font": "Fonte",
     "fontSize": "Tamanho da fonte",
     "fontStyles": {
@@ -309,6 +312,7 @@
     },
     "fontWeight": "Peso da fonte",
     "horizontal": "Horizontal",
+    "hyphenation": "Hyphenation",
     "leading": "Entrelinha (%)",
     "opacity": "Opacidade",
     "orientation": "Orientação dos caracteres",
@@ -320,6 +324,7 @@
     "removeRuby": "Remover ruby",
     "ruby": "Ruby",
     "selectPage": "Selecione uma página para inspecionar suas camadas.",
+    "sentenceCase": "Sentence case",
     "source": "Texto original",
     "text": "Texto",
     "textColor": "Cor do texto",
@@ -327,6 +332,7 @@
     "tracking": "Tracking (1/1000 em)",
     "translation": "Tradução",
     "type": "Tipografia",
+    "uppercase": "Uppercase",
     "vertical": "Vertical"
   },
   "layers": {

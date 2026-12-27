@@ -277,9 +277,11 @@
     "alignTop": "顶端对齐",
     "alignment": "对齐",
     "auto": "自动",
+    "blockType": "Block type",
     "border": "描边",
     "borderColor": "描边颜色",
     "borderWidth": "描边宽度",
+    "case": "Uppercase / Sentence case",
     "chooseBorderWidth": "选描边宽度",
     "chooseFontSize": "选字体大小",
     "chooseLeading": "选行距",
@@ -298,6 +300,7 @@
       "sesame": "实心芝麻点",
       "triangle": "实心三角"
     },
+    "fitBalloon": "Fit to balloon",
     "font": "字体",
     "fontSize": "字体大小",
     "fontStyles": {
@@ -309,6 +312,7 @@
     },
     "fontWeight": "字体粗细",
     "horizontal": "横排",
+    "hyphenation": "Hyphenation",
     "leading": "行距 (%)",
     "opacity": "不透明度",
     "orientation": "字符朝向",
@@ -320,6 +324,7 @@
     "removeRuby": "删脱注音",
     "ruby": "注音",
     "selectPage": "先选一页，再看箇页个图层。",
+    "sentenceCase": "Sentence case",
     "source": "原文",
     "text": "文本",
     "textColor": "文本颜色",
@@ -327,6 +332,7 @@
     "tracking": "字距 (1/1000 em)",
     "translation": "译文",
     "type": "排版",
+    "uppercase": "Uppercase",
     "vertical": "竖排"
   },
   "layers": {
