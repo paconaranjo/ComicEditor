@@ -910,6 +910,9 @@ function ReadingNumber({
   )
 }
 
+/** Which of a block's fields the cross-check reads again with the other model. */
+type ContrastField = 'source' | 'translation'
+
 /** A text as plain text between fine lines, no card around it: its number,
  * state and kind on one line, the source small and dimmed under it and the
  * translation leading. Highlighted while its layer, or one of a block's
@@ -967,6 +970,24 @@ function StoryText({
   const committed = isBlockLayer(layer) ? plainText(layer.translation) : ''
   const [draft, setDraft] = useState<{ base: string; text: string } | null>(null)
   const translation = draft && draft.base === committed ? draft.text : committed
+  // The field the cross-check button acts on: the one last focused in this
+  // block, or before either was, the source while its OCR is being reviewed
+  // and the translation otherwise. Its answer waits under that field until
+  // it is used or left; nothing is written before then. A failure toasts
+  // as every mutation's does.
+  const [focusedField, setFocusedField] = useState<ContrastField | null>(null)
+  const contrastField = focusedField ?? (reviewing ? 'source' : 'translation')
+  const [contrast, setContrast] = useState<{
+    field: ContrastField
+    current: string
+    other: string
+  } | null>(null)
+  const contrastRun = useMutation({
+    mutationFn: ({ field }: { field: ContrastField; current: string }) =>
+      commands.contrastBlock(page, layer.id, field),
+    onMutate: () => setContrast(null),
+    onSuccess: (other, { field, current }) => setContrast({ field, current, other }),
+  })
 
   const focus = () => {
     const { selectedLayers, selectLayers } = useKoharuStore.getState()
@@ -1008,6 +1029,21 @@ function StoryText({
     '-mx-1.5 min-h-6 w-[calc(100%+0.75rem)] max-w-none min-w-0 resize-none overflow-hidden rounded-md border-transparent bg-transparent px-1.5 py-0.5 shadow-none hover:bg-accent/50 focus:bg-accent/50 focus:shadow-[inset_0_0_0_1px_var(--border)] focus-visible:border-transparent focus-visible:ring-0 disabled:bg-transparent dark:bg-transparent dark:hover:bg-accent/50 dark:focus:bg-accent/50 dark:disabled:bg-transparent'
   const secondary =
     'pointer-events-none size-6 rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-data-[selected=true]:pointer-events-auto group-data-[selected=true]:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 hover:text-foreground focus-visible:opacity-100'
+  // The cross-check's answer under the field it read; using it is the only
+  // moment it writes, leaving it closes without touching the field.
+  const contrastResult = (field: ContrastField) =>
+    contrast?.field === field ? (
+      <ContrastResult
+        current={contrast.current}
+        other={contrast.other}
+        locked={locked}
+        onUse={() => {
+          send(field === 'source' ? setSourceText : setText, layer.id, contrast.other)
+          setContrast(null)
+        }}
+        onKeep={() => setContrast(null)}
+      />
+    ) : null
   return (
     <div
       data-selected={selected}
@@ -1153,8 +1189,10 @@ function StoryText({
             disabled={locked}
             className={`${field} text-[11px] leading-4 text-muted-foreground md:text-[11px]`}
             value={plainText(layer.source)}
+            onFocus={() => setFocusedField('source')}
             onCommit={(text) => send(setSourceText, layer.id, text)}
           />
+          {contrastResult('source')}
           {reviewing && selected && (
             <OcrCorrections layer={layer.id} source={plainText(layer.source)} locked={locked} />
           )}
@@ -1194,9 +1232,11 @@ function StoryText({
             disabled={locked}
             className={`${field} text-[13px] leading-5 font-medium text-foreground italic placeholder:opacity-70 md:text-[13px]`}
             value={committed}
+            onFocus={() => setFocusedField('translation')}
             onDraftChange={(text) => setDraft({ base: committed, text })}
             onCommit={(text) => send(setText, layer.id, text)}
           />
+          {contrastResult('translation')}
           {(layer.alternatives ?? []).map((alternative) => (
             <div
               key={alternative}
@@ -1293,6 +1333,31 @@ function StoryText({
               <Plus className='size-3' />
               {t('story.review.keepAlternative')}
             </Button>
+            <Button
+              type='button'
+              variant='ghost'
+              size='xs'
+              className='h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-primary'
+              aria-label={t(
+                contrastField === 'source'
+                  ? 'story.contrast.buttonSource'
+                  : 'story.contrast.buttonTranslation',
+              )}
+              title={t(
+                contrastField === 'source'
+                  ? 'story.contrast.buttonSource'
+                  : 'story.contrast.buttonTranslation',
+              )}
+              disabled={locked || contrastRun.isPending}
+              onClick={() =>
+                contrastRun.mutate({
+                  field: contrastField,
+                  current: contrastField === 'source' ? plainText(layer.source) : translation,
+                })
+              }
+            >
+              {t(contrastRun.isPending ? 'story.contrast.checking' : 'story.contrast.button')}
+            </Button>
             {issues
               .filter((issue) => !hiddenLabels.includes(`issue.${issue}`))
               .map((issue) => (
@@ -1320,6 +1385,75 @@ function StoryText({
           onCommit={(text) => send(setText, layer.id, text)}
         />
       )}
+    </div>
+  )
+}
+
+/** The cross-check's answer under its field: the field's own text and the
+ * other model's, whether they agree, and the choice between them. */
+function ContrastResult({
+  current,
+  other,
+  locked,
+  onUse,
+  onKeep,
+}: {
+  current: string
+  other: string
+  locked: boolean
+  onUse: () => void
+  onKeep: () => void
+}) {
+  const { t } = useTranslation()
+  const matches = current.trim() === other.trim()
+  const rows = [
+    [t('story.contrast.current'), current],
+    [t('story.contrast.other'), other],
+  ] as const
+  return (
+    <div className='mt-1 ml-0.5 rounded-r-md border-l-2 border-dotted border-muted-foreground/40 py-1 pr-1 pl-2.5'>
+      {rows.map(([label, text]) => (
+        <div key={label} className='flex items-baseline gap-2 py-0.5'>
+          <span className='w-12 shrink-0 text-[8px] font-semibold tracking-[0.14em] text-muted-foreground/80 uppercase'>
+            {label}
+          </span>
+          <span className='min-w-0 flex-1 text-[11px] leading-4 wrap-anywhere text-foreground'>
+            {text.trim() ? text : t('story.contrast.empty')}
+          </span>
+        </div>
+      ))}
+      <div className='mt-0.5 flex flex-wrap items-center gap-1'>
+        <span
+          className={cn(
+            'text-[10px] font-medium',
+            matches
+              ? 'text-emerald-700 dark:text-emerald-300'
+              : 'text-amber-700 dark:text-amber-300',
+          )}
+        >
+          {t(matches ? 'story.contrast.matches' : 'story.contrast.differs')}
+        </span>
+        <span className='flex-1' />
+        <Button
+          type='button'
+          variant='ghost'
+          size='xs'
+          className='h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-primary'
+          disabled={locked || matches}
+          onClick={onUse}
+        >
+          {t('story.contrast.use')}
+        </Button>
+        <Button
+          type='button'
+          variant='ghost'
+          size='xs'
+          className='h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-foreground'
+          onClick={onKeep}
+        >
+          {t('story.contrast.keep')}
+        </Button>
+      </div>
     </div>
   )
 }

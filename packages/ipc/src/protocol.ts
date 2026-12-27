@@ -1352,6 +1352,12 @@ export type Recognizer =
 
 export type RecognizerConfig = {
   model?: Recognizer
+  /**
+   *  Hand-added ahead of the backend: the recognizer the story panel's
+   *  cross-check reads a block's source with, beside `model`. Regeneration
+   *  replaces this once the backend declares it.
+   */
+  contrast?: Recognizer
 }
 
 /**  A pixel rectangle, for pixel writes and reads. */
@@ -1719,6 +1725,13 @@ export type Transform = [[number, number, number], [number, number, number]]
 export type TranslatorConfig = {
   /**  A `vendor/model` reference, as koharu-llm connects one. */
   model?: string
+  /**
+   *  Hand-added ahead of the backend: a `vendor/model` reference for the
+   *  translator the story panel's cross-check translates a block with,
+   *  beside `model`. Regeneration replaces this once the backend declares
+   *  it.
+   */
+  contrast?: string
   /**  A language CLDR names in English. */
   target?: string
   /**
@@ -1844,6 +1857,11 @@ export const commands = {
   getBlockCrop: (page: PageId, block: LayerId) =>
     runner('get_block_crop', (options) =>
       invoke<ArrayBuffer>('get_block_crop', { page, block }, options),
+    ),
+  /** Hand-added ahead of the backend: reads or translates one block again with the cross-check model its stage's settings name, answering the other model's text for the story panel to set beside the field's own; nothing is written. Regeneration replaces this once the backend declares it. */
+  contrastBlock: (page: PageId, block: LayerId, field: 'source' | 'translation') =>
+    runner('contrast_block', (options) =>
+      invoke<string>('contrast_block', { page, block, field }, options),
     ),
   /** Runs `stages` on `target`; each run's events go out as `pipeline`. */
   runPipeline: (target: Target, stages: Stage[]) =>

@@ -6,12 +6,12 @@ use std::{
     time::Duration,
 };
 
-use koharu_scene::{ProjectId, Session};
+use koharu_scene::{LayerId, PageId, ProjectId, Session};
 use parking_lot::{Mutex, RwLock};
 use tokio::sync::{broadcast, mpsc};
 
 use crate::{
-    Error, Event, PipelineConfig, Request, Result, RunId,
+    ContrastField, Error, Event, PipelineConfig, Request, Result, RunId,
     event::Events,
     scheduler::{Command, Plan, Run, Scheduler},
 };
@@ -75,6 +75,29 @@ impl Pipeline {
         let run = Run::new(id, session, project.id(), config, plan, &request.stages);
         self.send(Command::Run(run));
         Ok(id)
+    }
+
+    /// One block read again with the contrast model settings name for
+    /// `field`, returned and never written: the reviewer uses it only
+    /// by their own click.
+    pub async fn contrast(
+        &self,
+        session: Arc<Mutex<Session>>,
+        page: PageId,
+        block: LayerId,
+        field: ContrastField,
+    ) -> anyhow::Result<String> {
+        let project = session.lock().project().id();
+        let (reply, answer) = tokio::sync::oneshot::channel();
+        self.send(Command::Contrast {
+            session,
+            project,
+            page,
+            block,
+            field,
+            reply,
+        });
+        answer.await?
     }
 
     /// What `run` told so far, its events in order, once it ended or `wait`

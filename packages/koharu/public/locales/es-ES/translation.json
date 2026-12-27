@@ -640,6 +640,9 @@
     "pipeline": {
       "advanced": "Avanzado",
       "description": "Elige los modelos y opciones usados para procesar cada página.",
+      "contrastModel": "Modelo para contrastar",
+      "contrastRecognizerDescription": "Lee de nuevo el texto original de un bloque desde el guion, para ponerlo junto al actual.",
+      "contrastTranslatorDescription": "Traduce de nuevo un bloque desde el guion, para ponerlo junto a la traducción actual.",
       "model": "Modelo",
       "modelLabel": "Modelo de {{stage}}",
       "options": {
@@ -898,6 +901,19 @@
     },
     "title": "Guion",
     "translate": "Traducir {{name}}",
+    "contrast": {
+      "button": "Contrastar",
+      "buttonSource": "Contrastar el texto original",
+      "buttonTranslation": "Contrastar la traducción",
+      "checking": "Contrastando…",
+      "current": "Actual",
+      "other": "Otro",
+      "matches": "Coinciden",
+      "differs": "Difieren",
+      "use": "Usar esta",
+      "keep": "Dejar",
+      "empty": "(vacío)"
+    },
     "review": {
       "approve": "Aprobar",
       "approved": "Aprobado",

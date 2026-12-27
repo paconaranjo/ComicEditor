@@ -12,20 +12,25 @@ use std::{
     time::Duration,
 };
 
-use koharu_scene::{PageId, ProjectId};
+use std::sync::atomic::AtomicBool;
+
+use koharu_scene::{LayerId, PageId, ProjectId, Session};
+use parking_lot::Mutex;
 use parking_lot::RwLock;
 use petgraph::{Direction::Incoming, stable_graph::NodeIndex};
+use tokio::sync::oneshot;
 use tokio::{
     runtime::Handle,
     sync::{OwnedSemaphorePermit, Semaphore, mpsc},
     task::{self, JoinError, JoinSet},
     time::{self, Instant},
 };
+use tokio_util::sync::CancellationToken;
 
 use self::run::Job;
 pub(crate) use self::run::{Plan, Run};
 use crate::{
-    Event, Outcome, PipelineConfig, RunId, Stage,
+    ContrastField, Event, Outcome, PipelineConfig, RunId, Stage,
     event::Events,
     gpu::{Gpu, Key, Turn},
     stages::{self, Failed, Inputs, Member, Task, translate::Conversations},
@@ -44,6 +49,16 @@ const KEEP: Duration = Duration::from_secs(5 * 60);
 
 pub(crate) enum Command {
     Run(Run),
+    /// One block read again with the contrast model; the reading goes
+    /// back on `reply` and is never written.
+    Contrast {
+        session: Arc<Mutex<Session>>,
+        project: ProjectId,
+        page: PageId,
+        block: LayerId,
+        field: ContrastField,
+        reply: oneshot::Sender<anyhow::Result<String>>,
+    },
     Stop,
     Unload,
     /// The settings changed: unload what nothing uses now.
@@ -159,6 +174,14 @@ impl Scheduler {
                 outcome: Outcome::Done,
             }),
             Command::Run(run) => self.runs.push(run),
+            Command::Contrast {
+                session,
+                project,
+                page,
+                block,
+                field,
+                reply,
+            } => self.contrast(session, project, page, block, field, reply),
             Command::Stop => {
                 // Each task's call waiting for the GPU is dropped unrun.
                 for run in std::mem::take(&mut self.runs) {
@@ -176,6 +199,59 @@ impl Scheduler {
             Command::Settle => self.settle(),
             Command::Close(project) => self.conversations.close(project),
         }
+    }
+
+    fn contrast(
+        &mut self,
+        session: Arc<Mutex<Session>>,
+        project: ProjectId,
+        page: PageId,
+        block: LayerId,
+        field: ContrastField,
+        reply: oneshot::Sender<anyhow::Result<String>>,
+    ) {
+        let conversation = match field {
+            ContrastField::Translation => match self.conversations.lock(project) {
+                Some(guard) => Some(guard),
+                None => {
+                    let _ = reply.send(Err(anyhow::anyhow!(
+                        "a translation is running; contrast when it ends"
+                    )));
+                    return;
+                }
+            },
+            ContrastField::Source => None,
+        };
+        let stage = match field {
+            ContrastField::Source => Stage::Recognize,
+            ContrastField::Translation => Stage::Translate,
+        };
+        let task = Task {
+            stage,
+            members: vec![Member {
+                run: RunId(u64::MAX),
+                job: NodeIndex::new(0),
+                page,
+                index: 0,
+                blocks: Some(Arc::from([block])),
+                session,
+                cancel: CancellationToken::new(),
+                started: Arc::new(AtomicBool::new(true)),
+            }],
+            priority: Priority {
+                mode: Mode::Interactive,
+                run: RunId(u64::MAX),
+                page: 0,
+                stage,
+            },
+            gpu: self.gpu.clone(),
+            events: self.events.clone(),
+        };
+        let config = self.config.read().clone();
+        tokio::spawn(async move {
+            let result = stages::contrast(task, &config, field, conversation).await;
+            let _ = reply.send(result);
+        });
     }
 
     fn done(&mut self, joined: Result<(task::Id, anyhow::Result<()>), JoinError>) {

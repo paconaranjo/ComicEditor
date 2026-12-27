@@ -63,6 +63,10 @@ pub struct TranslatorConfig {
     #[serde(with = "koharu_llm::reasoning")]
     #[specta(type = Option<String>)]
     pub reasoning: Option<Reasoning>,
+    /// The model Contrastar translates one block with, chosen in
+    /// settings; the main one when unset. Its translation is only
+    /// shown: nothing is written until the reviewer uses it.
+    pub contrast: Option<String>,
 }
 
 impl Default for TranslatorConfig {
@@ -76,6 +80,7 @@ impl Default for TranslatorConfig {
             instructions: String::new(),
             vision: false,
             reasoning: None,
+            contrast: None,
         }
     }
 }
@@ -612,6 +617,70 @@ pub(crate) async fn translate(
             Ok(written(&session.project(), translated, &translator))
         })
         .await
+}
+
+/// One block translated with the contrast model, returned and never
+/// written: the reviewer compares it with the translation as it stands
+/// and uses it only by their own click. The page's history and glossary
+/// go with it, as in a run, so the comparison is fair.
+pub(crate) async fn contrast(
+    task: &Task,
+    config: &PipelineConfig,
+    conversation: &mut Conversation,
+) -> Result<String> {
+    let member = &task.members[0];
+    let mut translator = config.translator.clone();
+    if let Some(model) = translator
+        .contrast
+        .take()
+        .filter(|model| !model.trim().is_empty())
+    {
+        translator.model = model;
+    }
+    let mut contrast_config = config.clone();
+    contrast_config.translator = translator.clone();
+    let (read, vision, target) = (member.clone(), translator.vision, translator.target.clone());
+    let page = tokio::task::spawn_blocking(move || page(&read, vision, &target)).await??;
+    let Some(page) = page else {
+        anyhow::bail!("the block has no source text");
+    };
+    if let Some(known) = page
+        .texts
+        .first()
+        .and_then(|text| exact(&page.glossary, text).or_else(|| memory_exact(&page.memory, text)))
+    {
+        return Ok(apply_corrections(
+            &known,
+            &page.corrections,
+            CorrectionField::Translation,
+        ));
+    }
+    let model = match key(Stage::Translate, &contrast_config) {
+        Some(key) => {
+            let (reference, images) = (translator.model.clone(), translator.vision);
+            task.inference(&[member], move |models| {
+                let model = models.get(&key, |_| model::load(&reference, images))?;
+                Ok(DynModel::clone(model))
+            })
+            .await?
+        }
+        None => conversation.hosted(&translator).await?,
+    };
+    let system = system(&translator, &page.glossary, &page.memory, &page.texts)?;
+    let turn = Turn::new(
+        system,
+        target_lang(&translator.target),
+        &page.texts,
+        page.image.as_deref(),
+        translator.reasoning,
+    );
+    let answer = turn.take(conversation, &page.history, &model).await?;
+    let text = answer.into_iter().next().unwrap_or_default();
+    Ok(apply_corrections(
+        &spanish_marks(&translator.target, &text),
+        &page.corrections,
+        CorrectionField::Translation,
+    ))
 }
 
 /// The page's texts the task works on, the page itself when the model sees

@@ -640,6 +640,9 @@
     "pipeline": {
       "advanced": "詳細設定",
       "description": "各ページの処理に使用するモデルとオプションを選択します。",
+      "contrastModel": "Cross-check model",
+      "contrastRecognizerDescription": "Reads a block’s source text again from the story panel, to set beside the current one.",
+      "contrastTranslatorDescription": "Translates a block again from the story panel, to set beside the current translation.",
       "model": "モデル",
       "modelLabel": "{{stage}}モデル",
       "options": {
@@ -898,6 +901,19 @@
     },
     "title": "ストーリー",
     "translate": "{{name}}を翻訳",
+    "contrast": {
+      "button": "Cross-check",
+      "buttonSource": "Cross-check the source text",
+      "buttonTranslation": "Cross-check the translation",
+      "checking": "Cross-checking…",
+      "current": "Current",
+      "other": "Other",
+      "matches": "They match",
+      "differs": "They differ",
+      "use": "Use this",
+      "keep": "Keep",
+      "empty": "(empty)"
+    },
     "review": {
       "approve": "承認",
       "approved": "承認済み",

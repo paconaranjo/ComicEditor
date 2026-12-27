@@ -640,6 +640,9 @@
     "pipeline": {
       "advanced": "고급",
       "description": "각 페이지 처리에 사용할 모델과 옵션을 선택합니다.",
+      "contrastModel": "Cross-check model",
+      "contrastRecognizerDescription": "Reads a block’s source text again from the story panel, to set beside the current one.",
+      "contrastTranslatorDescription": "Translates a block again from the story panel, to set beside the current translation.",
       "model": "모델",
       "modelLabel": "{{stage}} 모델",
       "options": {
@@ -898,6 +901,19 @@
     },
     "title": "스토리",
     "translate": "{{name}} 번역",
+    "contrast": {
+      "button": "Cross-check",
+      "buttonSource": "Cross-check the source text",
+      "buttonTranslation": "Cross-check the translation",
+      "checking": "Cross-checking…",
+      "current": "Current",
+      "other": "Other",
+      "matches": "They match",
+      "differs": "They differ",
+      "use": "Use this",
+      "keep": "Keep",
+      "empty": "(empty)"
+    },
     "review": {
       "approve": "승인",
       "approved": "승인됨",

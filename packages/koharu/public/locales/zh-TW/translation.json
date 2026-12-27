@@ -640,6 +640,9 @@
     "pipeline": {
       "advanced": "進階",
       "description": "選擇用於處理每個頁面的模型和選項。",
+      "contrastModel": "Cross-check model",
+      "contrastRecognizerDescription": "Reads a block’s source text again from the story panel, to set beside the current one.",
+      "contrastTranslatorDescription": "Translates a block again from the story panel, to set beside the current translation.",
       "model": "模型",
       "modelLabel": "{{stage}}模型",
       "options": {
@@ -898,6 +901,19 @@
     },
     "title": "故事",
     "translate": "翻譯 {{name}}",
+    "contrast": {
+      "button": "Cross-check",
+      "buttonSource": "Cross-check the source text",
+      "buttonTranslation": "Cross-check the translation",
+      "checking": "Cross-checking…",
+      "current": "Current",
+      "other": "Other",
+      "matches": "They match",
+      "differs": "They differ",
+      "use": "Use this",
+      "keep": "Keep",
+      "empty": "(empty)"
+    },
     "review": {
       "approve": "核准",
       "approved": "已核准",

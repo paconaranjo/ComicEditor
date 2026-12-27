@@ -640,6 +640,9 @@
     "pipeline": {
       "advanced": "Avancé",
       "description": "Choisissez les modèles et les options utilisés pour traiter chaque page.",
+      "contrastModel": "Modèle de comparaison",
+      "contrastRecognizerDescription": "Relit le texte source d’un bloc dans le panneau Histoire, pour le mettre à côté de l’actuel.",
+      "contrastTranslatorDescription": "Retraduit un bloc dans le panneau Histoire, pour le mettre à côté de la traduction actuelle.",
       "model": "Modèle",
       "modelLabel": "Modèle de {{stage}}",
       "options": {
@@ -898,6 +901,19 @@
     },
     "title": "Histoire",
     "translate": "Traduire {{name}}",
+    "contrast": {
+      "button": "Comparer",
+      "buttonSource": "Comparer le texte source",
+      "buttonTranslation": "Comparer la traduction",
+      "checking": "Comparaison…",
+      "current": "Actuel",
+      "other": "Autre",
+      "matches": "Ils concordent",
+      "differs": "Ils diffèrent",
+      "use": "Utiliser celle-ci",
+      "keep": "Garder",
+      "empty": "(vide)"
+    },
     "review": {
       "approve": "Approuver",
       "approved": "Approuvé",

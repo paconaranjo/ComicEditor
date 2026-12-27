@@ -39,7 +39,8 @@ type StageName = 'detect' | 'recognize' | 'inpaint' | 'translate'
 /** The `[pipeline]` stages in the order they run, a section each with its model first: the
  * detector with whether it keeps onomatopoeia, style detection, and its mask dilation and lettering
  * thresholds under Advanced, the recognizer, the inpainter with its prompt, and the translator with
- * its options. */
+ * its options. The recognizer and the translator each name a second model beside their own, the
+ * one the story panel cross-checks a block's field with. */
 export function PipelinePreferences({
   value,
   models,
@@ -51,6 +52,7 @@ export function PipelinePreferences({
 }) {
   const { t } = useTranslation()
   const detector = value.detector ?? {}
+  const recognizer = value.recognizer ?? {}
   const inpainter = value.inpainter ?? {}
   const translator = value.translator ?? {}
 
@@ -184,12 +186,30 @@ export function PipelinePreferences({
         model={
           <ModelSelect
             stage='recognize'
-            value={value.recognizer?.model ?? 'rapid-ocr'}
+            value={recognizer.model ?? 'rapid-ocr'}
             names={recognizers}
-            onChange={(model: Recognizer) => onChange({ ...value, recognizer: { model } })}
+            onChange={(model: Recognizer) =>
+              onChange({ ...value, recognizer: { ...recognizer, model } })
+            }
           />
         }
-      />
+      >
+        <PreferenceRow
+          title={t('settings.pipeline.contrastModel')}
+          description={t('settings.pipeline.contrastRecognizerDescription')}
+        >
+          <ModelSelect
+            stage='recognize'
+            value={recognizer.contrast ?? null}
+            names={recognizers}
+            label={t('settings.pipeline.contrastModel')}
+            placeholder={t('inference.noModel')}
+            onChange={(contrast: Recognizer) =>
+              onChange({ ...value, recognizer: { ...recognizer, contrast } })
+            }
+          />
+        </PreferenceRow>
+      </Stage>
       <Stage
         stage='inpaint'
         model={
@@ -229,6 +249,18 @@ export function PipelinePreferences({
           />
         }
       >
+        <PreferenceRow
+          title={t('settings.pipeline.contrastModel')}
+          description={t('settings.pipeline.contrastTranslatorDescription')}
+        >
+          <TranslatorModel
+            value={translator.contrast ?? ''}
+            models={models}
+            targetLanguage={translator.target ?? 'es'}
+            label={t('settings.pipeline.contrastModel')}
+            onChange={(contrast) => onChange({ ...value, translator: { ...translator, contrast } })}
+          />
+        </PreferenceRow>
         <TranslatorOptions
           value={translator}
           onChange={(next) => onChange({ ...value, translator: next })}
@@ -261,16 +293,21 @@ function Stage({
 }
 
 /** A stage's model from its short list, the starred favorites first under their heading, as the
- * translator's picker orders its own. A row's star favorites it without picking it. */
+ * translator's picker orders its own. A row's star favorites it without picking it. A cross-check
+ * model none has chosen yet reads as its placeholder instead of a name. */
 function ModelSelect<Model extends Detector | Recognizer | Inpainter>({
   stage,
   value,
   names,
+  label,
+  placeholder,
   onChange,
 }: {
   stage: Exclude<StageName, 'translate'>
-  value: Model
+  value: Model | null
   names: Record<Model, string>
+  label?: string
+  placeholder?: string
   onChange: (model: Model) => void
 }) {
   const { t } = useTranslation()
@@ -305,12 +342,17 @@ function ModelSelect<Model extends Detector | Recognizer | Inpainter>({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         type='button'
-        aria-label={t('settings.pipeline.modelLabel', {
-          stage: t(`settings.pipeline.stages.${stage}.title`),
-        })}
+        aria-label={
+          label ??
+          t('settings.pipeline.modelLabel', {
+            stage: t(`settings.pipeline.stages.${stage}.title`),
+          })
+        }
         className='flex min-h-8 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-2.5 py-1 text-[11px] transition-colors outline-none hover:bg-foreground/[0.03] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
       >
-        <span className='min-w-0 text-left wrap-anywhere'>{names[value]}</span>
+        <span className='min-w-0 text-left wrap-anywhere'>
+          {value ? names[value] : placeholder}
+        </span>
         <ChevronDown className='size-3.5 shrink-0 text-muted-foreground' />
       </PopoverTrigger>
       <PopoverContent

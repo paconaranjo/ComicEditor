@@ -640,6 +640,9 @@
     "pipeline": {
       "advanced": "Gelişmiş",
       "description": "Her sayfayı işlemek için kullanılan modelleri ve seçenekleri seçin.",
+      "contrastModel": "Cross-check model",
+      "contrastRecognizerDescription": "Reads a block’s source text again from the story panel, to set beside the current one.",
+      "contrastTranslatorDescription": "Translates a block again from the story panel, to set beside the current translation.",
       "model": "Model",
       "modelLabel": "{{stage}} modeli",
       "options": {
@@ -898,6 +901,19 @@
     },
     "title": "Hikâye",
     "translate": "{{name}} öğesini çevir",
+    "contrast": {
+      "button": "Cross-check",
+      "buttonSource": "Cross-check the source text",
+      "buttonTranslation": "Cross-check the translation",
+      "checking": "Cross-checking…",
+      "current": "Current",
+      "other": "Other",
+      "matches": "They match",
+      "differs": "They differ",
+      "use": "Use this",
+      "keep": "Keep",
+      "empty": "(empty)"
+    },
     "review": {
       "approve": "Onayla",
       "approved": "Onaylandı",

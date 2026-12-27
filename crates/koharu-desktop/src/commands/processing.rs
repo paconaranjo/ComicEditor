@@ -2,7 +2,10 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use koharu_pipeline::{Area, Event, Inpainter, Onto, PipelineConfig, RunId, Stage, Target};
+use koharu_pipeline::{
+    Area, ContrastField, Event, Inpainter, Onto, PipelineConfig, RunId, Stage, Target,
+};
+use koharu_scene::{LayerId, PageId};
 use tauri::State;
 
 use super::Result;
@@ -67,4 +70,21 @@ pub fn unload(app: State<'_, Arc<App>>) {
 #[specta::specta]
 pub fn get_pipeline_events(app: State<'_, Arc<App>>) -> Vec<Event> {
     app.pipeline.told()
+}
+
+/// One block read again with the contrast model settings name for
+/// `field`, returned and never written: the interface shows it beside
+/// the field as it stands, and only the reviewer's click uses it.
+#[tauri::command]
+#[specta::specta]
+pub async fn contrast_block(
+    app: State<'_, Arc<App>>,
+    page: PageId,
+    block: LayerId,
+    field: ContrastField,
+) -> Result<String> {
+    Ok(app
+        .pipeline
+        .contrast(app.session()?, page, block, field)
+        .await?)
 }
