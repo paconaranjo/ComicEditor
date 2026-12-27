@@ -23,6 +23,10 @@ const DOUBTFUL_BELOW: f32 = 0.8;
 /// while the model works isn't overwritten), and the crop itself.
 type Crop = (LayerId, String, DynamicImage);
 
+/// One page's readings paired with their blocks; `None` when that page
+/// could not be read and the rest went on without it.
+type PageReadings = Option<Vec<((LayerId, String), model::Reading)>>;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 #[derive(specta::Type)]
@@ -118,20 +122,18 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
                         at += count;
                     }
                     if texts.iter().all(Option::is_none) {
-                        match batch {
-                            Ok(readings) => anyhow::bail!(
-                                "{} texts for {} blocks",
-                                readings.len(),
-                                images.len()
-                            ),
-                            Err(error) => return Err(error),
-                        }
+                        let readings = batch?;
+                        anyhow::bail!(
+                            "{} texts for {} blocks",
+                            readings.len(),
+                            images.len()
+                        );
                     }
                     texts
                 }
             };
             let mut read = blocks.into_iter().zip(before);
-            let texts: Vec<Option<Vec<((LayerId, String), model::Reading)>>> = counts
+            let texts: Vec<PageReadings> = counts
                 .into_iter()
                 .zip(texts)
                 .map(|(count, texts)| {
