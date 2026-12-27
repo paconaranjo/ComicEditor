@@ -848,6 +848,12 @@ export type Memory = {
 export type MemoryEntry = {
   source: string
   target: string
+  /**
+   *  The language `target` is in, as a BCP 47 tag. Absent in projects
+   *  saved before the memory recorded it; those entries still open and
+   *  are reused for any target, as they were when written.
+   */
+  language?: string
 }
 
 /**
