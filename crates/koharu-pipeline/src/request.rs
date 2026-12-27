@@ -85,3 +85,13 @@ pub struct Area {
     pub rect: Rect,
     pub pixels: Vec<u8>,
 }
+
+/// Which field of a block Contrastar reads again with the contrast
+/// model: the source with the contrast recognizer, the translation
+/// with the contrast translator. The reading is only shown.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ContrastField {
+    Source,
+    Translation,
+}

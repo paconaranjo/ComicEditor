@@ -1,11 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
 import { StoryPanel } from '@/components/editor/StoryPanel'
 import { pagesKey, projectKey, queryClient, type ProjectView } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
-import type { Layer, PageSummary } from '@koharu/ipc/protocol'
+import { commands, type Change, type Layer, type PageSummary } from '@koharu/ipc/protocol'
 
 function summary(id: string): PageSummary {
   return { id, size: { width: 100, height: 100 }, background: null, texts: 0, translated: 0 }
@@ -129,5 +129,65 @@ describe('StoryPanel', () => {
     expect(fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true })).toBe(false)
     fireEvent.blur(field)
     expect(useKoharuStore.getState().storyHover).toBeNull()
+  })
+
+  it('cross-checks the last focused field and writes only when its text is used', async () => {
+    const block = {
+      id: 'b1',
+      name: 'b1',
+      kind: 'block',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blend: 'normal',
+      attributes: {},
+      source: { content: [{ insert: 'Hello' }] },
+      translation: { content: [{ insert: 'Hola' }] },
+    } as unknown as Layer
+    const contrast = vi
+      .spyOn(commands, 'contrastBlock')
+      .mockImplementation(async (_page, _block, field) => (field === 'source' ? 'Hello!' : 'Hola!'))
+    const changed = {
+      revision: '2',
+      created: [],
+      layers: [],
+      pages: { added: [], removed: [], changed: [], reordered: false },
+      history: { current: 1, steps: [] },
+    } satisfies Change
+    const edit = vi.spyOn(commands, 'edit').mockResolvedValue(changed)
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Panel ids={['p1']} layers={[block]} />
+      </QueryClientProvider>,
+    )
+
+    // Before either field is focused the button acts on the translation;
+    // focusing the source moves it there.
+    expect(screen.getByRole('button', { name: 'Cross-check the translation' })).toBeInTheDocument()
+    fireEvent.focus(screen.getByPlaceholderText('Source text'))
+    fireEvent.click(screen.getByRole('button', { name: 'Cross-check the source text' }))
+    expect(await screen.findByText('Hello!')).toBeInTheDocument()
+    expect(screen.getByText('Current')).toBeInTheDocument()
+    expect(screen.getByText('Other')).toBeInTheDocument()
+    expect(screen.getByText('They differ')).toBeInTheDocument()
+    expect(contrast).toHaveBeenCalledWith('p1', 'b1', 'source')
+    // Leaving it writes nothing.
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(screen.queryByText('Hello!')).not.toBeInTheDocument()
+    expect(edit).not.toHaveBeenCalled()
+
+    fireEvent.focus(screen.getByPlaceholderText('Write the translation…'))
+    fireEvent.click(screen.getByRole('button', { name: 'Cross-check the translation' }))
+    expect(await screen.findByText('Hola!')).toBeInTheDocument()
+    expect(contrast).toHaveBeenCalledWith('p1', 'b1', 'translation')
+    fireEvent.click(screen.getByRole('button', { name: 'Use this' }))
+    expect(screen.queryByText('Hola!')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(edit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ops: [expect.objectContaining({ op: 'set_text', layer: 'b1', text: 'Hola!' })],
+        }),
+      ),
+    )
   })
 })

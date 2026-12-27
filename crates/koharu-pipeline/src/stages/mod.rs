@@ -32,7 +32,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::info_span;
 
 use crate::{
-    Event, PipelineConfig, RunId, Stage,
+    ContrastField, Event, PipelineConfig, RunId, Stage,
     event::Events,
     gpu::{Gpu, Key, Models, Turn},
     scheduler::Priority,
@@ -383,6 +383,24 @@ pub(crate) async fn run(task: Task, inputs: Inputs) -> anyhow::Result<()> {
     }
 }
 
+/// One block read again with the contrast model for `field`, returned
+/// and never written.
+pub(crate) async fn contrast(
+    task: Task,
+    config: &PipelineConfig,
+    field: ContrastField,
+    conversation: Option<OwnedMutexGuard<translate::Conversation>>,
+) -> anyhow::Result<String> {
+    match field {
+        ContrastField::Source => recognize::contrast(&task, config).await,
+        ContrastField::Translation => {
+            let mut conversation =
+                conversation.expect("a contrast translation holds its conversation");
+            translate::contrast(&task, config, &mut conversation).await
+        }
+    }
+}
+
 /// The model of Koharu's that `config` has `stage` load; `None` for a hosted
 /// translation, which loads none and doesn't wait for the GPU.
 pub(crate) fn key(stage: Stage, config: &PipelineConfig) -> Option<Key> {
@@ -425,9 +443,21 @@ pub(crate) fn key(stage: Stage, config: &PipelineConfig) -> Option<Key> {
 /// Every model of Koharu's that `config` chooses, which a switch of settings
 /// keeps.
 pub(crate) fn chosen(config: &PipelineConfig) -> impl Iterator<Item = Key> + '_ {
+    let mut contrast = config.clone();
+    if let Some(model) = config.recognizer.contrast {
+        contrast.recognizer.model = model;
+    }
+    if let Some(model) = &config.translator.contrast {
+        contrast.translator.model = model.clone();
+    }
     let mut keys: Vec<Key> = Stage::VARIANTS
         .iter()
         .filter_map(|&stage| key(stage, config))
+        .chain(
+            [Stage::Recognize, Stage::Translate]
+                .iter()
+                .filter_map(|&stage| key(stage, &contrast)),
+        )
         .collect();
     // The automatic MangaJaNai entry loads one model per height class;
     // keep every class the chain could resolve to.

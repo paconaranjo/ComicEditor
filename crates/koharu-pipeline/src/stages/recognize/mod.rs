@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 pub use self::model::Recognizer;
+use anyhow::Context as _;
+
 use super::{Member, Task, action, key, writable};
 use crate::{PipelineConfig, Stage};
 
@@ -28,6 +30,10 @@ type Crop = (LayerId, String, DynamicImage);
 #[derive(specta::Type)]
 pub struct RecognizerConfig {
     pub model: Recognizer,
+    /// The recognizer Contrastar reads one block with, chosen in
+    /// settings; the main one when unset. Its reading is only shown:
+    /// nothing is written until the reviewer uses it.
+    pub contrast: Option<Recognizer>,
 }
 
 pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::Result<()> {
@@ -153,6 +159,34 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
             .await?;
     }
     Ok(())
+}
+
+/// One block read with the contrast recognizer, returned and never
+/// written: the reviewer compares it with the source as it stands and
+/// uses it only by their own click.
+pub(crate) async fn contrast(task: &Task, config: &PipelineConfig) -> anyhow::Result<String> {
+    let member = task.members[0].clone();
+    let read = member.clone();
+    let crops = tokio::task::spawn_blocking(move || crops(&read)).await??;
+    let Some(crops) = crops else {
+        anyhow::bail!("the block has no crop to read");
+    };
+    let model = config
+        .recognizer
+        .contrast
+        .unwrap_or(config.recognizer.model);
+    let mut contrast_config = config.clone();
+    contrast_config.recognizer.model = model;
+    let key = key(Stage::Recognize, &contrast_config).expect("a recognizer is Koharu's");
+    let images: Vec<DynamicImage> = crops.into_iter().map(|(_, _, image)| image).collect();
+    let texts = task
+        .inference(&[&member], move |models| {
+            let recognizer = models.get(&key, |device| model::load(model, device))?;
+            recognizer.inference(&images)
+        })
+        .await?;
+    let reading = texts.into_iter().next().context("no reading")?;
+    Ok(clean::clean(&reading.text))
 }
 
 /// Each of the page's blocks the task works on, and the scan inside its
