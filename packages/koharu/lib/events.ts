@@ -63,6 +63,15 @@ export function hear(active: () => boolean): Promise<void> {
     listen(events.pipeline, receivePipeline),
     listen(events.download, receiveDownload),
     listen(events.chapter, receiveChapter),
+    listen(events.importWarning, (warning) =>
+      toast.add({
+        type: 'info',
+        title: i18n.t('errors.importMemoryWarning', {
+          needed: warning.needed_mb,
+          available: warning.available_mb,
+        }),
+      }),
+    ),
   ])
     .then(() => commands.getPipelineEvents())
     .then((runs) => {

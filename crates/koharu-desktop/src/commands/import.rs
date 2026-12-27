@@ -6,11 +6,14 @@
 //! files and folders as dropping them does.
 
 use std::{
-    cell::RefCell,
-    io::{self, Read as _, Write},
+    cell::{Cell, RefCell},
+    io::{self, Cursor, Read as _, Write},
     path::{Path, PathBuf},
     rc::Rc,
-    sync::{Arc, LazyLock},
+    sync::{
+        Arc, LazyLock,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 use anyhow::{Context as _, bail};
@@ -31,7 +34,9 @@ use hayro::{
         color::palette::css::WHITE, peniko::ImageAlphaType,
     },
 };
-use image::{ExtendedColorType, ImageEncoder as _, ImageFormat, codecs::png::PngEncoder};
+use image::{
+    ExtendedColorType, ImageEncoder as _, ImageFormat, ImageReader, codecs::png::PngEncoder,
+};
 use koharu_agent::{failed, schema};
 use koharu_scene::{Change, Edit, Hash, Op, PageId};
 use rars::ArchiveReader;
@@ -45,7 +50,11 @@ use tauri::{State, Window};
 use tauri_runtime_cef::CefRuntime;
 
 use super::Result;
-use crate::{app::App, profile, strip};
+use crate::{
+    app::App,
+    events::{self, ImportWarning},
+    profile, strip,
+};
 
 /// An image's name, the image as a file of the project, and the regions of
 /// it its pages show when it's a long strip.
@@ -73,6 +82,66 @@ const EXTENSIONS: [&str; 11] = [
 /// scale; each thread renders one page at a time, so its buffer goes before
 /// the thread's next.
 pub(super) const PDF_SCALE: f32 = 300.0 / 72.0;
+
+/// The most one import reads, however the machine is provisioned: a whole
+/// volume is far under every one of these, and what passes them is a
+/// decompression bomb or a corrupt header, not a chapter. The interface
+/// words the refusal; the message only has to say the import is too large.
+const MAX_FILE_BYTES: u64 = 4 << 30;
+const MAX_IMAGE_BYTES: u64 = 512 << 20;
+const MAX_TOTAL_BYTES: u64 = 8 << 30;
+const MAX_PAGES: usize = 10_000;
+const MAX_PIXELS: u64 = 250_000_000;
+
+/// The encoded bytes one import has claimed so far, across the files it
+/// reads in parallel, against `MAX_TOTAL_BYTES`.
+#[derive(Default)]
+struct Budget(AtomicU64);
+
+impl Budget {
+    fn claim(&self, bytes: u64) -> anyhow::Result<()> {
+        if self.0.fetch_add(bytes, Ordering::Relaxed) + bytes > MAX_TOTAL_BYTES {
+            bail!("import too large: over {} MiB of pages", MAX_TOTAL_BYTES >> 20);
+        }
+        Ok(())
+    }
+}
+
+/// Refuses `bytes` over `max`, naming what was too large.
+fn within(what: &str, bytes: u64, max: u64) -> anyhow::Result<()> {
+    if bytes > max {
+        bail!(
+            "import too large: {what} is {} MiB, over the {} MiB limit",
+            bytes >> 20,
+            max >> 20
+        );
+    }
+    Ok(())
+}
+
+/// Refuses an encoded image over the size or pixel limit, reading only its
+/// header for the pixels, before anything decodes it whole.
+fn check_image(bytes: &[u8]) -> anyhow::Result<()> {
+    within("an image", bytes.len() as u64, MAX_IMAGE_BYTES)?;
+    let (width, height) = ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()?
+        .into_dimensions()?;
+    if u64::from(width) * u64::from(height) > MAX_PIXELS {
+        bail!(
+            "import too large: an image is {width}x{height}, over the {MAX_PIXELS} pixel limit"
+        );
+    }
+    Ok(())
+}
+
+/// A file's bytes, refusing one over `max` before and while reading it.
+fn read_limited(path: &Path, max: u64) -> anyhow::Result<Vec<u8>> {
+    within(&path.display().to_string(), fs_err::metadata(path)?.len(), max)?;
+    let mut bytes = Vec::new();
+    File::open(path)?.take(max + 1).read_to_end(&mut bytes)?;
+    within(&path.display().to_string(), bytes.len() as u64, max)?;
+    Ok(bytes)
+}
 
 /// The files an OS leaves in a folder it archives, which aren't pages:
 /// macOS's resource forks and Finder settings, and Windows's thumbnail cache
@@ -112,7 +181,7 @@ fn raster(name: &Path) -> bool {
 type NamedImage = (Option<String>, Vec<u8>);
 
 /// Reads a page file's pages: their images, encoded, in order.
-type Reader = fn(&Path) -> anyhow::Result<Vec<NamedImage>>;
+type Reader = fn(&Path, &Budget) -> anyhow::Result<Vec<NamedImage>>;
 
 /// An archive's images by member name.
 type Members = Vec<(String, Vec<u8>)>;
@@ -128,7 +197,11 @@ fn reader(path: &Path) -> Option<Reader> {
         "zip" | "cbz" => Some(extract_zip),
         "rar" | "cbr" => Some(extract_rar),
         "pdf" => Some(render_pdf),
-        _ if raster(path) => Some(|path| Ok(vec![(stem(path), fs_err::read(path)?)])),
+        _ if raster(path) => Some(|path, budget| {
+            let bytes = read_limited(path, MAX_IMAGE_BYTES)?;
+            budget.claim(bytes.len() as u64)?;
+            Ok(vec![(stem(path), bytes)])
+        }),
         _ => None,
     }
 }
@@ -226,7 +299,35 @@ impl Tool for Import {
 
 /// Adds the pages of files and folders, as `import` does.
 pub(crate) fn from_paths(app: &App, picked: Vec<PathBuf>) -> anyhow::Result<Option<PageId>> {
+    warn_if_large(app, &picked);
     add(app, read_paths(picked)?)
+}
+
+/// Tells the interface when the picked files are large for the memory free
+/// now: reading them holds the pages encoded, their extraction, and the
+/// parallel decodes at once, a few times the files' own size. It only
+/// warns; the fixed limits in `read_paths` are what refuse.
+fn warn_if_large(app: &App, picked: &[PathBuf]) {
+    let input: u64 = picked
+        .iter()
+        .filter_map(|path| page_files(path.clone()).ok())
+        .flatten()
+        .filter_map(|path| fs_err::metadata(path).ok())
+        .map(|metadata| metadata.len())
+        .sum();
+    let mut system = sysinfo::System::new();
+    system.refresh_memory();
+    let available = system.available_memory();
+    let needed = input.saturating_mul(4);
+    if available > 0 && needed > available {
+        app.emit(
+            events::IMPORT_WARNING,
+            ImportWarning {
+                needed_mb: u32::try_from(needed >> 20).unwrap_or(u32::MAX),
+                available_mb: u32::try_from(available >> 20).unwrap_or(u32::MAX),
+            },
+        );
+    }
 }
 
 /// The pages of files and folders, in name order.
@@ -240,6 +341,20 @@ fn read_paths(picked: Vec<PathBuf>) -> anyhow::Result<Vec<Pages>> {
     paths.retain(|path| path.file_name().is_none_or(|name| !METADATA.is_match(name)));
     // By the whole path, so two folders' pages don't interleave.
     alphanumeric_sort::sort_path_slice(&mut paths);
+    if paths.len() > MAX_PAGES {
+        bail!(
+            "import too large: {} files, over the {MAX_PAGES} page limit",
+            paths.len()
+        );
+    }
+    let mut input = 0u64;
+    for path in &paths {
+        let len = fs_err::metadata(path)?.len();
+        within(&path.display().to_string(), len, MAX_FILE_BYTES)?;
+        input += len;
+    }
+    within("the import", input, MAX_TOTAL_BYTES)?;
+    let budget = Budget::default();
     let pages: Vec<Pages> = paths
         .into_par_iter()
         .map(|path| {
@@ -247,7 +362,8 @@ fn read_paths(picked: Vec<PathBuf>) -> anyhow::Result<Vec<Pages>> {
                 format!("{} isn't an image, an archive, or a PDF", path.display())
             })?;
             let mut pages = Vec::new();
-            for (name, image) in read(&path)? {
+            for (name, image) in read(&path, &budget)? {
+                check_image(&image)?;
                 let image = profile::to_srgb(image)?;
                 let regions = strip::regions(&image)?;
                 pages.push((name, image, regions));
@@ -258,6 +374,13 @@ fn read_paths(picked: Vec<PathBuf>) -> anyhow::Result<Vec<Pages>> {
         .into_iter()
         .flatten()
         .collect();
+    let count: usize = pages
+        .iter()
+        .map(|(_, _, regions)| regions.as_ref().map_or(1, Vec::len))
+        .sum();
+    if count > MAX_PAGES {
+        bail!("import too large: {count} pages, over the {MAX_PAGES} page limit");
+    }
     Ok(pages)
 }
 
@@ -322,6 +445,9 @@ fn pasted() -> anyhow::Result<Vec<Pages>> {
         Err(arboard::Error::ContentNotAvailable) => return Ok(Vec::new()),
         Err(error) => return Err(error).context("failed to read the clipboard"),
     };
+    if (image.width as u64) * (image.height as u64) > MAX_PIXELS {
+        bail!("import too large: the clipboard image is over the {MAX_PIXELS} pixel limit");
+    }
     let mut png = Vec::new();
     PngEncoder::new(&mut png)
         .write_image(
@@ -352,7 +478,7 @@ fn in_name_order(path: &Path, mut images: Members) -> anyhow::Result<Vec<NamedIm
 }
 
 /// A ZIP or CBZ archive's images.
-fn extract_zip(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
+fn extract_zip(path: &Path, budget: &Budget) -> anyhow::Result<Vec<NamedImage>> {
     let mut archive = zip::ZipArchive::new(File::open(path)?)
         .with_context(|| format!("failed to read the archive {}", path.display()))?;
     let mut images = Vec::new();
@@ -370,10 +496,17 @@ fn extract_zip(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
         if !raster(Path::new(&name)) || METADATA.is_match(&name) {
             continue;
         }
+        if images.len() >= MAX_PAGES {
+            bail!("import too large: {} holds over {MAX_PAGES} images", path.display());
+        }
+        within(&name, member.size(), MAX_IMAGE_BYTES)?;
+        budget.claim(member.size())?;
         let mut bytes = Vec::new();
         member
+            .take(MAX_IMAGE_BYTES + 1)
             .read_to_end(&mut bytes)
             .with_context(|| format!("failed to read {name:?} in {}", path.display()))?;
+        within(&name, bytes.len() as u64, MAX_IMAGE_BYTES)?;
         images.push((name, bytes));
     }
     in_name_order(path, images)
@@ -381,16 +514,27 @@ fn extract_zip(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
 
 /// Writes into the RAR member opened last, which is the one being extracted:
 /// `extract_to` writes each member whole before it opens the next.
-struct LastMember(Rc<RefCell<Members>>);
+struct LastMember {
+    images: Rc<RefCell<Members>>,
+    /// The extracted bytes written so far, against `MAX_TOTAL_BYTES`.
+    total: Rc<Cell<u64>>,
+}
 
 impl Write for LastMember {
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
-        self.0
-            .borrow_mut()
+        let total = self.total.get() + buffer.len() as u64;
+        let mut images = self.images.borrow_mut();
+        let member = images
             .last_mut()
-            .expect("a member is opened before it's written")
-            .1
-            .extend_from_slice(buffer);
+            .expect("a member is opened before it's written");
+        if (member.1.len() + buffer.len()) as u64 > MAX_IMAGE_BYTES || total > MAX_TOTAL_BYTES {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "import too large: a member is over the size limit",
+            ));
+        }
+        self.total.set(total);
+        member.1.extend_from_slice(buffer);
         Ok(buffer.len())
     }
 
@@ -400,10 +544,11 @@ impl Write for LastMember {
 }
 
 /// A RAR or CBR archive's images.
-fn extract_rar(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
+fn extract_rar(path: &Path, budget: &Budget) -> anyhow::Result<Vec<NamedImage>> {
     let archive = ArchiveReader::read_path(path)
         .with_context(|| format!("failed to open the archive {}", path.display()))?;
     let images = Rc::new(RefCell::new(Vec::new()));
+    let total = Rc::new(Cell::new(0u64));
     archive
         .extract_to(None, |entry| {
             let name = entry.name_lossy();
@@ -411,10 +556,21 @@ fn extract_rar(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
             if entry.is_directory || !raster(member) || METADATA.is_match(member) {
                 return Ok(Box::new(io::sink()));
             }
+            if images.borrow().len() >= MAX_PAGES {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "import too large: over the page limit",
+                )
+                .into());
+            }
             images.borrow_mut().push((name, Vec::new()));
-            Ok(Box::new(LastMember(Rc::clone(&images))))
+            Ok(Box::new(LastMember {
+                images: Rc::clone(&images),
+                total: Rc::clone(&total),
+            }))
         })
         .with_context(|| format!("failed to extract {}", path.display()))?;
+    budget.claim(total.get())?;
     in_name_order(path, images.take())
 }
 
@@ -490,12 +646,19 @@ impl<'a> Device<'a> for Scan {
 /// image's own pixels, as Acrobat's Export All Images gives it; any other at
 /// `PDF_SCALE`. hayro's caches aren't thread-safe, so each thread keeps its
 /// own. A page's name is the file's and its number.
-fn render_pdf(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
-    let pdf = Pdf::new(fs_err::read(path)?)
+fn render_pdf(path: &Path, budget: &Budget) -> anyhow::Result<Vec<NamedImage>> {
+    let pdf = Pdf::new(read_limited(path, MAX_FILE_BYTES)?)
         .map_err(|error| anyhow::anyhow!("failed to parse {}: {error:?}", path.display()))?;
     let pages = pdf.pages();
     if pages.is_empty() {
         bail!("{} has no pages", path.display());
+    }
+    if pages.len() > MAX_PAGES {
+        bail!(
+            "import too large: {} has {} pages, over the {MAX_PAGES} page limit",
+            path.display(),
+            pages.len()
+        );
     }
     let file = stem(path);
     let digits = pages.len().to_string().len().max(3);
@@ -528,12 +691,24 @@ fn render_pdf(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
                     .scale
                     .filter(|_| !scan.other)
                     .unwrap_or((f64::from(PDF_SCALE), f64::from(PDF_SCALE)));
+                let (rendered_width, rendered_height) = (
+                    (width * x_scale).round().max(1.0),
+                    (height * y_scale).round().max(1.0),
+                );
+                if rendered_width > f64::from(u16::MAX)
+                    || rendered_height > f64::from(u16::MAX)
+                    || rendered_width * rendered_height > MAX_PIXELS as f64
+                {
+                    bail!(
+                        "import too large: page {} of {} renders over the {MAX_PIXELS} pixel limit",
+                        index + 1,
+                        path.display()
+                    );
+                }
                 // As `hayro::render`, but rounding the size where it truncates, so
                 // a scan's page keeps its last row and column of pixels.
-                let mut context = RenderContext::new(
-                    (width * x_scale).round().max(1.0) as u16,
-                    (height * y_scale).round().max(1.0) as u16,
-                );
+                let mut context =
+                    RenderContext::new(rendered_width as u16, rendered_height as u16);
                 render_into(
                     page,
                     cache,
@@ -563,6 +738,8 @@ fn render_pdf(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
                     .with_context(|| {
                         format!("failed to encode page {} of {}", index + 1, path.display())
                     })?;
+                within("a rendered page", png.len() as u64, MAX_IMAGE_BYTES)?;
+                budget.claim(png.len() as u64)?;
                 let name = file
                     .as_ref()
                     .map(|file| format!("{file}-{:0digits$}", index + 1));
@@ -570,4 +747,23 @@ fn render_pdf(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
             },
         )
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_budget_refuses_past_the_total() {
+        let budget = Budget::default();
+        budget.claim(MAX_TOTAL_BYTES).unwrap();
+        assert!(budget.claim(1).is_err());
+    }
+
+    #[test]
+    fn a_normal_volume_is_within_every_limit() {
+        within("a volume", 300 << 20, MAX_FILE_BYTES).unwrap();
+        within("a page", 20 << 20, MAX_IMAGE_BYTES).unwrap();
+        assert!(within("a bomb", MAX_IMAGE_BYTES + 1, MAX_IMAGE_BYTES).is_err());
+    }
 }

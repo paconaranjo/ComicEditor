@@ -79,6 +79,8 @@
     "alreadyExists": "That already exists.",
     "cancelled": "The operation was cancelled.",
     "fileFailed": "The file could not be read or written.",
+    "importMemoryWarning": "This import is large for the free memory (about {{needed}} MB estimated, {{available}} MB free). It goes ahead, but may be slow.",
+    "importTooLarge": "The import is too large and was refused before reading it.",
     "invalidData": "The data is invalid or damaged.",
     "modelFailed": "The model could not be loaded or did not answer.",
     "networkFailed": "The connection or download failed.",

@@ -32,6 +32,9 @@ describe('error descriptions', () => {
     expect(describeError(new Error('permission denied'), i18n.t).summary).toBe(
       'Se denegó el acceso. Revisa la clave o el inicio de sesión.',
     )
+    expect(describeError('import too large: over 8192 MiB of pages', i18n.t).summary).toBe(
+      'La importación es demasiado grande y se rechazó antes de leerla.',
+    )
   })
 
   it('keeps an unknown error as technical detail under a Spanish summary', () => {
