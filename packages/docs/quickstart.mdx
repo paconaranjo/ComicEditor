@@ -1,9 +1,9 @@
 ---
 title: 'Translate your first page'
-description: 'Create a project, run the pipeline, review the page, and export it.'
+description: 'Create a project, run the Etapas (stages), review the page, and export it.'
 ---
 
-Start with one readable PNG, JPEG, WebP, AVIF, or JPEG XL page — manga or western comic — and an [installed copy of ComicEditor](/installation). For a western comic, set the reading order to left-to-right and choose a detector Layout (Oriental, Mixto, or Occidental) under Settings → Pipeline → Detector; for English, Spanish, or French text, RapidOCR PP-OCRv5 latin is the recommended recognizer.
+Start with one readable PNG, JPEG, WebP, AVIF, or JPEG XL page — manga or western comic — and an [installed copy of ComicEditor](/installation). For a western comic, set the reading order to left-to-right and choose a detector Layout (Oriental, Mixto, or Occidental) under Settings → Etapas → Detector; for English, Spanish, or French text, RapidOCR PP-OCRv5 latin is the recommended recognizer.
 
 <Steps>
   <Step title="Create a project">
@@ -13,12 +13,12 @@ Start with one readable PNG, JPEG, WebP, AVIF, or JPEG XL page — manga or west
     Choose **File → Import Pages → Files…**, or use the **Import** button shown in the empty page list. Select your image. ComicEditor copies it into the project file, so you can move the original later.
   </Step>
   <Step title="Choose the translation output">
-    Open the processing selector above the canvas. Choose a **Model** and, under **Output**, a target language. Both are saved with ComicEditor's settings and apply to every project. Rules for the model, such as how to spell names, go under **Additional instructions** in **Settings → Pipeline**.
+    Open the processing selector above the canvas. Choose a **Model** and, under **Output**, a target language. Both are saved with ComicEditor's settings and apply to every project. Rules for the model, such as how to spell names, go under **Additional instructions** in **Settings → Etapas**.
 
     For a hosted model, first add its API key or sign in under **Settings → Providers**. See [translation providers](/models/providers).
 
   </Step>
-  <Step title="Run the pipeline">
+  <Step title="Run the Etapas (stages)">
     Select the page in **Pages**, set **Scope** to **Selected pages**, keep the **Stages** selected (Restore is optional and runs first), and click **Run**.
 
     Restore optionally cleans JPEG artifacts, halftone, or low resolution. Detection finds panels, speech bubbles, and text — with Layout Mixto or Occidental it also classifies blocks as dialogue, narration, or onomatopoeia. OCR reads the source text, inpainting removes the source lettering, and translation writes and places the target-language text.
