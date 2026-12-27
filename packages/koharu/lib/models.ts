@@ -100,11 +100,24 @@ function recommendationScore(model: Model, target: string): number {
   )
 }
 
+/** The models with each reference once, first occurrence kept: a vendor's catalog can list the
+ * same model twice (Copilot's does, for example `copilot/gpt-4o` and `copilot/gpt-4.1`), and
+ * the picker's rows are keyed by reference, so a repeat would collide. Distinct references are
+ * never hidden. */
+function uniqueModels(models: Model[]): Model[] {
+  const seen = new Set<string>()
+  return models.filter((model) => {
+    if (seen.has(model.reference)) return false
+    seen.add(model.reference)
+    return true
+  })
+}
+
 /** The models recommended for translating into `target`, best first: at most `limit`, at most two
  * of a vendor so a long catalog can't fill the section with one family's variants. */
 export function recommendedModels(models: Model[], target: string, limit = 6): Model[] {
   const perVendor = new Map<string, number>()
-  return models
+  return uniqueModels(models)
     .map((model) => ({ model, score: recommendationScore(model, target) }))
     .filter(({ score }) => score >= 70)
     .sort((left, right) => right.score - left.score)
@@ -122,10 +135,11 @@ export function recommendedModels(models: Model[], target: string, limit = 6): M
  * `target` (none without a target, as in the agent's picker), then the rest grouped by vendor in
  * the order the vendors first come. Each model once, with its section. */
 export function orderModels(
-  models: Model[],
+  input: Model[],
   favorites: string[],
   target?: string,
 ): { model: Model; section: ModelSection }[] {
+  const models = uniqueModels(input)
   const byReference = new Map(models.map((model) => [model.reference, model]))
   const starred = favorites.flatMap((reference) => byReference.get(reference) ?? [])
   const taken = new Set(starred.map((model) => model.reference))
