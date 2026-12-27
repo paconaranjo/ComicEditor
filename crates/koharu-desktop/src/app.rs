@@ -16,7 +16,7 @@ use koharu_canvas::{Canvas, Effect, Facing, Side, Snapshot};
 use koharu_pipeline::{Area, Onto, Pipeline, PipelineConfig, Request, RunId, Stage, Target};
 use koharu_renderer::Renderer;
 use koharu_scene::{Change, EXTENSION, Edit, PageId, Session};
-use parking_lot::Mutex;
+use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager as _};
 use tauri_runtime_cef::CefRuntime;
@@ -44,8 +44,12 @@ pub struct App {
     opening: Mutex<()>,
     /// Set once the window's app starts, before anything is told.
     handle: OnceLock<AppHandle<CefRuntime>>,
-    /// Set once it listens; serves the open project.
-    mcp: OnceLock<McpServer>,
+    /// The MCP server while Options → Servers has it on; serves the open
+    /// project. Off by default, so usually nothing listens.
+    mcp: Mutex<Option<McpServer>>,
+    /// The token MCP requests must carry, read on every request so
+    /// regenerating it in Options → Servers takes effect at once.
+    pub mcp_token: Arc<RwLock<String>>,
     /// The Photoshop panel's pairing state for this run.
     pub photoshop: Arc<Bridge>,
     /// Kept from first use, as X11 serves copied text from the handle that
@@ -94,7 +98,8 @@ impl App {
             project: Mutex::new(None),
             opening: Mutex::new(()),
             handle: OnceLock::new(),
-            mcp: OnceLock::new(),
+            mcp: Mutex::new(None),
+            mcp_token: Arc::default(),
             photoshop: Arc::default(),
             clipboard: Mutex::new(None),
         }
@@ -152,21 +157,52 @@ impl App {
             }
         });
         crate::photoshop::serve(Arc::clone(self));
-        let app = Arc::clone(self);
-        tauri::async_runtime::spawn(async move {
-            // The `serve` example's port, fixed so a client's configuration
-            // stays valid from one launch to the next.
-            match McpServer::start(7878, agent::toolset()).await {
-                Ok(server) => {
-                    let server = app.mcp.get_or_init(|| server);
-                    let project = app.project.lock();
-                    server.open(project.as_ref().map(|project| app.tools(project)));
+        // MCP listens only when Options → Servers has it on; off is the
+        // default, and a token that cannot be read or made keeps it off.
+        if koharu_config::ServersConfig::mcp_enabled() {
+            let app = Arc::clone(self);
+            tauri::async_runtime::spawn(async move {
+                match crate::commands::servers::token().await {
+                    Ok(token) => {
+                        if let Err(error) = app.start_mcp(token).await {
+                            tracing::warn!("couldn't serve MCP on port 7878: {error:#}");
+                        }
+                    }
+                    Err(error) => {
+                        tracing::warn!("couldn't read the MCP token: {error:#}");
+                    }
                 }
-                Err(error) => {
-                    tracing::warn!("couldn't serve MCP on port 7878: {error:#}");
-                }
-            }
-        });
+            });
+        }
+    }
+
+    /// Starts serving MCP on 127.0.0.1:7878 with `token`, fixed so a
+    /// client's configuration stays valid from one launch to the next.
+    /// Already serving is left as it is, with the token updated.
+    pub async fn start_mcp(&self, token: String) -> Result<()> {
+        *self.mcp_token.write() = token;
+        if self.mcp.lock().is_some() {
+            return Ok(());
+        }
+        let server =
+            McpServer::start(7878, agent::toolset(), Arc::clone(&self.mcp_token)).await?;
+        let mut held = self.mcp.lock();
+        if held.is_none() {
+            let project = self.project.lock();
+            server.open(project.as_ref().map(|project| self.tools(project)));
+            *held = Some(server);
+        }
+        Ok(())
+    }
+
+    /// Stops serving MCP; dropping the server ends its listening.
+    pub fn stop_mcp(&self) {
+        self.mcp.lock().take();
+    }
+
+    /// Whether MCP is listening now.
+    pub fn mcp_running(&self) -> bool {
+        self.mcp.lock().is_some()
     }
 
     /// Tells the interface `payload`, once it can be told.
@@ -257,7 +293,7 @@ impl App {
                 loading: None,
                 _relay: relay,
             });
-            if let Some(server) = self.mcp.get() {
+            if let Some(server) = self.mcp.lock().as_ref() {
                 server.open(Some(self.tools(opened)));
             }
         }
@@ -271,7 +307,7 @@ impl App {
     pub fn close(&self) {
         let project = {
             let mut project = self.project.lock();
-            if let Some(server) = self.mcp.get() {
+            if let Some(server) = self.mcp.lock().as_ref() {
                 server.open(None);
             }
             project.take()

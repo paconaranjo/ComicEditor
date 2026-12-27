@@ -89,6 +89,30 @@ impl ModelsConfig {
     }
 }
 
+/// The local servers other programs may connect to. The MCP server is off
+/// unless the user turns it on in Options → Servers: a missing section, a
+/// missing key, and a file that cannot be read all mean off, so nothing
+/// listens. Its token is a secret, kept with the API keys, never here.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type,
+)]
+#[serde(default)]
+pub struct ServersConfig {
+    pub mcp_enabled: bool,
+}
+
+impl Section for ServersConfig {
+    const NAME: &'static str = "servers";
+}
+
+impl ServersConfig {
+    /// Whether the MCP server may run, as `config.toml` holds it now,
+    /// failing closed: any error reading it is off.
+    pub fn mcp_enabled() -> bool {
+        get::<Self>().is_ok_and(|servers| servers.mcp_enabled)
+    }
+}
+
 /// Moves what `from` holds into `to`, merging folders and never overwriting
 /// a file `to` already has: on a conflict the old file stays where it was.
 /// `from` is removed only once it is empty. Missing `from` is nothing to do.

@@ -736,7 +736,7 @@
       "typesetting": "Renderizador",
       "fonts": "Fuentes",
       "models": "Modelos",
-      "photoshop": "Photoshop"
+      "servers": "Servidores"
     },
     "title": "Ajustes",
     "typesetting": {
@@ -802,6 +802,25 @@
       "unpaired": "Sin emparejar todavía",
       "blocked": "Emparejamiento bloqueado por demasiados códigos incorrectos",
       "reset": "Desemparejar y código nuevo"
+    },
+    "servers": {
+      "title": "Servidores",
+      "description": "Programas de este equipo que se conectan a ComicEditor: el panel de Photoshop y agentes externos por MCP. Nada de esto escucha fuera de este equipo."
+    },
+    "mcp": {
+      "title": "Servidor MCP local",
+      "description": "Permite que un agente de otro programa use las mismas herramientas que el agente integrado sobre el proyecto abierto.",
+      "enable": "Activar servidor MCP",
+      "enableDescription": "Apagado por defecto. Al activarlo escucha en 127.0.0.1:{{port}}, solo en este equipo, y cada petición debe llevar el token.",
+      "running": "En marcha",
+      "notRunning": "Activado, pero sin marcha (¿puerto ocupado?)",
+      "off": "Apagado",
+      "token": "Token",
+      "tokenDescription": "El cliente lo envía como Authorization: Bearer <token>. Al regenerarlo, el token anterior deja de funcionar al instante.",
+      "noToken": "Activa el servidor para crear un token",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "regenerate": "Regenerar"
     }
   },
   "start": {

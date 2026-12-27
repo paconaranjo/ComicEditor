@@ -1,11 +1,20 @@
 //! The agent's tools for outside agents, over MCP's Streamable HTTP on this
-//! machine only: rig's tool set, listed and called as MCP tools.
+//! machine only: rig's tool set, listed and called as MCP tools. Every
+//! request must carry the token Options → Servers shows as
+//! `Authorization: Bearer <token>`; without it, or with another, the
+//! request is refused before any tool is listed or called.
 
 use std::{
     net::{Ipv4Addr, SocketAddr},
     sync::Arc,
 };
 
+use axum::{
+    extract::{Request, State},
+    http::{StatusCode, header},
+    middleware::Next,
+    response::{IntoResponse, Response},
+};
 use parking_lot::RwLock;
 use rig_agent::tool::ToolSet;
 use rig_core::{
@@ -41,8 +50,13 @@ pub struct McpServer {
 
 impl McpServer {
     /// Serves `toolset`'s tools on 127.0.0.1 at `port`, or a free port for
-    /// 0, with no project open.
-    pub async fn start(port: u16, toolset: ToolSet) -> anyhow::Result<Self> {
+    /// 0, with no project open. `token` is read on every request, so
+    /// regenerating it takes effect at once; an empty token refuses all.
+    pub async fn start(
+        port: u16,
+        toolset: ToolSet,
+        token: Arc<RwLock<String>>,
+    ) -> anyhow::Result<Self> {
         let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
         let address = listener.local_addr()?;
         let handler = Handler::new(toolset);
@@ -59,7 +73,9 @@ impl McpServer {
             Arc::new(LocalSessionManager::default()),
             config,
         );
-        let router = axum::Router::new().nest_service("/mcp", service);
+        let router = axum::Router::new()
+            .nest_service("/mcp", service)
+            .layer(axum::middleware::from_fn_with_state(token, authorized));
         let stop = cancel.clone();
         tokio::spawn(async move {
             let served = axum::serve(listener, router)
@@ -89,6 +105,36 @@ impl McpServer {
 impl Drop for McpServer {
     fn drop(&mut self) {
         self.cancel.cancel();
+    }
+}
+
+/// Lets a request through only with the current token as its bearer
+/// credential. The comparison runs over every byte either way, so how
+/// long a refusal takes says nothing about how much of a guess was right.
+async fn authorized(
+    State(token): State<Arc<RwLock<String>>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let held = token.read().clone();
+    let given = request
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "));
+    let accepted = given.is_some_and(|given| {
+        !held.is_empty()
+            && given.len() == held.len()
+            && given
+                .bytes()
+                .zip(held.bytes())
+                .fold(0u8, |diff, (a, b)| diff | (a ^ b))
+                == 0
+    });
+    if accepted {
+        next.run(request).await
+    } else {
+        StatusCode::UNAUTHORIZED.into_response()
     }
 }
 
@@ -204,29 +250,70 @@ mod tests {
 
     use super::*;
 
+    fn initialize() -> Value {
+        json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "test", "version": "1"},
+            },
+        })
+    }
+
+    async fn post(server: &McpServer, token: Option<&str>, origin: bool) -> reqwest::StatusCode {
+        let mut request = reqwest::Client::new()
+            .post(format!("http://{}/mcp", server.address()))
+            .header("Accept", "application/json, text/event-stream")
+            .json(&initialize());
+        if let Some(token) = token {
+            request = request.header("Authorization", format!("Bearer {token}"));
+        }
+        if origin {
+            request = request.header("Origin", "http://example.com");
+        }
+        request.send().await.expect("an answer").status()
+    }
+
     #[tokio::test]
-    async fn a_request_with_an_origin_is_refused() {
-        let server = McpServer::start(0, Tools::toolset())
+    async fn a_request_without_the_token_is_refused() {
+        let token = Arc::new(RwLock::new("secret".to_owned()));
+        let server = McpServer::start(0, Tools::toolset(), Arc::clone(&token))
             .await
             .expect("a server");
-        let response = reqwest::Client::new()
-            .post(format!("http://{}/mcp", server.address()))
-            .header("Origin", "http://example.com")
-            .header("Accept", "application/json, text/event-stream")
-            .json(&json!({
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "initialize",
-                "params": {
-                    "protocolVersion": "2025-06-18",
-                    "capabilities": {},
-                    "clientInfo": {"name": "test", "version": "1"},
-                },
-            }))
-            .send()
+        assert_eq!(post(&server, None, false).await, reqwest::StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            post(&server, Some("wrong!"), false).await,
+            reqwest::StatusCode::UNAUTHORIZED
+        );
+        assert_ne!(
+            post(&server, Some("secret"), false).await,
+            reqwest::StatusCode::UNAUTHORIZED
+        );
+        // Regenerating takes effect at once: the old token stops working.
+        *token.write() = "fresh".to_owned();
+        assert_eq!(
+            post(&server, Some("secret"), false).await,
+            reqwest::StatusCode::UNAUTHORIZED
+        );
+        assert_ne!(
+            post(&server, Some("fresh"), false).await,
+            reqwest::StatusCode::UNAUTHORIZED
+        );
+    }
+
+    #[tokio::test]
+    async fn a_request_with_an_origin_is_refused() {
+        let token = Arc::new(RwLock::new("secret".to_owned()));
+        let server = McpServer::start(0, Tools::toolset(), token)
             .await
-            .expect("an answer");
-        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+            .expect("a server");
+        assert_eq!(
+            post(&server, Some("secret"), true).await,
+            reqwest::StatusCode::FORBIDDEN
+        );
     }
 
     fn text(result: &CallToolResult) -> &str {

@@ -11,8 +11,8 @@ import {
   Monitor,
   Moon,
   Palette,
-  PanelsTopLeft,
   Pencil,
+  Server,
   Sun,
   TriangleAlert,
   Type,
@@ -28,7 +28,6 @@ import { GalleryPreferences } from '@/components/preferences/GalleryPreferences'
 import { HardwarePreferences } from '@/components/preferences/HardwarePreferences'
 import { KeyboardPreferences } from '@/components/preferences/KeyboardPreferences'
 import { ModelsPreferences } from '@/components/preferences/ModelsPreferences'
-import { PhotoshopPreferences } from '@/components/preferences/PhotoshopPreferences'
 import { PipelinePreferences } from '@/components/preferences/PipelinePreferences'
 import {
   NumberField,
@@ -37,6 +36,7 @@ import {
   PreferenceSection,
 } from '@/components/preferences/PreferenceFields'
 import { ProviderPreferences } from '@/components/preferences/ProviderPreferences'
+import { ServersPreferences } from '@/components/preferences/ServersPreferences'
 import { TypesettingPreferences } from '@/components/preferences/TypesettingPreferences'
 import { nativeNames } from '@/lib/i18n'
 import { labelDefs, labelGroups, type LabelDef, type LabelId } from '@/lib/labels'
@@ -69,7 +69,7 @@ const tabs = [
   ['fonts', Type],
   ['models', Boxes],
   ['gallery', Library],
-  ['photoshop', PanelsTopLeft],
+  ['servers', Server],
 ] as const
 
 export function SettingsPage() {
@@ -183,8 +183,8 @@ export function SettingsPage() {
             <TabsContent value='gallery'>
               <GalleryPreferences />
             </TabsContent>
-            <TabsContent value='photoshop'>
-              <PhotoshopPreferences />
+            <TabsContent value='servers'>
+              <ServersPreferences />
             </TabsContent>
             <TabsContent value='typesetting'>
               {preferences ? (
