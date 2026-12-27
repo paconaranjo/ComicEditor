@@ -283,7 +283,10 @@ mod tests {
         let server = McpServer::start(0, Tools::toolset(), Arc::clone(&token))
             .await
             .expect("a server");
-        assert_eq!(post(&server, None, false).await, reqwest::StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            post(&server, None, false).await,
+            reqwest::StatusCode::UNAUTHORIZED
+        );
         assert_eq!(
             post(&server, Some("wrong!"), false).await,
             reqwest::StatusCode::UNAUTHORIZED

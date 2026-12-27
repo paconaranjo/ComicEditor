@@ -2033,18 +2033,14 @@ export const commands = {
    *  token: one exists only once the server has been turned on.
    */
   getMcpServer: () =>
-    runner('get_mcp_server', (options) =>
-      invoke<McpInfo>('get_mcp_server', {}, options),
-    ),
+    runner('get_mcp_server', (options) => invoke<McpInfo>('get_mcp_server', {}, options)),
   /**
    *  Turns the MCP server on or off, now and at the next start. Turning it
    *  on makes the token first when there is none; a port already taken
    *  leaves it enabled but not running, which the page shows.
    */
   setMcpServer: (enabled: boolean) =>
-    runner('set_mcp_server', (options) =>
-      invoke<McpInfo>('set_mcp_server', { enabled }, options),
-    ),
+    runner('set_mcp_server', (options) => invoke<McpInfo>('set_mcp_server', { enabled }, options)),
   /**
    *  Replaces the MCP token: the old one stops working at once, whether or
    *  not the server is running.

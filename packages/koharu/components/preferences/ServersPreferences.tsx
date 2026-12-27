@@ -151,24 +151,13 @@ export function ServersPreferences() {
               disabled={!mcp?.token}
               onClick={() =>
                 mcp?.token &&
-                void navigator.clipboard
-                  .writeText(mcp.token)
-                  .then(() => setCopied(true))
+                void navigator.clipboard.writeText(mcp.token).then(() => setCopied(true))
               }
             >
-              {copied ? (
-                <Check className='size-3.5' />
-              ) : (
-                <Copy className='size-3.5' />
-              )}{' '}
+              {copied ? <Check className='size-3.5' /> : <Copy className='size-3.5' />}{' '}
               {t(copied ? 'settings.mcp.copied' : 'settings.mcp.copy')}
             </Button>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              onClick={regenerateToken}
-            >
+            <Button type='button' variant='outline' size='sm' onClick={regenerateToken}>
               <RefreshCw className='size-3.5' /> {t('settings.mcp.regenerate')}
             </Button>
           </div>

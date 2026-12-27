@@ -5,7 +5,10 @@
 
 use std::sync::Arc;
 
-use koharu_config::{ServersConfig, secrets::{ExposeSecret as _, SecretString}};
+use koharu_config::{
+    ServersConfig,
+    secrets::{ExposeSecret as _, SecretString},
+};
 use serde::Serialize;
 use specta::Type;
 use tauri::State;

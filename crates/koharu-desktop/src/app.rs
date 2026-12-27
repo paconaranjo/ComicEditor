@@ -184,8 +184,7 @@ impl App {
         if self.mcp.lock().is_some() {
             return Ok(());
         }
-        let server =
-            McpServer::start(7878, agent::toolset(), Arc::clone(&self.mcp_token)).await?;
+        let server = McpServer::start(7878, agent::toolset(), Arc::clone(&self.mcp_token)).await?;
         let mut held = self.mcp.lock();
         if held.is_none() {
             let project = self.project.lock();
