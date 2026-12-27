@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::{
-    Blend, Block, Content, Error, Face, Hash, Kernel, Layer, LayerId, LayerKind, Offset, Opacity,
-    PageId, PixelFormat, ProjectId, Rect, Result, Script, Size,
+    Blend, Block, Content, Error, Face, Hash, Kernel, LanguageIdentifier, Layer, LayerId,
+    LayerKind, Offset, Opacity, PageId, PixelFormat, ProjectId, Rect, Result, Script, Size,
 };
 
 /// A picture's stored tiles: tile position, then the hash of its compressed
@@ -67,6 +67,12 @@ pub struct Meta {
 pub struct MemoryEntry {
     pub source: String,
     pub target: String,
+    /// The language `target` is in, as a BCP 47 tag. Absent in projects
+    /// saved before the memory recorded it; those entries still open and
+    /// are reused for any target, as they were when written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(type = Option<String>)]
+    pub language: Option<LanguageIdentifier>,
 }
 
 /// One glossary entry: `source` is always translated as `target`, or kept

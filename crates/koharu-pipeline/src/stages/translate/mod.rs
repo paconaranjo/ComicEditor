@@ -261,7 +261,7 @@ fn memory_prompt(memory: &[MemoryEntry], texts: &[String]) -> Option<String> {
 /// every translation the project already holds, so work done before the
 /// memory existed — or fixed by hand since — is reused too. A stored
 /// entry for the same text is the later word and wins.
-fn remembered(project: &Project, target: &LanguageIdentifier) -> Vec<MemoryEntry> {
+fn remembered(project: &Project, target_language: &LanguageIdentifier) -> Vec<MemoryEntry> {
     let mut memory: Vec<MemoryEntry> = Vec::new();
     for page in project.pages() {
         let Ok(blocks) = project.blocks(page.id) else {
@@ -271,7 +271,7 @@ fn remembered(project: &Project, target: &LanguageIdentifier) -> Vec<MemoryEntry
             let Some(translation) = &block.translation else {
                 continue;
             };
-            if translation.language != *target
+            if translation.language != *target_language
                 && translation.language != LanguageIdentifier::UNKNOWN
             {
                 continue;
@@ -281,15 +281,35 @@ fn remembered(project: &Project, target: &LanguageIdentifier) -> Vec<MemoryEntry
                 && !target.trim().is_empty()
                 && normalized(&source) != normalized(&target)
             {
-                memory.push(MemoryEntry { source, target });
+                memory.push(MemoryEntry {
+                    source,
+                    target,
+                    language: Some(target_language.clone()),
+                });
             }
         }
     }
-    memory.extend(project.meta().memory.iter().cloned());
+    // Stored entries for another target language are not this page's
+    // memory; entries saved before the language was recorded have none
+    // and keep being reused, as they were when written.
+    memory.extend(
+        project
+            .meta()
+            .memory
+            .iter()
+            .filter(|entry| match &entry.language {
+                None => true,
+                Some(language) => {
+                    *language == *target_language || *language == LanguageIdentifier::UNKNOWN
+                }
+            })
+            .cloned(),
+    );
     memory
 }
 
-/// `memory` with `learned` recorded: one entry per normalized source, the
+/// `memory` with `learned` recorded: one entry per normalized source and
+/// target language, the
 /// newest last, capped so a long series keeps its recent phrasing.
 fn recorded(memory: &[MemoryEntry], learned: Vec<MemoryEntry>) -> Vec<MemoryEntry> {
     const CAP: usize = 2000;
@@ -298,7 +318,9 @@ fn recorded(memory: &[MemoryEntry], learned: Vec<MemoryEntry>) -> Vec<MemoryEntr
         if entry.source.trim().is_empty() || entry.target.trim().is_empty() {
             continue;
         }
-        kept.retain(|held| normalized(&held.source) != normalized(&entry.source));
+        kept.retain(|held| {
+            normalized(&held.source) != normalized(&entry.source) || held.language != entry.language
+        });
         kept.push(entry);
     }
     kept.split_off(kept.len().saturating_sub(CAP))
@@ -825,6 +847,7 @@ fn written(project: &Project, translated: Vec<Translated>, config: &TranslatorCo
         learned.push(MemoryEntry {
             source: each.original.clone(),
             target: each.text.clone(),
+            language: Some(target.clone()),
         });
         ops.push(Op::SetText {
             layer: block.into(),
@@ -1113,10 +1136,12 @@ mod tests {
             MemoryEntry {
                 source: "Wait for me!".to_owned(),
                 target: "¡Espérame!".to_owned(),
+                language: Some(langid!("es")),
             },
             MemoryEntry {
                 source: "The train leaves at dawn".to_owned(),
                 target: "El tren sale al amanecer".to_owned(),
+                language: Some(langid!("es")),
             },
         ];
         // Case and spacing don't make a new line; ¿?¡! do, exactly.
@@ -1140,9 +1165,20 @@ mod tests {
             vec![MemoryEntry {
                 source: "wait for me!".to_owned(),
                 target: "¡Aguántame!".to_owned(),
+                language: Some(langid!("es")),
             }],
         );
         assert_eq!(kept.len(), 2);
         assert_eq!(kept[1].target, "¡Aguántame!");
+        // The same line in another target language is its own entry.
+        let kept = recorded(
+            &kept,
+            vec![MemoryEntry {
+                source: "wait for me".to_owned(),
+                target: "Attends-moi !".to_owned(),
+                language: Some(langid!("fr")),
+            }],
+        );
+        assert_eq!(kept.len(), 3);
     }
 }

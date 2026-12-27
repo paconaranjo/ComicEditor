@@ -4,6 +4,8 @@ import type { LayerId, MemoryEntry } from '@koharu/ipc/protocol'
 export interface MemoryRow {
   source: string
   target: string
+  /** The language `target` is in; absent in entries saved before it was recorded. */
+  language?: string
 }
 
 /** A source as entries are told apart: case folded, whitespace collapsed,
@@ -13,7 +15,11 @@ function key(source: string): string {
 }
 
 export function memoryRows(entries: MemoryEntry[] | undefined): MemoryRow[] {
-  return (entries ?? []).map((entry) => ({ source: entry.source, target: entry.target }))
+  return (entries ?? []).map((entry) => ({
+    source: entry.source,
+    target: entry.target,
+    language: entry.language,
+  }))
 }
 
 /** The rows worth saving: a source and its translation, one entry per
@@ -25,8 +31,9 @@ export function cleanMemory(rows: MemoryRow[]): MemoryEntry[] {
     const source = row.source.trim()
     const target = row.target.trim()
     if (!source || !target) continue
-    bySource.delete(key(source))
-    bySource.set(key(source), { source, target })
+    const held = `${key(source)}\u0000${row.language ?? ''}`
+    bySource.delete(held)
+    bySource.set(held, { source, target, language: row.language })
   }
   return [...bySource.values()]
 }
@@ -47,6 +54,10 @@ export function parseMemory(text: string): MemoryEntry[] {
                   {
                     source: String((item as MemoryEntry).source ?? ''),
                     target: String((item as MemoryEntry).target ?? ''),
+                    language:
+                      typeof (item as MemoryEntry).language === 'string'
+                        ? (item as MemoryEntry).language
+                        : undefined,
                   },
                 ]
               : [],
