@@ -7,11 +7,19 @@
 <p align="center">Editor y traductor de cómics occidentales con aprendizaje automático, escrito en <b>Rust</b>.</p>
 
 <p align="center">
-<a href="https://github.com/paconaranjo/ComicEditor/releases">Descargas</a> · <a href="https://koharu.rs/">Documentación de Koharu</a> · <a href="https://github.com/koharu-rs/koharu">Proyecto original</a>
+<a href="https://github.com/paconaranjo/ComicEditor/releases"><b>Descargar</b></a> · <a href="https://paconaranjo.github.io/ComicEditor/">Guía en español</a> · <a href="https://koharu.rs/">Documentación de Koharu</a> · <a href="https://github.com/koharu-rs/koharu">Proyecto original</a>
 </p>
 
 > [!WARNING]
 > **Estado beta / pre-release.** ComicEditor está en desarrollo activo: las versiones publicadas son preliminares, pueden contener errores y el formato de proyecto puede cambiar. Haz copia de seguridad de tus proyectos antes de actualizar.
+
+## Empezar en 1 minuto
+
+1. Descarga la versión estable o una nightly desde [Releases](https://github.com/paconaranjo/ComicEditor/releases) (instalador y portable para Windows; nightly también para macOS Apple silicon, sin firma de Apple).
+2. Crea un proyecto con las páginas del cómic y pulsa **Ejecutar**: Restaurar (opcional) → Detectar → OCR → Traducir → Rellenar.
+3. Revisa en el **Guion** (estados, dudosos, **Revisar OCR** con recorte original) y exporta a imagen, CBZ/PDF o PSD por capas.
+
+La [guía en español](https://paconaranjo.github.io/ComicEditor/) explica cada etapa con calma.
 
 **ComicEditor** es un fork de [Koharu](https://github.com/koharu-rs/koharu), el traductor de manga local creado por Mayo Takanashi y sus colaboradores. Koharu está pensado para manga japonés, chino y coreano; este fork lo adapta a un flujo de edición de **cómics occidentales en español**, sobre todo traducción del inglés y el francés al español (EN/FR → ES), conservando la base, la atribución y la licencia del proyecto original.
 
@@ -60,6 +68,13 @@ En Opciones → Etapas → Detector puedes elegir **Layout Mixto**: Koharu Layou
 - **Exportación PSD por capas** con carpetas numeradas con tipo, como `#4 · Globo`, limpieza enmascarada, original oculto y traducción editable, con marcas de aprobado y bloqueado y el diccionario de Photoshop en el idioma de cada capa (la traducción, en el idioma destino), con composición latina de izquierda a derecha para el texto occidental.
 - Favoritos y recomendados por idioma en el selector de modelos, etiquetas ordenadas por flujo de trabajo y nombre personalizado del agente.
 - Modelos locales incorporados desde Koharu: Sakura 14B v2.0 Beta 1 (**solo uso no comercial**; japonés → chino simplificado) para traducir, y Muse Glimmer 1.5 30B (también su variante sin censura) e Inkling 2 Mini como modelos generales.
+
+### Guion y revisión
+
+- **Guion compacto**: barra adaptativa según el ancho, contadores por estado, progreso de aprobados, numeración sencilla en círculo rosa (`1-1` en panel ancho, con explicación al pasar el ratón), acciones solo en el bloque activo y cabeceras de página plegables que se quedan fijas al desplazar.
+- **Revisar OCR**: botón junto a Traducir que muestra el recorte original ampliado sobre el OCR editable; **Correcto** aprueba y avanza, **Siguiente dudoso** marca y avanza, con contador de revisados por página.
+- **Actividad consultable**: resumen de la última etapa junto a «Página N», desplegable sin empujar el Guion, con el detalle completo de detección y rescates.
+- **Aviso al exportar** si algún bloque visible tiene opacidad menor del 100 % en Capas, con lista de afectados y opción de volver a corregirlos.
 
 ### Restaurar: limpieza y escalado de página
 
@@ -128,11 +143,29 @@ Requisitos previos:
 - [CMake](https://cmake.org/) y [Ninja](https://ninja-build.org/) en Windows
 - [NASM](https://www.nasm.us/) en x86-64
 
-```bash
+En Windows se compila desde **PowerShell** (GitHub Desktop solo clona y actualiza; no compila). En una laptop limpia, instala las herramientas una vez:
+
+```powershell
+winget install -e --id Git.Git
+winget install -e --id Oven-sh.Bun
+winget install -e --id Rustlang.Rustup
+winget install -e --id Kitware.CMake
+winget install -e --id LLVM.LLVM
+winget install -e --id NASM.NASM
+winget install -e --id Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+```
+
+Cierra y abre PowerShell para que las herramientas queden en el PATH, clona y compila:
+
+```powershell
+git clone https://github.com/paconaranjo/ComicEditor.git
+cd ComicEditor
 bun install     # dependencias
-bun dev         # desarrollo
+bun dev         # desarrollo, para probar cambios
 bun run build   # build de release con instaladores
 ```
+
+Si `clang-cl` o `nasm` no se reconocen, añade su carpeta al PATH de esa ventana, por ejemplo `$env:Path = "C:\\Program Files\\LLVM\\bin;" + $env:Path`, y repite el comando.
 
 El ejecutable se escribe en `target/release`. Para compilar solo el `.exe`, sin instaladores: `bun run build -- --no-bundle`. La primera vez, `bun run fetch:ort` descarga ONNX Runtime con DirectML para la etapa Restaurar.
 
