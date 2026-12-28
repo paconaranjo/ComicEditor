@@ -52,15 +52,16 @@ jobs:
 
           jobs_json="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100")"
 
-          # El job de macOS de Build (matriz macos-latest).
-          mac_job="$(jq -c '[.jobs[] | select(.labels | index("macos-latest"))] | first // empty' <<<"$jobs_json")"
+          # El job de macOS de Build, sea cual sea su etiqueta
+          # (macos-26-intel hoy; macos-latest antes del cambio).
+          mac_job="$(jq -c '[.jobs[] | select(.labels | any(startswith("macos-")))] | first // empty' <<<"$jobs_json")"
           if [ -z "$mac_job" ]; then
-            echo "La corrida no tiene job macos-latest; no se reintenta."
+            echo "La corrida no tiene job de macOS; no se reintenta."
             exit 0
           fi
 
           # Si cualquier otro job no pasó, es un fallo real: no ocultar nada.
-          otros_malos="$(jq '[.jobs[] | select((.labels | index("macos-latest")) | not)
+          otros_malos="$(jq '[.jobs[] | select((.labels | any(startswith("macos-"))) | not)
             | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")] | length' <<<"$jobs_json")"
           if [ "$otros_malos" -ne 0 ]; then
             echo "Hay $otros_malos job(s) no-macOS sin pasar; no se reintenta."

@@ -22,7 +22,13 @@ jobs:
       matrix:
         # Linux builds on the oldest Ubuntu Koharu supports, since a binary
         # needs the glibc it was linked against or a newer one.
-        os: [macos-latest, windows-latest, ubuntu-24.04, ubuntu-24.04-arm]
+        # CI macOS runs on the Intel pool (macos-26-intel: 4 CPU, 14 GB)
+        # instead of the Apple Silicon one (macos-latest: 3 CPU, 7 GB),
+        # whose queue keeps cancelling jobs before a runner is assigned.
+        # This job only proves the macOS build compiles; the nightly and
+        # release workflows stay on macos-latest so the published .dmg
+        # remains Apple Silicon.
+        os: [macos-26-intel, windows-latest, ubuntu-24.04, ubuntu-24.04-arm]
       fail-fast: false
     runs-on: ${{ matrix.os }}
     steps:
