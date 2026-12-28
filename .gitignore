@@ -34,7 +34,11 @@ target/
 
 # model checkpoints
 /models
+# Build credentials (including Sentry's .env.sentry-build-plugin) never
+# enter the repository; only a credential-free example may.
 .env
+.env.*
+!.env.example
 
 # Python
 .venv/
