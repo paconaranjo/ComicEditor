@@ -38,10 +38,7 @@ describe('type bar profiles', () => {
     expect(groups.western[0]).toBe('ruby')
     groups = removeTypeBarTool(groups, 'western', 'ruby')
     expect(groups.western).toEqual(typeBarFactory.western)
-    groups = resetTypeBarProfile(
-      { ...groups, oriental: [], western: ['opacity'] },
-      'oriental',
-    )
+    groups = resetTypeBarProfile({ ...groups, oriental: [], western: ['opacity'] }, 'oriental')
     expect(groups.oriental).toEqual(typeBarFactory.oriental)
     expect(groups.western).toEqual(['opacity'])
   })

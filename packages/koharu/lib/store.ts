@@ -6,11 +6,7 @@ import { persist } from 'zustand/middleware'
 import type { LabelId } from '@/lib/labels'
 import { toggleLabel } from '@/lib/labels'
 import type { Keys } from '@/lib/shortcuts'
-import {
-  sanitizeTypeBarGroups,
-  type TypeBarGroups,
-  type TypeBarProfile,
-} from '@/lib/typeBar'
+import { sanitizeTypeBarGroups, type TypeBarGroups, type TypeBarProfile } from '@/lib/typeBar'
 import type {
   Bounds,
   Grid,

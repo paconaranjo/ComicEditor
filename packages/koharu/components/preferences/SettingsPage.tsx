@@ -22,11 +22,8 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
-import {
-  TypeBarCustomize,
-  TypeBarProfileSelector,
-} from '@/components/editor/TypeBarCustomize'
 import { ColorWell } from '@/components/controls/ColorWell'
+import { TypeBarCustomize, TypeBarProfileSelector } from '@/components/editor/TypeBarCustomize'
 import { FontsPreferences } from '@/components/preferences/FontsPreferences'
 import { GalleryPreferences } from '@/components/preferences/GalleryPreferences'
 import { HardwarePreferences } from '@/components/preferences/HardwarePreferences'

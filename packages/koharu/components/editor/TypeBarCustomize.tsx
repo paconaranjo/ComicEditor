@@ -86,7 +86,8 @@ export function TypeBarProfileSelector({
           aria-pressed={profile === candidate}
           className={cn(
             'h-5 rounded-[calc(var(--radius-md)-2px)] px-1.5 text-[10px] text-muted-foreground hover:text-foreground',
-            profile === candidate && 'bg-primary text-primary-foreground hover:text-primary-foreground',
+            profile === candidate &&
+              'bg-primary text-primary-foreground hover:text-primary-foreground',
           )}
           onClick={() => onChange(candidate)}
         >

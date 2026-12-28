@@ -104,9 +104,6 @@ export function moveTypeBarTool(
 }
 
 /** Returns `profile` to its factory group, leaving the others as they are. */
-export function resetTypeBarProfile(
-  groups: TypeBarGroups,
-  profile: TypeBarProfile,
-): TypeBarGroups {
+export function resetTypeBarProfile(groups: TypeBarGroups, profile: TypeBarProfile): TypeBarGroups {
   return { ...groups, [profile]: [...typeBarFactory[profile]] }
 }

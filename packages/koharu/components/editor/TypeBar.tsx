@@ -24,14 +24,7 @@ import {
   UnfoldHorizontal,
   UnfoldVertical,
 } from 'lucide-react'
-import {
-  Fragment,
-  useEffect,
-  useMemo,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react'
+import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { menuGutter, menuItem, menuList } from '@/components/controls/barMenu'
@@ -441,13 +434,9 @@ export function TypeBar() {
           value={null}
           unset='sentence'
           disabled={Boolean(typing) || targets.length === 0}
-          name={(value) =>
-            t(`inspector.${value === 'uppercase' ? 'uppercase' : 'sentenceCase'}`)
-          }
+          name={(value) => t(`inspector.${value === 'uppercase' ? 'uppercase' : 'sentenceCase'}`)}
           sample={(value) => (
-            <span className='text-[9px] font-bold'>
-              {value === 'uppercase' ? 'AA' : 'Aa'}
-            </span>
+            <span className='text-[9px] font-bold'>{value === 'uppercase' ? 'AA' : 'Aa'}</span>
           )}
           onPick={(mode) => send(setCase, editable, mode, glossary)}
         />
@@ -669,7 +658,8 @@ export function TypeBar() {
           aria-pressed={customizing}
           className={cn(
             'flex h-5 items-center gap-1 rounded-md px-1.5 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground',
-            customizing && 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground',
+            customizing &&
+              'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground',
           )}
           onClick={() => setCustomizing((open) => !open)}
         >
