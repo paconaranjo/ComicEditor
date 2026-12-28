@@ -67,9 +67,11 @@ jobs:
         with:
           version: '22.1.8'
       # rav1d and rav1e, which decode and encode AVIF, assemble their x86 code
-      # with NASM; rav1e's CI installs it this way.
+      # with NASM; rav1e's CI installs it this way. Apple Silicon never needed
+      # it (no x86 assembly), but the Intel macOS runner does, and it does not
+      # ship NASM preinstalled. Ubuntu gets it from apt above.
       - name: Install NASM
-        if: startsWith(matrix.os, 'windows')
+        if: startsWith(matrix.os, 'windows') || startsWith(matrix.os, 'macos')
         uses: ilammy/setup-nasm@72793074d3c8cdda771dba85f6deafe00623038b # v1
       - run: bun install
       - run: bun run build
