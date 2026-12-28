@@ -580,6 +580,27 @@
           "glossary": "A glossary term whose agreed translation —or protected form— does not appear in the translation.",
           "inconsistent": "The same source text is translated differently in another block on the page."
         }
+      },
+      "typeBar": {
+        "title": "Barre flottante",
+        "description": "Chaque profil garde ses outils et leur ordre. Le sens de lecture dans Réglages → Étapes choisit Occidental ou Oriental par défaut ; Spécialisée se choisit à la main. C'est enregistré dans votre profil, pas dans le projet, et changer de profil ne modifie aucun texte enregistré.",
+        "profile": "Profil de la barre",
+        "profiles": {
+          "western": "Occidental",
+          "oriental": "Oriental",
+          "specialized": "Spécialisée"
+        },
+        "customize": "Personnaliser",
+        "customizeTitle": "Personnaliser · {{profile}}",
+        "inBar": "Dans la barre, dans cet ordre",
+        "catalog": "Catalogue",
+        "empty": "Groupe vide : la barre reste sans outils de profil",
+        "reset": "Réinitialiser le profil",
+        "done": "Terminé",
+        "moreTools": "Plus d'outils",
+        "moveLeft": "Déplacer {{name}} à gauche",
+        "moveRight": "Déplacer {{name}} à droite",
+        "remove": "Retirer {{name}}"
       }
     },
     "backToEditor": "Retour à l’éditeur",

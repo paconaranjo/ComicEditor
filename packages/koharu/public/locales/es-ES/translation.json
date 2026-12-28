@@ -580,6 +580,27 @@
           "glossary": "Un término del glosario cuya traducción acordada —o forma protegida— no aparece en la traducción.",
           "inconsistent": "El mismo texto de origen está traducido de otra forma en otro bloque de la página."
         }
+      },
+      "typeBar": {
+        "title": "Barra flotante",
+        "description": "Cada perfil guarda sus herramientas y su orden. El orden de lectura de Ajustes → Etapas elige Occidental u Oriental por defecto; Especializada se elige a mano. Se guarda en tu perfil, no en el proyecto, y cambiar de perfil no cambia ningún texto guardado.",
+        "profile": "Perfil de la barra",
+        "profiles": {
+          "western": "Occidental",
+          "oriental": "Oriental",
+          "specialized": "Especializada"
+        },
+        "customize": "Personalizar",
+        "customizeTitle": "Personalizar · {{profile}}",
+        "inBar": "En la barra, en este orden",
+        "catalog": "Catálogo",
+        "empty": "Grupo vacío: la barra se queda sin herramientas de perfil",
+        "reset": "Restablecer perfil",
+        "done": "Listo",
+        "moreTools": "Más herramientas",
+        "moveLeft": "Mover {{name}} a la izquierda",
+        "moveRight": "Mover {{name}} a la derecha",
+        "remove": "Quitar {{name}}"
       }
     },
     "backToEditor": "Volver al editor",

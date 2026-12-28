@@ -6,21 +6,25 @@ import {
   AlignLeft,
   AlignRight,
   ALargeSmall,
+  Blend,
   Bold,
   ChevronDown,
   ChevronsLeftRight,
   Expand,
   Italic,
   MessageSquare,
+  MoreHorizontal,
+  Pencil,
   Pilcrow,
   RefreshCw,
   RemoveFormatting,
+  Scale,
   Type,
   TypeOutline,
   UnfoldHorizontal,
   UnfoldVertical,
 } from 'lucide-react'
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { menuGutter, menuItem, menuList } from '@/components/controls/barMenu'
@@ -31,6 +35,11 @@ import { PresetField } from '@/components/controls/PresetField'
 import { RubyField } from '@/components/controls/RubyField'
 import { SavedStyles } from '@/components/controls/SavedStyles'
 import { ContextBar } from '@/components/editor/ContextBar'
+import {
+  TypeBarCustomize,
+  TypeBarProfileSelector,
+  typeBarToolNameKey,
+} from '@/components/editor/TypeBarCustomize'
 import { toHex, toRgba } from '@/lib/color'
 import {
   expandLayerSelection,
@@ -38,6 +47,7 @@ import {
   isLockedLayer,
   isTextLayer,
   letteringOf,
+  plainText,
   walkLayers,
 } from '@/lib/document'
 import { preview } from '@/lib/preview'
@@ -48,7 +58,10 @@ import {
   setCase,
   setFit,
   setRole,
+  setSourceText,
   setStyle,
+  setText,
+  setVisibility,
   updateLettering,
   updateStyle,
 } from '@/lib/scene'
@@ -66,6 +79,12 @@ import {
   usableFontWeights,
 } from '@/lib/styles'
 import {
+  sanitizeTypeBarGroups,
+  TYPE_BAR_VISIBLE,
+  type TypeBarProfile,
+  type TypeBarTool,
+} from '@/lib/typeBar'
+import {
   commands,
   type Align,
   type Bounds,
@@ -78,6 +97,7 @@ import {
   type Layer,
   type LayerId,
   type Orientation,
+  type PageId,
   type Role,
   type Text,
   type TextStyle,
@@ -119,10 +139,20 @@ export function TypeBar() {
   const project = useProject().data
   const styles = project?.meta.styles
   const glossary = project?.meta.glossary
-  // Ajustes → Etapas' reading order chooses the group of four: manga keeps
-  // direction, orientation, ruby and emphasis; western swaps in case, fit,
-  // hyphenation and block type. Unset is western, as the setting defaults.
+  // Ajustes → Etapas' reading order chooses the default profile: manga is
+  // oriental, anything else western, as the setting defaults.
   const western = usePreferences().data?.pipeline?.detector?.reading_order !== 'manga'
+  // The profile the reading order picks by default; a profile chosen by
+  // hand on the bar (the specialized one above all) stands until the
+  // default is chosen again. Each profile keeps its own tools and order.
+  const defaultProfile: TypeBarProfile = western ? 'western' : 'oriental'
+  const chosenProfile = useKoharuStore((state) => state.typeBarProfile)
+  const setChosenProfile = useKoharuStore((state) => state.setTypeBarProfile)
+  const profile = chosenProfile ?? defaultProfile
+  const savedGroups = useKoharuStore((state) => state.typeBarGroups)
+  const tools = sanitizeTypeBarGroups(savedGroups)[profile]
+  const [customizing, setCustomizing] = useState(false)
+  const [overflowOpen, setOverflowOpen] = useState(false)
   const availableFonts = useFonts().data
   const placed = useMemo(() => {
     if (!page) return []
@@ -254,6 +284,29 @@ export function TypeBar() {
   const blocks = editable.filter(isBlockLayer)
   const roles = new Set(blocks.map((layer) => layer.role ?? 'text'))
   const role: Role | null = roles.size === 1 ? [...roles][0] : null
+  const opacities = new Set(targets.map((layer) => Math.round(layer.opacity * 100)))
+  const opacity = opacities.size === 1 ? [...opacities][0] : null
+  // Contrastar from the bar acts on the one selected block: its translation
+  // when it has one, its source otherwise. The answer waits under the bar
+  // until it is used or left; nothing is written before then, as in the
+  // Script panel.
+  const contrastBlock = blocks.length === 1 ? blocks[0] : null
+  const contrastField =
+    contrastBlock && plainText(contrastBlock.translation).trim() ? 'translation' : 'source'
+  const [contrast, setContrast] = useState<{ current: string; other: string } | null>(null)
+  const contrastRun = useMutation({
+    mutationFn: (input: { page: PageId; layer: LayerId; field: 'source' | 'translation' }) =>
+      commands.contrastBlock(input.page, input.layer, input.field),
+    onMutate: () => setContrast(null),
+    onSuccess: (other, input) =>
+      setContrast({
+        current:
+          input.field === 'source'
+            ? plainText(contrastBlock?.source)
+            : plainText(contrastBlock?.translation),
+        other,
+      }),
+  })
 
   // The bar sits by the selection as the canvas lays it out, a point text's lines and the text
   // being typed included.
@@ -368,6 +421,219 @@ export function TypeBar() {
     'flex h-6 gap-px rounded-md border border-input bg-background p-px *:h-full *:min-w-0 *:flex-1 *:rounded-[calc(var(--radius-md)-2px)] *:border-0'
   const toggle =
     'h-full min-w-0 px-0 text-muted-foreground data-[pressed]:bg-primary data-[pressed]:text-primary-foreground data-[pressed]:hover:bg-primary/90'
+  // Each catalog tool as the bar draws it; the profile's group picks and
+  // orders them, mixing profiles freely.
+  const toolNodes: Record<TypeBarTool, ReactNode> = {
+    case: (
+      <>
+        {/* Western lettering is shouted or sentenced whole; the glossary's
+          own writing survives either. */}
+        <SampleMenu
+          label={t('inspector.case')}
+          values={CASES}
+          value={null}
+          unset='sentence'
+          disabled={Boolean(typing) || targets.length === 0}
+          name={(value) => t(`inspector.${value === 'uppercase' ? 'uppercase' : 'sentenceCase'}`)}
+          sample={(value) => (
+            <span className='text-[9px] font-bold'>{value === 'uppercase' ? 'AA' : 'Aa'}</span>
+          )}
+          onPick={(mode) => send(setCase, editable, mode, glossary)}
+        />
+      </>
+    ),
+    fit: (
+      <>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Toggle
+                size='sm'
+                aria-label={t('inspector.fitBalloon')}
+                className={toggle}
+                disabled={!fitted}
+                pressed={autoFit}
+                onPressedChange={(fit) => send(setFit, editable, fit ? 'best' : 'none')}
+              />
+            }
+          >
+            <Expand className='size-3.5' />
+          </TooltipTrigger>
+          <TooltipContent>{t('inspector.fitBalloon')}</TooltipContent>
+        </Tooltip>
+      </>
+    ),
+    hyphenation: (
+      <>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Toggle
+                size='sm'
+                aria-label={t('inspector.hyphenation')}
+                className={toggle}
+                disabled={!paragraph}
+                pressed={hyphenation && !mixedHyphenation}
+                onPressedChange={(allowed) => apply({ hyphenation: allowed })}
+              />
+            }
+          >
+            <span className='text-[9px] leading-none font-bold'>
+              ab-
+              <br />
+              cd
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{t('inspector.hyphenation')}</TooltipContent>
+        </Tooltip>
+      </>
+    ),
+    blockType: (
+      <>
+        <SampleMenu
+          label={t('inspector.blockType')}
+          values={ROLES}
+          value={role}
+          unset='text'
+          disabled={blocks.length === 0}
+          name={(value) => t(`layers.roles.${value}`)}
+          sample={() => <MessageSquare className='size-3.5' />}
+          onPick={(next) =>
+            send(
+              setRole,
+              blocks.map((layer) => layer.id),
+              next,
+            )
+          }
+        />
+      </>
+    ),
+    direction: (
+      <>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Toggle
+                size='sm'
+                aria-label={t('inspector.vertical')}
+                className={toggle}
+                disabled={!paragraph}
+                pressed={direction === 'vertical'}
+                onPressedChange={(vertical) =>
+                  send(updateLettering, editable, {
+                    direction: vertical ? 'vertical' : 'horizontal',
+                  })
+                }
+              />
+            }
+          >
+            {/* Columns of text read from the right, as vertical text sets. */}
+            <svg
+              aria-hidden='true'
+              viewBox='0 0 24 24'
+              fill='none'
+              stroke='currentColor'
+              strokeWidth={2}
+              strokeLinecap='round'
+              className='size-3.5'
+            >
+              <path d='M18 4v16M12 4v11M6 4v7' />
+            </svg>
+          </TooltipTrigger>
+          <TooltipContent>
+            {t('inspector.textDirection')}
+            <span className='ml-2 opacity-60'>{t(`inspector.${direction}`)}</span>
+          </TooltipContent>
+        </Tooltip>
+      </>
+    ),
+    orientation: (
+      <>
+        {/* How the selected characters stand in a column, as Clip Studio Paint's TateChuYoko
+      and CSS's text-orientation set them; horizontal text has no use for it. */}
+        <SampleMenu
+          label={t('inspector.orientation')}
+          values={ORIENTATIONS}
+          value={mixed.has('orientation') ? null : (chars.orientation ?? 'mixed')}
+          unset='mixed'
+          disabled={direction !== 'vertical'}
+          name={(value) =>
+            value === 'mixed' ? t('inspector.auto') : t(`inspector.orientations.${value}`)
+          }
+          sample={(value, compact) => <OrientationSample value={value} compact={compact} />}
+          onPick={(orientation) => applyChars({ orientation })}
+        />
+      </>
+    ),
+    ruby: (
+      <>
+        <RubyField typing={typing} />
+      </>
+    ),
+    emphasis: (
+      <>
+        {/* The mark beside each selected character, as InDesign's Kenten lists them. */}
+        <SampleMenu
+          label={t('inspector.emphasis')}
+          values={EMPHASES}
+          value={mixed.has('emphasis') ? null : (chars.emphasis ?? 'none')}
+          unset='none'
+          name={(value) => t(`inspector.emphasisMarks.${value}`)}
+          sample={(value, compact) => <EmphasisSample value={value} compact={compact} />}
+          onPick={(emphasis) => applyChars({ emphasis })}
+        />
+      </>
+    ),
+    opacity: (
+      <>
+        <SampleMenu
+          label={t('inspector.opacity')}
+          values={OPACITIES}
+          value={opacity === null ? null : String(opacity)}
+          unset='100'
+          disabled={editable.length === 0}
+          name={(value) => `${value}%`}
+          sample={() => <Blend className='size-3.5' />}
+          onPick={(value) =>
+            send(
+              setVisibility,
+              editable.map((layer) => layer.id),
+              null,
+              Number(value) / 100,
+            )
+          }
+        />
+      </>
+    ),
+    contrast: (
+      <>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Toggle
+                size='sm'
+                aria-label={t('story.contrast.button')}
+                className={toggle}
+                disabled={!contrastBlock || Boolean(typing) || contrastRun.isPending}
+                pressed={contrast !== null}
+                onPressedChange={() => {
+                  if (!page || !contrastBlock) return
+                  contrastRun.mutate({
+                    page: page.id,
+                    layer: contrastBlock.id,
+                    field: contrastField,
+                  })
+                }}
+              />
+            }
+          >
+            <Scale className='size-3.5' />
+          </TooltipTrigger>
+          <TooltipContent>{t('story.contrast.button')}</TooltipContent>
+        </Tooltip>
+      </>
+    ),
+  }
   return (
     // Every menu's arrow a size down from a field's, over the controls' own, as the bar is compact.
     <ContextBar
@@ -382,6 +648,25 @@ export function TypeBar() {
         locked && '*:opacity-50',
       )}
     >
+      <div className='flex items-center justify-between gap-1.5'>
+        <TypeBarProfileSelector
+          profile={profile}
+          onChange={(next) => setChosenProfile(next === defaultProfile ? null : next)}
+        />
+        <button
+          type='button'
+          aria-pressed={customizing}
+          className={cn(
+            'flex h-5 items-center gap-1 rounded-md px-1.5 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground',
+            customizing &&
+              'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground',
+          )}
+          onClick={() => setCustomizing((open) => !open)}
+        >
+          <Pencil className='size-3' />
+          {t('settings.appearance.typeBar.customize')}
+        </button>
+      </div>
       <div className='flex gap-1.5'>
         {/* The style, as Google Docs' style menu: pick one, or redefine it from this text, or clear
         what this text sets apart from it. */}
@@ -608,147 +893,31 @@ export function TypeBar() {
             {...choosing(border)}
           />
         </div>
-        <div className={cn(cell, 'w-26 grow')}>
-          {western ? (
-            <>
-              {/* Western lettering is shouted or sentenced whole; the glossary's
-                own writing survives either. */}
-              <SampleMenu
-                label={t('inspector.case')}
-                values={CASES}
-                value={null}
-                unset='sentence'
-                disabled={Boolean(typing) || targets.length === 0}
-                name={(value) =>
-                  t(`inspector.${value === 'uppercase' ? 'uppercase' : 'sentenceCase'}`)
-                }
-                sample={(value) => (
-                  <span className='text-[9px] font-bold'>
-                    {value === 'uppercase' ? 'AA' : 'Aa'}
-                  </span>
-                )}
-                onPick={(mode) => send(setCase, editable, mode, glossary)}
-              />
+        {tools.length > 0 && (
+          <div className={cn(cell, 'w-26 grow')}>
+            {tools.slice(0, TYPE_BAR_VISIBLE).map((tool) => (
+              <Fragment key={tool}>{toolNodes[tool]}</Fragment>
+            ))}
+            {tools.length > TYPE_BAR_VISIBLE && (
               <Tooltip>
                 <TooltipTrigger
                   render={
                     <Toggle
                       size='sm'
-                      aria-label={t('inspector.fitBalloon')}
+                      aria-label={t('settings.appearance.typeBar.moreTools')}
                       className={toggle}
-                      disabled={!fitted}
-                      pressed={autoFit}
-                      onPressedChange={(fit) => send(setFit, editable, fit ? 'best' : 'none')}
+                      pressed={overflowOpen}
+                      onPressedChange={setOverflowOpen}
                     />
                   }
                 >
-                  <Expand className='size-3.5' />
+                  <MoreHorizontal className='size-3.5' />
                 </TooltipTrigger>
-                <TooltipContent>{t('inspector.fitBalloon')}</TooltipContent>
+                <TooltipContent>{t('settings.appearance.typeBar.moreTools')}</TooltipContent>
               </Tooltip>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Toggle
-                      size='sm'
-                      aria-label={t('inspector.hyphenation')}
-                      className={toggle}
-                      disabled={!paragraph}
-                      pressed={hyphenation && !mixedHyphenation}
-                      onPressedChange={(allowed) => apply({ hyphenation: allowed })}
-                    />
-                  }
-                >
-                  <span className='text-[9px] leading-none font-bold'>
-                    ab-
-                    <br />
-                    cd
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>{t('inspector.hyphenation')}</TooltipContent>
-              </Tooltip>
-              <SampleMenu
-                label={t('inspector.blockType')}
-                values={ROLES}
-                value={role}
-                unset='text'
-                disabled={blocks.length === 0}
-                name={(value) => t(`layers.roles.${value}`)}
-                sample={() => <MessageSquare className='size-3.5' />}
-                onPick={(next) =>
-                  send(
-                    setRole,
-                    blocks.map((layer) => layer.id),
-                    next,
-                  )
-                }
-              />
-            </>
-          ) : (
-            <>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Toggle
-                      size='sm'
-                      aria-label={t('inspector.vertical')}
-                      className={toggle}
-                      disabled={!paragraph}
-                      pressed={direction === 'vertical'}
-                      onPressedChange={(vertical) =>
-                        send(updateLettering, editable, {
-                          direction: vertical ? 'vertical' : 'horizontal',
-                        })
-                      }
-                    />
-                  }
-                >
-                  {/* Columns of text read from the right, as vertical text sets. */}
-                  <svg
-                    aria-hidden='true'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeWidth={2}
-                    strokeLinecap='round'
-                    className='size-3.5'
-                  >
-                    <path d='M18 4v16M12 4v11M6 4v7' />
-                  </svg>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {t('inspector.textDirection')}
-                  <span className='ml-2 opacity-60'>{t(`inspector.${direction}`)}</span>
-                </TooltipContent>
-              </Tooltip>
-              {/* How the selected characters stand in a column, as Clip Studio Paint's TateChuYoko
-            and CSS's text-orientation set them; horizontal text has no use for it. */}
-              <SampleMenu
-                label={t('inspector.orientation')}
-                values={ORIENTATIONS}
-                value={mixed.has('orientation') ? null : (chars.orientation ?? 'mixed')}
-                unset='mixed'
-                disabled={direction !== 'vertical'}
-                name={(value) =>
-                  value === 'mixed' ? t('inspector.auto') : t(`inspector.orientations.${value}`)
-                }
-                sample={(value, compact) => <OrientationSample value={value} compact={compact} />}
-                onPick={(orientation) => applyChars({ orientation })}
-              />
-              <RubyField typing={typing} />
-              {/* The mark beside each selected character, as InDesign's Kenten lists them. */}
-              <SampleMenu
-                label={t('inspector.emphasis')}
-                values={EMPHASES}
-                value={mixed.has('emphasis') ? null : (chars.emphasis ?? 'none')}
-                unset='none'
-                name={(value) => t(`inspector.emphasisMarks.${value}`)}
-                sample={(value, compact) => <EmphasisSample value={value} compact={compact} />}
-                onPick={(emphasis) => applyChars({ emphasis })}
-              />
-            </>
-          )}
-        </div>
+            )}
+          </div>
+        )}
         <div role='group' aria-label={t('inspector.alignment')} className={cn(cell, 'w-16.5 grow')}>
           {(
             [
@@ -805,6 +974,71 @@ export function TypeBar() {
           />
         </div>
       </div>
+      {overflowOpen && tools.length > TYPE_BAR_VISIBLE && (
+        <div className='flex flex-col gap-1 border-t border-border/60 pt-1.5'>
+          {tools.slice(TYPE_BAR_VISIBLE).map((tool) => (
+            <div key={tool} className='flex items-center justify-between gap-2'>
+              <span className='text-[11px] text-muted-foreground'>
+                {t(typeBarToolNameKey[tool])}
+              </span>
+              <div className={cn(cell, 'w-14')}>{toolNodes[tool]}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {(contrastRun.isPending || contrast) && (
+        <div className='border-t border-border/60 pt-1.5 text-[11px]'>
+          {contrastRun.isPending ? (
+            <p className='text-muted-foreground'>{t('story.contrast.checking')}</p>
+          ) : contrast ? (
+            <>
+              <p className='mb-1 font-semibold'>
+                {t(
+                  contrast.current.trim() === contrast.other.trim()
+                    ? 'story.contrast.matches'
+                    : 'story.contrast.differs',
+                )}
+              </p>
+              <p className='text-muted-foreground'>
+                {t('story.contrast.current')}: {contrast.current || t('story.contrast.empty')}
+              </p>
+              <p className='mb-1.5'>
+                {t('story.contrast.other')}: {contrast.other || t('story.contrast.empty')}
+              </p>
+              <div className='flex gap-1'>
+                <button
+                  type='button'
+                  className='h-5 rounded bg-primary px-1.5 text-primary-foreground hover:bg-primary/90'
+                  onClick={() => {
+                    if (contrastBlock) {
+                      send(
+                        contrastField === 'source' ? setSourceText : setText,
+                        contrastBlock.id,
+                        contrast.other,
+                      )
+                    }
+                    setContrast(null)
+                  }}
+                >
+                  {t('story.contrast.use')}
+                </button>
+                <button
+                  type='button'
+                  className='h-5 rounded px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+                  onClick={() => setContrast(null)}
+                >
+                  {t('story.contrast.keep')}
+                </button>
+              </div>
+            </>
+          ) : null}
+        </div>
+      )}
+      {customizing && (
+        <div className='border-t border-border/60 pt-1.5'>
+          <TypeBarCustomize profile={profile} onDone={() => setCustomizing(false)} />
+        </div>
+      )}
     </ContextBar>
   )
 }
@@ -833,6 +1067,7 @@ const CHAR_KEYS: CharKey[] = [
 ]
 
 const CASES: ('uppercase' | 'sentence')[] = ['uppercase', 'sentence']
+const OPACITIES = ['100', '75', '50', '25']
 const ROLES: Role[] = ['text', 'narration', 'sfx']
 const ORIENTATIONS: Orientation[] = ['mixed', 'upright', 'sideways', 'tate_chu_yoko']
 /** CSS's marks in its order, each filled and then open. */
