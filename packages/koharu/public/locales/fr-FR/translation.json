@@ -572,6 +572,9 @@
           "sameAsSource": "The translation is identical to the source text.",
           "ocrLow": "Le reconnaisseur a lu ce bloc avec peu de confiance ; la source mérite une vérification.",
           "ocrWord": "Un mot de la source n'est dans aucun dictionnaire et ressemble à un mot connu ; ce peut être une erreur d'OCR.",
+          "longTranslation": "Traduction bien plus longue",
+          "numberMismatch": "Nombres différents",
+          "punctuation": "Ponctuation finale perdue",
           "glossary": "A glossary term whose agreed translation —or protected form— does not appear in the translation.",
           "inconsistent": "The same source text is translated differently in another block on the page."
         }
@@ -938,7 +941,10 @@
         "glossary": "Terme du glossaire non appliqué",
         "sameAsSource": "Identique à la source",
         "ocrLow": "OCR peu sûr",
-        "ocrWord": "Mot d'OCR douteux"
+        "ocrWord": "Mot d'OCR douteux",
+        "longTranslation": "La traduction est bien plus longue que la source ; elle risque de ne pas tenir dans sa bulle.",
+        "numberMismatch": "Les nombres de la traduction diffèrent de la source : un changé, omis ou inventé.",
+        "punctuation": "La source se termine par une interrogation, une exclamation ou des points de suspension perdus dans la traduction."
       },
       "blockCount_one": "{{count}} block",
       "blockCount_other": "{{count}} blocks",

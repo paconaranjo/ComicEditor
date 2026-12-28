@@ -166,6 +166,26 @@ describe('reviewIssues', () => {
     expect(issues.has('d' as never)).toBe(false)
   })
 
+  it('flags a far longer translation, changed numbers and lost closing marks', () => {
+    const issues = reviewIssues(
+      [
+        block(
+          'a',
+          'We have to go home right now and help her!',
+          'Tenemos que salir de este lugar ahora mismo, antes de que sea demasiado tarde para todos nosotros',
+        ),
+        block('b', 'It is 007 and 2,5 here?', 'Es 7 y 2.5 aquí?'),
+        block('c', 'Wait... I have 3', 'Espera, yo tengo'),
+        block('d', 'Yes!', '¡Sí, claro que sí, por supuesto que sí!'),
+      ],
+      [],
+    )
+    expect(issues.get('a' as never)).toEqual(['longTranslation', 'punctuation'])
+    expect(issues.has('b' as never)).toBe(false)
+    expect(issues.get('c' as never)).toEqual(['numberMismatch', 'punctuation'])
+    expect(issues.has('d' as never)).toBe(false)
+  })
+
   it('flags low OCR confidence and questioned words before translation', () => {
     const unsure = {
       ...block('a', "I'll kill you myself, CURSED SWORTE", ''),

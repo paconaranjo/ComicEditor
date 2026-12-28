@@ -325,9 +325,31 @@ export function ocrConfidence(layer: BlockLayer): number | null {
 }
 
 /** A consistency problem a reviewer should look at, beyond the block's status. */
-export type ReviewIssue = 'inconsistent' | 'glossary' | 'sameAsSource' | 'ocrLow' | 'ocrWord'
+export type ReviewIssue =
+  | 'inconsistent'
+  | 'glossary'
+  | 'sameAsSource'
+  | 'ocrLow'
+  | 'ocrWord'
+  | 'longTranslation'
+  | 'numberMismatch'
+  | 'punctuation'
 
 const normalized = (text: string) => text.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+
+/** The numbers a text carries, as values: a decimal comma and a decimal
+ * point are the same number, and so are `007` and `7`, so only a number
+ * truly changed, dropped or invented is questioned. Sorted, because a
+ * translation may move a number within its sentence. */
+const numbersIn = (text: string): string[] =>
+  (text.match(/\d+(?:[.,]\d+)?/g) ?? [])
+    .map((held) => String(Number(held.replace(',', '.'))))
+    .sort()
+
+/** The closing marks a text ends with, quotes and brackets aside: the
+ * question, exclamation or trailing-off a translation should keep. */
+const closingMarks = (text: string): string =>
+  text.trim().match(/([?!…]+)["'»”’)]*$/)?.[1] ?? ''
 
 /** The issues in one page's blocks: the same source translated two ways on the
  * page, a glossary term present in the source whose target (or protected
@@ -362,6 +384,25 @@ export function reviewIssues(
     if (!translation.trim()) continue
     if ((bySource.get(normalized(source))?.size ?? 0) > 1) add(block.id, 'inconsistent')
     if (normalized(source) === normalized(translation)) add(block.id, 'sameAsSource')
+    // Far longer than the source: at least three fifths again and thirty
+    // characters more, on a source long enough for the ratio to mean
+    // something, so a short line freely rendered is never questioned.
+    const sourceLength = normalized(source).length
+    const translationLength = normalized(translation).length
+    if (
+      sourceLength >= 20 &&
+      translationLength >= sourceLength + 30 &&
+      translationLength >= sourceLength * 1.6
+    ) {
+      add(block.id, 'longTranslation')
+    }
+    if (numbersIn(source).join(' ') !== numbersIn(translation).join(' ')) {
+      add(block.id, 'numberMismatch')
+    }
+    const marks = closingMarks(source)
+    if (marks && ![...marks].every((mark) => closingMarks(translation).includes(mark))) {
+      add(block.id, 'punctuation')
+    }
     for (const term of glossary ?? []) {
       if (!normalized(source).includes(normalized(term.source))) continue
       const wanted = term.protected ? term.source : (term.target ?? '')
