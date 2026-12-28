@@ -381,7 +381,7 @@ async fn fetch_public(
             .context("that address has no host")?
             .to_owned();
         let port = url
-            .port_or_known_port()
+            .port_or_known_default()
             .context("that address has no port")?;
         let addresses: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), port))
             .await
