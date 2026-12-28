@@ -197,7 +197,7 @@ impl Package for Cuda {
                             .all(|library| folder.join(library).is_file())
                     },
                     move |stage| async move {
-                        extract(&url, &stage, LIBRARIES).await?;
+                        extract(&url, &stage, LIBRARIES, None).await?;
                         Ok(stage)
                     },
                 )

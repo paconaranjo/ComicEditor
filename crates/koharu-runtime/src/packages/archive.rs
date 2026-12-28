@@ -1,24 +1,31 @@
 //! The archives packages come in: Koharu's own `.tar.gz` releases and
 //! Python's `.whl` wheels.
 
-use std::{io::copy, path::Path};
+use std::{
+    io::{Read, copy},
+    path::Path,
+};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use flate2::read::GzDecoder;
 use fs_err::{File, create_dir_all};
 use globset::{GlobBuilder, GlobSetBuilder};
+use sha2::{Digest, Sha256};
 
 use crate::transfer;
 
 /// The files an archive of libraries is extracted for.
 pub(super) const LIBRARIES: &[&str] = &["**/*.dll", "**/*.dylib", "**/*.so", "**/*.so.*"];
 
-/// Fetches an archive into `stage`, on the store's own volume, and extracts
-/// the files matching `patterns` off the async threads.
+/// Fetches an archive into `stage`, on the store's own volume, verifies
+/// its pinned SHA-256 when it has one, and extracts the files matching
+/// `patterns` off the async threads. Nothing is extracted from an archive
+/// whose hash doesn't match.
 pub(super) async fn extract(
     url: &str,
     stage: &Path,
     patterns: &'static [&'static str],
+    sha256: Option<&str>,
 ) -> Result<()> {
     let name = url
         .rsplit('/')
@@ -27,7 +34,11 @@ pub(super) async fn extract(
     let archive = stage.join(name);
     transfer::fetch(url, &archive).await?;
     let stage = stage.to_owned();
+    let sha256 = sha256.map(str::to_owned);
     tokio::task::spawn_blocking(move || {
+        if let Some(expected) = &sha256 {
+            verify(&archive, expected)?;
+        }
         unpack(&archive, &stage, patterns)?;
         fs_err::remove_file(&archive)?;
         Ok(())
@@ -84,4 +95,39 @@ fn extract_tarball(
         }
     }
     Ok(())
+}
+
+/// Whether `archive` is the file `expected` pins, by SHA-256.
+fn verify(archive: &Path, expected: &str) -> Result<()> {
+    let mut file = File::open(archive)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    ensure!(
+        format!("{:x}", hasher.finalize()) == expected,
+        "{} doesn't match its pinned SHA-256",
+        archive.display()
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verifies_the_pinned_sha256() {
+        let folder = tempfile::tempdir().unwrap();
+        let archive = folder.path().join("package.tar.gz");
+        std::fs::write(&archive, b"weights").unwrap();
+        let digest = format!("{:x}", Sha256::digest(b"weights"));
+        assert!(verify(&archive, &digest).is_ok());
+        assert!(verify(&archive, &"0".repeat(64)).is_err());
+    }
 }

@@ -27,6 +27,40 @@ static LIBTORCH: Release = Release {
         "**/*.so.*",
         "**/aotriton.images/**",
     ],
+    digests: &[
+        (
+            "aarch64-apple-darwin-metal.tar.gz",
+            "3bde2e2f14a8d7a656cc5eb56074849b7d4f1b7103529aea985828e4f3754fd6",
+        ),
+        (
+            "aarch64-unknown-linux-gnu-cuda.tar.gz",
+            "9ec903f2489dc9714a05ebdea4d668ca46f859e7463a682300525031e2062d14",
+        ),
+        (
+            "x86_64-pc-windows-msvc-cpu.tar.gz",
+            "ca88e8e2e5008aca56d8059c634ed8694ee4285e2915d4abbb2941ca0424195c",
+        ),
+        (
+            "x86_64-pc-windows-msvc-cuda.tar.gz",
+            "0df3d0e537498e06b2aae53917ce7703c3211488af82e89001ec4f408b52376d",
+        ),
+        (
+            "x86_64-pc-windows-msvc-hip.tar.gz",
+            "3ec8e769c77c9ea30d62bd8fa61ddb743f295ad470798c14d151f83e4dffb866",
+        ),
+        (
+            "x86_64-unknown-linux-gnu-cpu.tar.gz",
+            "9708c185bf23cf441e1c1cb2ec84b1b7cc4592695336a0e33abbf216eed42bf1",
+        ),
+        (
+            "x86_64-unknown-linux-gnu-cuda.tar.gz",
+            "e29e2657d42c23643742855292d2d0730710b693e42718e8804d729e4cac9405",
+        ),
+        (
+            "x86_64-unknown-linux-gnu-hip.tar.gz",
+            "8c234a4e64fd8599ab4ce21e989d21dec471f40994109c4910db67d20b2901ab",
+        ),
+    ],
 };
 
 /// The shim at the release `koharu-torch-sys`'s headers come from.
@@ -35,6 +69,40 @@ static SHIM: Release = Release {
     package: "koharu-torch",
     tag: koharu_torch_sys::SHIM,
     files: LIBRARIES,
+    digests: &[
+        (
+            "aarch64-apple-darwin-metal.tar.gz",
+            "665ca883e4e1996ee1f43e118c50db9eaeb0d6c2fcf34d75981e165ae8843fe1",
+        ),
+        (
+            "aarch64-unknown-linux-gnu-cuda.tar.gz",
+            "4355eaae094927f115b44fdec805d0ecfc0097042e0ee9c56003049d1ecfeac8",
+        ),
+        (
+            "x86_64-pc-windows-msvc-cpu.tar.gz",
+            "167ad2e18fb9d340cc8d3467a073e2f9ba25d244f7c694b2e3cbb5de65734f22",
+        ),
+        (
+            "x86_64-pc-windows-msvc-cuda.tar.gz",
+            "efec5ae3a06ca6717fc75f59e63bac6e1552e903c0847d895b09987e4e2fa734",
+        ),
+        (
+            "x86_64-pc-windows-msvc-hip.tar.gz",
+            "bf80b6bf57b324c09c2e10e41e4c9bd1253b3ef62322ffd5bbb8331b8f9081ae",
+        ),
+        (
+            "x86_64-unknown-linux-gnu-cpu.tar.gz",
+            "d1934f439526ee4ea1bac6abdfe96a51128154ca58f873ad7bdb2e102e3f680d",
+        ),
+        (
+            "x86_64-unknown-linux-gnu-cuda.tar.gz",
+            "5e21864ee41becbd0b56a5f791f94b5708e77d643168aa87de6cdff937b66603",
+        ),
+        (
+            "x86_64-unknown-linux-gnu-hip.tar.gz",
+            "b2d3132778ae28a14fda11a727e494d74c1f320d952b540236e1d7f68fca5dca",
+        ),
+    ],
 };
 
 /// libtorch's own libraries for a GPU's `backend`, in load order, before the
