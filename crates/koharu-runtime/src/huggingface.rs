@@ -221,10 +221,7 @@ struct LfsInfo {
 fn checked(entry: PathInfo) -> Result<Expected> {
     match entry.lfs {
         Some(lfs) => {
-            ensure!(
-                is_sha256(&lfs.oid),
-                "the Hub gave no SHA-256 for an LFS file"
-            );
+            ensure!(is_sha256(&lfs.oid), "the Hub gave no SHA-256 for an LFS file");
             ensure!(
                 lfs.size.is_none_or(|size| size == entry.size),
                 "the Hub gave two sizes for an LFS file"
@@ -238,8 +235,7 @@ fn checked(entry: PathInfo) -> Result<Expected> {
         // of its git framing.
         None => {
             ensure!(
-                entry.oid.len() == 40
-                    && entry.oid.bytes().all(|byte| byte.is_ascii_hexdigit()),
+                entry.oid.len() == 40 && entry.oid.bytes().all(|byte| byte.is_ascii_hexdigit()),
                 "the Hub gave no git blob id for a file"
             );
             Ok(Expected {
@@ -434,8 +430,7 @@ mod tests {
             size: 155_853_620,
             path: "onnx/model.onnx".to_owned(),
             lfs: Some(LfsInfo {
-                oid: "21ac8daa8e7873ae7a11e136c2092f276f2f4a247cea99528bd0cd616a42ec1a"
-                    .to_owned(),
+                oid: "21ac8daa8e7873ae7a11e136c2092f276f2f4a247cea99528bd0cd616a42ec1a".to_owned(),
                 size: Some(155_853_620),
             }),
         };
