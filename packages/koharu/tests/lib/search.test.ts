@@ -7,6 +7,7 @@ import {
   parseCorrections,
   questionedWordSuggestions,
   questionedWords,
+  registerDictionary,
   replaceOccurrences,
   spellIssues,
   type SearchEntry,
@@ -183,5 +184,33 @@ describe('questionedWords', () => {
       suggestions: expect.arrayContaining(['sword']),
     })
     expect(questionedWordSuggestions('Wallace Gromit')).toEqual([])
+  })
+})
+
+describe('registerDictionary', () => {
+  it('knows derived forms and suggests the form a typo meant', () => {
+    registerDictionary(
+      'es',
+      ['3', 'hablar/AB', 'casa/S', 'recibido'].join('\n'),
+      [
+        'SET UTF-8',
+        'SFX A Y 2',
+        'SFX A ar ado ar$',
+        'SFX A ar aban ar$',
+        'SFX B Y 1',
+        'SFX B ar ando ar$',
+        'SFX S Y 1',
+        'SFX S 0 s [aeiou]$',
+      ].join('\n'),
+    )
+    // Conjugations the affix rules derive are known, not questioned.
+    expect(questionedWords('Lo he hablado ayer en casa')).toEqual([])
+    expect(questionedWords('Estaban hablando en las casas')).toEqual([])
+    // A typo in a derived form is questioned with that form suggested,
+    // not only its dictionary lemma.
+    expect(questionedWordSuggestions('Lo he hablavan ayer')).toContainEqual({
+      word: 'hablavan',
+      suggestions: expect.arrayContaining(['hablaban']),
+    })
   })
 })

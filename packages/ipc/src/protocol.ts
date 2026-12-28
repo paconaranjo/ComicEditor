@@ -490,6 +490,12 @@ export type FontFace = {
 }
 
 /**  A family as the font list shows it, installed or bundled. */
+/** A language's Hunspell dictionary as text: the word list and the affix rules that derive its forms. */
+export type Dictionary = {
+  dic: string
+  aff: string
+}
+
 export type FontFamily = {
   name: string
   faces: FontFace[]
@@ -2008,6 +2014,11 @@ export const commands = {
   getStyleSample: (style: CharStyle, letters: string) =>
     runner('get_style_sample', (options) =>
       invoke<ArrayBuffer>('get_style_sample', { style, letters }, options),
+    ),
+  /** `language`'s dictionary (`en`, `es`, or `fr`), downloaded and verified on first use and read from the dictionaries folder after that. */
+  getDictionary: (language: string) =>
+    runner('get_dictionary', (options) =>
+      invoke<Dictionary>('get_dictionary', { language }, options),
     ),
   /** Adds pages after the project's last: from picked or dropped files and folders, in name order, numbers by value, and an archive's or a PDF's own pages in theirs; or from the clipboard's image. Gives back the first page added, if any. */
   import: (source: ImportSource) =>

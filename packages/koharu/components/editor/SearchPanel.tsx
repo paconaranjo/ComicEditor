@@ -4,6 +4,7 @@ import { Download, Plus, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { loadDictionary } from '@/lib/dictionaries'
 import {
   findLayer,
   isBlockLayer,
@@ -148,6 +149,13 @@ export function SearchPanel({
       )
       const targetLanguage = (['en', 'es', 'fr'] as const).find((language) =>
         target.toLocaleLowerCase().startsWith(language),
+      )
+      // The full dictionaries download on this first spelling use; a
+      // language that cannot be fetched keeps its core vocabulary.
+      await Promise.all(
+        (targetLanguage ? [sourceLanguage, targetLanguage] : [sourceLanguage]).map((language) =>
+          loadDictionary(language),
+        ),
       )
       setSpelling(
         spellIssues(

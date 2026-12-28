@@ -1,8 +1,10 @@
 'use client'
 
 import { BookmarkPlus, Check } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { loadDictionaries } from '@/lib/dictionaries'
 import { send, useProject } from '@/lib/queries'
 import { setCorrections, setSourceText } from '@/lib/scene'
 import {
@@ -32,6 +34,19 @@ export function OcrCorrections({
 }) {
   const { t } = useTranslation()
   const rules = useProject().data?.meta.corrections
+  // The full dictionaries download on this first OCR review; once they
+  // register, the words are read again against them. Until then, and
+  // when a download fails, the core vocabulary answers.
+  const [, setDictionariesReady] = useState(false)
+  useEffect(() => {
+    let held = true
+    void loadDictionaries().then((loaded) => {
+      if (held && loaded) setDictionariesReady(true)
+    })
+    return () => {
+      held = false
+    }
+  }, [])
   const questioned = questionedWordSuggestions(source)
   const saved = applyCorrections(source, rules, 'source')
   if (!questioned.length && saved === source) return null
