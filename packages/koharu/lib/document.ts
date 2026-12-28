@@ -348,8 +348,7 @@ const numbersIn = (text: string): string[] =>
 
 /** The closing marks a text ends with, quotes and brackets aside: the
  * question, exclamation or trailing-off a translation should keep. */
-const closingMarks = (text: string): string =>
-  text.trim().match(/([?!…]+)["'»”’)]*$/)?.[1] ?? ''
+const closingMarks = (text: string): string => text.trim().match(/([?!…]+)["'»”’)]*$/)?.[1] ?? ''
 
 /** The issues in one page's blocks: the same source translated two ways on the
  * page, a glossary term present in the source whose target (or protected
