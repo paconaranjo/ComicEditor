@@ -1709,6 +1709,8 @@ export type Thresholds = {
 export type Tool =
   | 'select'
   | 'direct_select'
+  /** The balloon vectors tool: the outline of the balloon holding the selected text, reshaped by its anchors as Direct Selection reshapes a text's frame. */
+  | 'balloon_vectors'
   /**
    *  Photoshop's Rectangular Marquee: marks a rectangle of the page's
    *  pixels.
@@ -1817,6 +1819,23 @@ export type Typed = {
 }
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value }
+
+/**
+ * What the type bar's vector buttons do to the picked anchors of the frame
+ * or balloon outline being edited, as Photoshop's path tools do.
+ */
+export type VectorAction =
+  /** Aligns each picked anchor's handles, making it smooth. */
+  | 'smooth'
+  /** Retracts each picked anchor's handles onto it, making it a corner. */
+  | 'corner'
+  /**
+   * Adds an anchor on the segment after the first picked one, or on the
+   * longest segment with none picked, without changing the shape.
+   */
+  | 'add'
+  /** Removes the picked anchors, joining their neighbours. */
+  | 'delete'
 
 /**
  *  A vendor, by rig's name, and whether its sign-in or key is stored. What
@@ -2087,6 +2106,12 @@ export const commands = {
     runner('set_wand', (options) => invoke<null>('set_wand', { wand }, options)),
   setStamp: (stamp: Stamp) =>
     runner('set_stamp', (options) => invoke<null>('set_stamp', { stamp }, options)),
+  /** Whether editing a balloon's outline moves the selected text's path frame with it, as the type bar's switch sets it. */
+  setVectorLink: (link: boolean) =>
+    runner('set_vector_link', (options) => invoke<null>('set_vector_link', { link }, options)),
+  /** What a type bar vector button does to the picked anchors of the frame or balloon outline being edited. */
+  vectorAction: (action: VectorAction) =>
+    runner('vector_action', (options) => invoke<null>('vector_action', { action }, options)),
   setColors: (colors: Colors) =>
     runner('set_colors', (options) => invoke<null>('set_colors', { colors }, options)),
   /** Whether the Story panel shows, and the text whose entry the pointer is on, which the canvas numbers and outlines. */
@@ -2120,7 +2145,7 @@ export const commands = {
   /** The selection the Layers panel made. */
   select: (layers: LayerId[]) =>
     runner('select', (options) => invoke<null>('select', { layers }, options)),
-  /** Moves the selection `dx` and `dy` page pixels with the Move tool, as Photoshop's arrow keys nudge it. */
+  /** Moves the selection, or a vector tool's picked anchors, `dx` and `dy` page pixels, as Photoshop's arrow keys nudge it. */
   nudge: (dx: number, dy: number) =>
     runner('nudge', (options) => invoke<null>('nudge', { dx, dy }, options)),
   /** Fills the area the marquee, the lasso, and the magic wand marked with `model` after `prompt`, or the inpainter's own prompt when there's none, as Photoshop's Generative Fill does with the model its bar shows; `None` while no area is marked. The model is this run's only, in the settings' place. */

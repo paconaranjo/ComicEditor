@@ -211,6 +211,7 @@
       "detect": "Detection",
       "distort": "Distort",
       "duplicate_layers": "Duplicate layers",
+      "edit_balloon_outline": "Edit balloon outline",
       "edit_frame": "Edit frame",
       "erase": "Erase",
       "import": "Import pages",
@@ -338,6 +339,16 @@
     "translation": "Translation",
     "type": "Type",
     "uppercase": "Uppercase",
+    "vectors": {
+      "addNode": "Add node",
+      "balloon": "Balloon vectors",
+      "corner": "Corner",
+      "deleteNode": "Delete node",
+      "link": "Link text to outline",
+      "noBalloon": "This text is not inside a balloon",
+      "nodes": "Nodes and handles",
+      "smooth": "Smooth"
+    },
     "vertical": "Vertical"
   },
   "layers": {
@@ -1082,6 +1093,7 @@
   "tools": {
     "aligned": "Aligned",
     "antialias": "Anti-alias",
+    "balloon_vectors": "Balloon vectors",
     "block": "Text block",
     "brushSize": "Brush size",
     "brushSizeInput": "Brush size",

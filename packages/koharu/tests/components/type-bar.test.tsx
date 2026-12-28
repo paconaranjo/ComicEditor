@@ -280,6 +280,40 @@ describe('western type bar group', () => {
     expect(useKoharuStore.getState().typeBarGroups.oriental).toContain('ruby')
   })
 
+  it('offers balloon vectors and nodes in the specialized profile', async () => {
+    const inside: Layer = {
+      ...base,
+      id: 'holder',
+      name: 'holder',
+      kind: 'balloon',
+      outline: 'M0 0H80V40H0Z',
+      children: [block],
+    }
+    showBar([inside], 'western')
+    act(() => useKoharuStore.setState({ tool: 'select', vectorLink: true }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Specialized' }))
+    const balloonVectors = screen.getByLabelText('Balloon vectors')
+    expect(balloonVectors).not.toBeDisabled()
+    expect(screen.getByLabelText('Nodes and handles')).not.toBeDisabled()
+    const action = vi.spyOn(commands, 'vectorAction').mockResolvedValue(null)
+    fireEvent.click(balloonVectors)
+    expect(useKoharuStore.getState().tool).toBe('balloon_vectors')
+    // The link switch starts on; the vector buttons reach the canvas.
+    expect(screen.getByLabelText('Link text to outline')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Smooth' }))
+    await waitFor(() => expect(action).toHaveBeenCalledWith('smooth'))
+    fireEvent.click(screen.getByLabelText('Nodes and handles'))
+    expect(useKoharuStore.getState().tool).toBe('direct_select')
+  })
+
+  it('disables balloon vectors for a text outside a balloon', async () => {
+    showBar([block], 'western')
+    act(() => useKoharuStore.setState({ tool: 'select' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Specialized' }))
+    expect(screen.getByLabelText('Balloon vectors')).toBeDisabled()
+    expect(screen.getByLabelText('Nodes and handles')).not.toBeDisabled()
+  })
+
   it('shows opacity and cross-check in the specialized profile', async () => {
     const edit = showBar([block], 'western')
     fireEvent.click(await screen.findByRole('button', { name: 'Specialized' }))

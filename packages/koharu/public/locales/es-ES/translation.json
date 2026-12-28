@@ -211,6 +211,7 @@
       "detect": "Detección",
       "distort": "Distorsionar",
       "duplicate_layers": "Duplicar capas",
+      "edit_balloon_outline": "Editar contorno del globo",
       "edit_frame": "Editar marco",
       "erase": "Borrar",
       "import": "Importar páginas",
@@ -338,6 +339,16 @@
     "translation": "Traducción",
     "type": "Tipografía",
     "uppercase": "Mayúsculas",
+    "vectors": {
+      "addNode": "Añadir nodo",
+      "balloon": "Vectores del globo",
+      "corner": "Esquina",
+      "deleteNode": "Eliminar nodo",
+      "link": "Vincular texto al contorno",
+      "noBalloon": "Este texto no está dentro de un globo",
+      "nodes": "Nodos y tiradores",
+      "smooth": "Suave"
+    },
     "vertical": "Vertical"
   },
   "layers": {
@@ -1082,6 +1093,7 @@
   "tools": {
     "aligned": "Alineado",
     "antialias": "Suavizar",
+    "balloon_vectors": "Vectores del globo",
     "block": "Bloque de texto",
     "brushSize": "Tamaño del pincel",
     "brushSizeInput": "Tamaño del pincel",

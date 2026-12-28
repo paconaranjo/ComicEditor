@@ -211,6 +211,7 @@
       "detect": "検出",
       "distort": "自由な形に",
       "duplicate_layers": "レイヤーを複製",
+      "edit_balloon_outline": "Edit balloon outline",
       "edit_frame": "フレームを編集",
       "erase": "消去",
       "import": "ページを読み込み",
@@ -338,6 +339,16 @@
     "translation": "翻訳",
     "type": "タイポグラフィ",
     "uppercase": "Uppercase",
+    "vectors": {
+      "addNode": "Add node",
+      "balloon": "Balloon vectors",
+      "corner": "Corner",
+      "deleteNode": "Delete node",
+      "link": "Link text to outline",
+      "noBalloon": "This text is not inside a balloon",
+      "nodes": "Nodes and handles",
+      "smooth": "Smooth"
+    },
     "vertical": "縦書き"
   },
   "layers": {
@@ -1082,6 +1093,7 @@
   "tools": {
     "aligned": "調整あり",
     "antialias": "アンチエイリアス",
+    "balloon_vectors": "Balloon vectors",
     "block": "テキストブロック",
     "brushSize": "ブラシサイズ",
     "brushSizeInput": "ブラシサイズ",

@@ -211,6 +211,7 @@
       "detect": "Phát hiện vùng chữ",
       "distort": "Bóp méo",
       "duplicate_layers": "Nhân bản lớp",
+      "edit_balloon_outline": "Edit balloon outline",
       "edit_frame": "Sửa khung",
       "erase": "Tẩy",
       "import": "Nhập trang",
@@ -338,6 +339,16 @@
     "translation": "Bản dịch",
     "type": "Kiểu chữ",
     "uppercase": "Uppercase",
+    "vectors": {
+      "addNode": "Add node",
+      "balloon": "Balloon vectors",
+      "corner": "Corner",
+      "deleteNode": "Delete node",
+      "link": "Link text to outline",
+      "noBalloon": "This text is not inside a balloon",
+      "nodes": "Nodes and handles",
+      "smooth": "Smooth"
+    },
     "vertical": "Dọc"
   },
   "layers": {
@@ -1082,6 +1093,7 @@
   "tools": {
     "aligned": "Căn theo",
     "antialias": "Khử răng cưa",
+    "balloon_vectors": "Balloon vectors",
     "block": "Khối chữ",
     "brushSize": "Cỡ cọ",
     "brushSizeInput": "Cỡ cọ",

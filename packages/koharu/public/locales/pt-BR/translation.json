@@ -211,6 +211,7 @@
       "detect": "Detecção",
       "distort": "Distorcer",
       "duplicate_layers": "Duplicar camadas",
+      "edit_balloon_outline": "Edit balloon outline",
       "edit_frame": "Editar quadro",
       "erase": "Apagar",
       "import": "Importar páginas",
@@ -338,6 +339,16 @@
     "translation": "Tradução",
     "type": "Tipografia",
     "uppercase": "Uppercase",
+    "vectors": {
+      "addNode": "Add node",
+      "balloon": "Balloon vectors",
+      "corner": "Corner",
+      "deleteNode": "Delete node",
+      "link": "Link text to outline",
+      "noBalloon": "This text is not inside a balloon",
+      "nodes": "Nodes and handles",
+      "smooth": "Smooth"
+    },
     "vertical": "Vertical"
   },
   "layers": {
@@ -1082,6 +1093,7 @@
   "tools": {
     "aligned": "Alinhado",
     "antialias": "Suavização de serrilhado",
+    "balloon_vectors": "Balloon vectors",
     "block": "Bloco de texto",
     "brushSize": "Tamanho do pincel",
     "brushSizeInput": "Tamanho do pincel",

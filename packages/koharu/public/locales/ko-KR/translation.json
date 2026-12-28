@@ -211,6 +211,7 @@
       "detect": "감지",
       "distort": "왜곡",
       "duplicate_layers": "레이어 복제",
+      "edit_balloon_outline": "Edit balloon outline",
       "edit_frame": "프레임 편집",
       "erase": "지우기",
       "import": "페이지 가져오기",
@@ -338,6 +339,16 @@
     "translation": "번역",
     "type": "타이포그래피",
     "uppercase": "Uppercase",
+    "vectors": {
+      "addNode": "Add node",
+      "balloon": "Balloon vectors",
+      "corner": "Corner",
+      "deleteNode": "Delete node",
+      "link": "Link text to outline",
+      "noBalloon": "This text is not inside a balloon",
+      "nodes": "Nodes and handles",
+      "smooth": "Smooth"
+    },
     "vertical": "세로쓰기"
   },
   "layers": {
@@ -1082,6 +1093,7 @@
   "tools": {
     "aligned": "정렬",
     "antialias": "앤티 앨리어스",
+    "balloon_vectors": "Balloon vectors",
     "block": "텍스트 블록",
     "brushSize": "브러시 크기",
     "brushSizeInput": "브러시 크기",

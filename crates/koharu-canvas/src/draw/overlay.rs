@@ -305,14 +305,43 @@ impl<'a, 'g> Overlay<'a, 'g> {
         }
     }
 
-    /// A frame's page `outline` and its `anchors`, as Photoshop draws a
-    /// path's: hollow squares, and the `picked` ones filled.
-    pub fn anchors(&mut self, outline: &BezPath, anchors: &[Point], picked: &[usize]) {
-        self.outline(outline);
+    /// A path's page `outline` and its `anchors`, as Photoshop draws a
+    /// path's: hollow squares, and the `picked` ones filled, their
+    /// `handles` circles on thin lines from their anchors. A balloon's
+    /// outline draws `dashed`, a guide over the printed balloon, which it
+    /// neither fills nor replaces.
+    pub fn anchors(
+        &mut self,
+        outline: &BezPath,
+        anchors: &[Point],
+        picked: &[usize],
+        handles: &[(Point, Point)],
+        dashed: bool,
+    ) {
+        match dashed {
+            true => {
+                let path = self.view.to_screen() * outline.clone();
+                let scale = self.view.scale();
+                let stroke = Stroke::new(scale).with_dashes(0.0, [6.0 * scale, 4.0 * scale]);
+                let selection = color(self.colors.selection);
+                self.stroked(stroke, selection, &path);
+            }
+            false => self.outline(outline),
+        }
         let to_screen = self.view.to_screen();
         let selection = color(self.colors.selection);
         let side = (HANDLE - 1.0) * self.view.scale();
         let line = Stroke::new(self.view.scale());
+        for &(anchor, handle) in handles {
+            self.stroked(
+                line.clone(),
+                selection,
+                &Line::new(to_screen * anchor, to_screen * handle),
+            );
+            let circle = Circle::new(to_screen * handle, side * 0.5);
+            self.filled(Affine::IDENTITY, Color::WHITE, &circle);
+            self.stroked(line.clone(), selection, &circle);
+        }
         for (index, &anchor) in anchors.iter().enumerate() {
             let square = Rect::from_center_size(to_screen * anchor, (side, side));
             let fill = match picked.contains(&index) {

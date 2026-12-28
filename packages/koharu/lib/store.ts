@@ -124,6 +124,9 @@ interface KoharuStore {
   brush: CanvasBrush
   wand: Wand
   stamp: Stamp
+  /** Whether editing a balloon's outline moves the selected text's path
+   * frame with it; on by default, as the type bar's switch shows. */
+  vectorLink: boolean
   /** The right pane's tab, which the canvas numbers the texts for while it's Story. */
   panel: Panel
   /** The text whose Story entry the pointer is over, outlined on the canvas. */
@@ -196,6 +199,7 @@ interface KoharuStore {
   setBrush: (brush: CanvasBrush) => void
   setWand: (wand: Partial<Wand>) => void
   setStamp: (stamp: Partial<Stamp>) => void
+  setVectorLink: (vectorLink: boolean) => void
   dismissJob: (id: string) => void
   dismissDownload: (id: number) => void
 }
@@ -221,6 +225,7 @@ export const useKoharuStore = create<KoharuStore>()(
       // Photoshop's defaults, as the canvas's.
       wand: { tolerance: 32, contiguous: true, antialias: true },
       stamp: { aligned: true },
+      vectorLink: true,
       panel: 'layers',
       storyHover: null,
       processingScope: 'project',
@@ -272,6 +277,7 @@ export const useKoharuStore = create<KoharuStore>()(
       setBrush: (brush) => set({ brush }),
       setWand: (wand) => set((state) => ({ wand: { ...state.wand, ...wand } })),
       setStamp: (stamp) => set((state) => ({ stamp: { ...state.stamp, ...stamp } })),
+      setVectorLink: (vectorLink) => set({ vectorLink }),
       dismissJob: (id) =>
         set((state) => {
           const jobs = { ...state.jobs }
@@ -295,6 +301,7 @@ export const useKoharuStore = create<KoharuStore>()(
         brush,
         wand,
         stamp,
+        vectorLink,
         rulers,
         grid,
         canvasColor,
@@ -313,6 +320,7 @@ export const useKoharuStore = create<KoharuStore>()(
         brush,
         wand,
         stamp,
+        vectorLink,
         rulers,
         grid,
         canvasColor,

@@ -211,6 +211,7 @@
       "detect": "الكشف",
       "distort": "تشويه",
       "duplicate_layers": "نسخ الطبقات",
+      "edit_balloon_outline": "Edit balloon outline",
       "edit_frame": "تحرير الإطار",
       "erase": "مسح",
       "import": "استيراد الصفحات",
@@ -338,6 +339,16 @@
     "translation": "الترجمة",
     "type": "النوع",
     "uppercase": "Uppercase",
+    "vectors": {
+      "addNode": "Add node",
+      "balloon": "Balloon vectors",
+      "corner": "Corner",
+      "deleteNode": "Delete node",
+      "link": "Link text to outline",
+      "noBalloon": "This text is not inside a balloon",
+      "nodes": "Nodes and handles",
+      "smooth": "Smooth"
+    },
     "vertical": "عمودي"
   },
   "layers": {
@@ -1082,6 +1093,7 @@
   "tools": {
     "aligned": "محاذاة",
     "antialias": "تنعيم الحواف",
+    "balloon_vectors": "Balloon vectors",
     "block": "كتلة نص",
     "brushSize": "حجم الفرشاة",
     "brushSizeInput": "حجم الفرشاة",
