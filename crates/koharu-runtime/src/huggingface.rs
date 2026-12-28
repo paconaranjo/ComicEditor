@@ -139,15 +139,16 @@ impl Repository {
             std::env::var("HF_ENDPOINT").unwrap_or_else(|_| "https://huggingface.co".to_owned());
         let url = format!(
             "{}/api/{}/{}/paths-info/{}",
-            endpoint.trim_end_matches('/'), self.kind.plural(), self.id, self.commit
+            endpoint.trim_end_matches('/'),
+            self.kind.plural(),
+            self.id,
+            self.commit
         );
         let entries = (|| async {
             let mut request = transfer::client()
                 .await?
                 .post(&url)
-                .json(&PathsInfoRequest {
-                    paths: [name],
-                });
+                .json(&PathsInfoRequest { paths: [name] });
             if let Ok(token) = std::env::var("HF_TOKEN")
                 && !token.is_empty()
             {
@@ -220,7 +221,10 @@ struct LfsInfo {
 fn checked(entry: PathInfo) -> Result<Expected> {
     match entry.lfs {
         Some(lfs) => {
-            ensure!(is_sha256(&lfs.oid), "the Hub gave no SHA-256 for an LFS file");
+            ensure!(
+                is_sha256(&lfs.oid),
+                "the Hub gave no SHA-256 for an LFS file"
+            );
             ensure!(
                 lfs.size.is_none_or(|size| size == entry.size),
                 "the Hub gave two sizes for an LFS file"
