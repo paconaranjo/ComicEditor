@@ -825,8 +825,7 @@ export function TypeBar() {
             [
               [
                 'bold',
-                Blend,
-  Bold,
+                Bold,
                 faux.bold ? t('inspector.fontStyles.fauxBold') : t('inspector.fontStyles.bold'),
                 bold,
                 toggleBold,
