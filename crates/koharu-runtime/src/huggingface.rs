@@ -131,16 +131,15 @@ impl Repository {
     /// the bytes.
     async fn expected(&self, name: &str) -> Result<Expected> {
         let (owner, repository) = hf_hub::split_id(self.id);
-        let entries = client()
-            .await?
-            .repository(self.kind, owner, repository)
+        let repository = client().await?.repository(self.kind, owner, repository);
+        let entries = repository
             .get_paths_info()
             .paths(vec![name.to_owned()])
             .revision(self.commit)
             .send()
             .await
             .with_context(|| format!("couldn't ask the Hub what {name} is at {}", self.commit))?;
-        entries
+        let (oid, size, lfs) = entries
             .into_iter()
             .find_map(|entry| match entry {
                 RepoTreeEntry::File {
@@ -152,25 +151,49 @@ impl Repository {
                 } if path == name => Some((oid, size, lfs)),
                 _ => None,
             })
-            .map(|(oid, size, lfs)| match lfs {
-                // An LFS file's content hash is its SHA-256; without one
-                // there is nothing to verify against, so refuse it.
-                Some(lfs) => lfs
-                    .sha256
-                    .map(|sha256| Expected {
-                        size: lfs.size.unwrap_or(size),
-                        hash: Hash::Sha256(sha256),
-                    })
-                    .context("the Hub gave no SHA-256 for an LFS file"),
-                // A file in git itself is named by its blob id, the SHA-1
-                // of its git framing.
-                None => Ok(Expected {
-                    size,
-                    hash: Hash::GitBlob(oid),
-                }),
-            })
-            .transpose()?
-            .with_context(|| format!("{name} is not in {} at {}", self.id, self.commit))
+            .with_context(|| format!("{name} is not in {} at {}", self.id, self.commit))?;
+        match lfs {
+            // An LFS file's content hash is its SHA-256. paths-info names
+            // it `oid`, which hf-hub does not read into `sha256`, so it
+            // arrives empty; the resolve HEAD's ETag is that same SHA-256.
+            Some(lfs) => {
+                let sha256 = match lfs.sha256 {
+                    Some(sha256) => sha256,
+                    None => {
+                        let metadata = repository
+                            .get_file_metadata()
+                            .filepath(name.to_owned())
+                            .revision(self.commit)
+                            .send()
+                            .await
+                            .with_context(|| {
+                                format!("couldn't ask the Hub what {name} is at {}", self.commit)
+                            })?;
+                        ensure!(
+                            metadata.commit_hash == self.commit,
+                            "the Hub resolved {name} at {}, not {}",
+                            metadata.commit_hash,
+                            self.commit
+                        );
+                        ensure!(
+                            is_sha256(&metadata.etag),
+                            "the Hub gave no SHA-256 for an LFS file"
+                        );
+                        metadata.etag.to_ascii_lowercase()
+                    }
+                };
+                Ok(Expected {
+                    size: lfs.size.unwrap_or(size),
+                    hash: Hash::Sha256(sha256),
+                })
+            }
+            // A file in git itself is named by its blob id, the SHA-1
+            // of its git framing.
+            None => Ok(Expected {
+                size,
+                hash: Hash::GitBlob(oid),
+            }),
+        }
     }
 
     fn path(&self, name: &str) -> PathBuf {
@@ -227,6 +250,11 @@ fn verify(path: &Path, expected: &Expected) -> Result<()> {
         path.display()
     );
     Ok(())
+}
+
+/// Whether `text` is a SHA-256 written in hexadecimal.
+fn is_sha256(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 /// Lowercase hexadecimal, as the Hub writes its hashes.
@@ -346,5 +374,12 @@ mod tests {
             hash: Hash::GitBlob("0".repeat(40)),
         };
         assert!(verify(&path, &wrong).is_err());
+    }
+
+    #[test]
+    fn only_a_full_hexadecimal_hash_is_a_sha256() {
+        assert!(is_sha256(&"a".repeat(64)));
+        assert!(!is_sha256(&"a".repeat(40)));
+        assert!(!is_sha256(&"g".repeat(64)));
     }
 }
