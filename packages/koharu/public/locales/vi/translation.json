@@ -28,8 +28,10 @@
     "done": "Done"
   },
   "agent": {
+    "allow": "Allow",
     "cancel": "Hủy",
     "cancelled": "Đã hủy.",
+    "confirmTool": "Allow the agent to use {{tool}}?",
     "emptyDescription": "Bạn có thể nhờ trợ lý kiểm tra, dịch, chỉnh sửa hoặc xử lý dự án. Trợ lý chỉ xem ảnh trang truyện khi cần.",
     "emptyTitle": "Bạn muốn {{name}} làm gì?",
     "failed": "Trợ lý chưa thực hiện được yêu cầu.",
@@ -39,6 +41,7 @@
     "newChat": "Cuộc trò chuyện mới",
     "placeholder": "Yêu cầu {{name}} hỗ trợ dự án này…",
     "reasoning": "Suy luận",
+    "reject": "Reject",
     "send": "Gửi",
     "thinking": "Đang suy nghĩ…",
     "thought": "Đã suy nghĩ trong {{seconds}} giây",

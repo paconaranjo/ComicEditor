@@ -13,6 +13,8 @@ export type Part =
       arguments: unknown
       state: 'running' | 'done' | 'failed'
       error: string | null
+      /** The user's answer the call waits for, when it changes, runs, imports, or exports. */
+      confirmation?: { id: number; state: 'pending' | 'approved' | 'rejected' }
     }
 
 export type Turn =

@@ -8,6 +8,6 @@ mod agent;
 mod mcp;
 mod tools;
 
-pub use agent::{Agent, AgentConfig, Event};
+pub use agent::{Agent, AgentConfig, Confirm, Event};
 pub use mcp::McpServer;
 pub use tools::{Tools, failed, project, schema};

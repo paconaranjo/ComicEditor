@@ -28,8 +28,10 @@
     "done": "Done"
   },
   "agent": {
+    "allow": "Allow",
     "cancel": "취소",
     "cancelled": "취소되었습니다.",
+    "confirmTool": "Allow the agent to use {{tool}}?",
     "emptyDescription": "에이전트에게 이 프로젝트의 검사, 번역, 편집 또는 처리를 요청하세요. 페이지 이미지는 필요할 때만 확인합니다.",
     "emptyTitle": "{{name}}에게 무엇을 시킬까요?",
     "failed": "에이전트 요청에 실패했습니다.",
@@ -39,6 +41,7 @@
     "newChat": "새 채팅",
     "placeholder": "{{name}}에게 이 프로젝트 작업 요청…",
     "reasoning": "추론",
+    "reject": "Reject",
     "send": "보내기",
     "thinking": "생각 중…",
     "thought": "{{seconds}}초 동안 생각함",

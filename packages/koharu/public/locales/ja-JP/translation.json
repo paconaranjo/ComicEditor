@@ -28,8 +28,10 @@
     "done": "Done"
   },
   "agent": {
+    "allow": "Allow",
     "cancel": "キャンセル",
     "cancelled": "キャンセルしました。",
+    "confirmTool": "Allow the agent to use {{tool}}?",
     "emptyDescription": "エージェントにこのプロジェクトの確認、翻訳、編集、処理を依頼できます。ページ画像は必要な場合にのみ表示されます。",
     "emptyTitle": "{{name}}に何をさせますか？",
     "failed": "エージェントのリクエストに失敗しました。",
@@ -39,6 +41,7 @@
     "newChat": "新しいチャット",
     "placeholder": "{{name}}にこのプロジェクトの作業を依頼…",
     "reasoning": "推論",
+    "reject": "Reject",
     "send": "送信",
     "thinking": "思考中…",
     "thought": "{{seconds}}秒考えました",

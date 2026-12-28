@@ -28,8 +28,10 @@
     "done": "Done"
   },
   "agent": {
+    "allow": "Allow",
     "cancel": "İptal",
     "cancelled": "İptal edildi.",
+    "confirmTool": "Allow the agent to use {{tool}}?",
     "emptyDescription": "Ajandan bu projeyi incelemesini, çevirmesini, düzenlemesini veya işlemesini isteyin. Sayfa görüntülerini yalnızca gerektiğinde görür.",
     "emptyTitle": "{{name}} ne yapsın?",
     "failed": "Ajan isteği başarısız oldu.",
@@ -39,6 +41,7 @@
     "newChat": "Yeni sohbet",
     "placeholder": "{{name}}’dan bu proje üzerinde çalışmasını isteyin…",
     "reasoning": "Akıl yürütme",
+    "reject": "Reject",
     "send": "Gönder",
     "thinking": "Düşünüyor…",
     "thought": "{{seconds}} sn düşündü",

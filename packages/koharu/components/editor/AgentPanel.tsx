@@ -233,7 +233,15 @@ export function AgentPanel() {
       running: null,
       turns: turns.map((turn) =>
         turn.role === 'assistant' && turn.state === 'running'
-          ? { ...turn, parts: settle(turn.parts), state: 'cancelled' }
+          ? {
+              ...turn,
+              parts: settle(turn.parts).map((part) =>
+                part.type === 'tool' && part.confirmation?.state === 'pending'
+                  ? { ...part, confirmation: { ...part.confirmation, state: 'rejected' as const } }
+                  : part,
+              ),
+              state: 'cancelled',
+            }
           : turn,
       ),
     }))
@@ -327,6 +335,18 @@ function told(parts: Part[], event: Event): Part[] {
           error: null,
         },
       ]
+    case 'confirmation': {
+      const at = parts.findLastIndex(
+        (part) => part.type === 'tool' && part.tool === event.tool && part.state === 'running',
+      )
+      return at < 0
+        ? parts
+        : parts.map((part, index) =>
+            index === at && part.type === 'tool'
+              ? { ...part, confirmation: { id: event.id, state: 'pending' as const } }
+              : part,
+          )
+    }
     case 'tool_finished': {
       const at = parts.findLastIndex(
         (part) => part.type === 'tool' && part.tool === event.tool && part.state === 'running',
@@ -352,6 +372,29 @@ function settle(parts: Part[]): Part[] {
 /** The agent's turn: its parts in order, then how it ended when not with its answer. */
 function AssistantTurn({ turn }: { turn: Extract<Turn, { role: 'assistant' }> }) {
   const { t } = useTranslation()
+  const answer = (id: number, approved: boolean) => {
+    send(commands.answerAgentConfirmation, id, approved)
+    useConversation.setState(({ turns }) => ({
+      turns: turns.map((turn) =>
+        turn.role === 'assistant'
+          ? {
+              ...turn,
+              parts: turn.parts.map((part) =>
+                part.type === 'tool' && part.confirmation?.id === id
+                  ? {
+                      ...part,
+                      confirmation: {
+                        id,
+                        state: approved ? ('approved' as const) : ('rejected' as const),
+                      },
+                    }
+                  : part,
+              ),
+            }
+          : turn,
+      ),
+    }))
+  }
   const last = turn.parts.at(-1)
   // Something is on its way when nothing shows going on already.
   const waiting =
@@ -383,35 +426,60 @@ function AssistantTurn({ turn }: { turn: Extract<Turn, { role: 'assistant' }> })
             </p>
           </Fold>
         ) : (
-          <Fold
-            key={index}
-            icon={
-              part.state === 'running' ? (
-                <Spinner className='size-3' />
-              ) : part.state === 'done' ? (
-                <Check className='size-3 text-emerald-600 dark:text-emerald-400' />
-              ) : (
-                <X className='size-3 text-destructive' />
-              )
-            }
-            label={t(
-              part.state === 'running'
-                ? 'agent.using'
-                : part.state === 'done'
-                  ? 'agent.used'
-                  : 'agent.toolFailed',
-              { tool: part.tool },
+          <div key={index} className='grid gap-1.5'>
+            <Fold
+              icon={
+                part.state === 'running' ? (
+                  <Spinner className='size-3' />
+                ) : part.state === 'done' ? (
+                  <Check className='size-3 text-emerald-600 dark:text-emerald-400' />
+                ) : (
+                  <X className='size-3 text-destructive' />
+                )
+              }
+              label={t(
+                part.state === 'running'
+                  ? 'agent.using'
+                  : part.state === 'done'
+                    ? 'agent.used'
+                    : 'agent.toolFailed',
+                { tool: part.tool },
+              )}
+            >
+              <pre className='max-h-40 overflow-auto rounded-md bg-muted p-2 font-mono text-[10px] leading-4 whitespace-pre-wrap text-muted-foreground select-text'>
+                {JSON.stringify(part.arguments, null, 2)}
+              </pre>
+              {part.error && (
+                <p className='mt-1 text-[11px] leading-4 whitespace-pre-wrap text-destructive select-text'>
+                  {formatError(part.error, t)}
+                </p>
+              )}
+            </Fold>
+            {part.confirmation?.state === 'pending' && (
+              <div className='flex flex-wrap items-center gap-2 rounded-md border border-input px-2.5 py-2'>
+                <span className='min-w-0 flex-1 text-[11px] leading-4'>
+                  {t('agent.confirmTool', { tool: part.tool })}
+                </span>
+                <Button
+                  type='button'
+                  size='sm'
+                  className='h-6 px-2 text-[11px]'
+                  onClick={() => answer(part.confirmation!.id, true)}
+                >
+                  {t('agent.allow')}
+                </Button>
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='outline'
+                  className='h-6 px-2 text-[11px]'
+                  onClick={() => answer(part.confirmation!.id, false)}
+                >
+                  {t('agent.reject')}
+                </Button>
+              </div>
             )}
-          >
-            <pre className='max-h-40 overflow-auto rounded-md bg-muted p-2 font-mono text-[10px] leading-4 whitespace-pre-wrap text-muted-foreground select-text'>
-              {JSON.stringify(part.arguments, null, 2)}
-            </pre>
-            {part.error && (
-              <p className='mt-1 text-[11px] leading-4 whitespace-pre-wrap text-destructive select-text'>
-                {formatError(part.error, t)}
-              </p>
-            )}
-          </Fold>
+          </div>
         ),
       )}
       {waiting && (
