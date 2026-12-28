@@ -741,7 +741,7 @@
       "typesetting": "Moteur de rendu",
       "fonts": "Fonts",
       "models": "Models",
-      "photoshop": "Photoshop"
+      "servers": "Serveurs"
     },
     "title": "Paramètres",
     "typesetting": {
@@ -807,6 +807,25 @@
       "unpaired": "Not paired yet",
       "blocked": "Pairing blocked after too many wrong codes",
       "reset": "Unpair and new code"
+    },
+    "servers": {
+      "title": "Serveurs",
+      "description": "Programmes de cette machine qui se connectent à ComicEditor : le panneau Photoshop et les agents externes via MCP. Rien ici n'écoute au-delà de cette machine."
+    },
+    "mcp": {
+      "title": "Serveur MCP local",
+      "description": "Permet à un agent d'un autre programme d'utiliser les mêmes outils que l'agent intégré sur le projet ouvert.",
+      "enable": "Activer le serveur MCP",
+      "enableDescription": "Désactivé par défaut. Une fois activé, il écoute sur 127.0.0.1:{{port}}, sur cette machine uniquement, et chaque requête doit porter le jeton.",
+      "running": "En marche",
+      "notRunning": "Activé, mais arrêté (port occupé ?)",
+      "off": "Désactivé",
+      "token": "Jeton",
+      "tokenDescription": "Le client l'envoie comme Authorization: Bearer <token>. Le régénérer invalide aussitôt l'ancien jeton.",
+      "noToken": "Activez le serveur pour créer un jeton",
+      "copy": "Copier",
+      "copied": "Copié",
+      "regenerate": "Régénérer"
     }
   },
   "start": {

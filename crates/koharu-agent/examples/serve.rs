@@ -12,7 +12,7 @@ use koharu_agent::{McpServer, Tools};
 use koharu_pipeline::{Pipeline, PipelineConfig};
 use koharu_renderer::Renderer;
 use koharu_scene::{Edit, Hash, Op, Session};
-use parking_lot::Mutex;
+use parking_lot::{Mutex, RwLock};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Debug, Parser)]
@@ -20,6 +20,10 @@ struct Cli {
     /// The port on 127.0.0.1 to serve MCP at.
     #[arg(long, default_value_t = 7878)]
     port: u16,
+
+    /// The token a client must send as `Authorization: Bearer <token>`.
+    #[arg(long, env = "KOHARU_MCP_TOKEN")]
+    token: String,
 
     /// The project file, opened, or made of `pages` when it doesn't exist.
     project: PathBuf,
@@ -42,7 +46,8 @@ async fn main() -> Result<()> {
     let pipeline = Pipeline::new(koharu_config::get::<PipelineConfig>()?);
     // The process's, which the pipeline draws a painted area's page with.
     let renderer = Renderer::get().clone();
-    let server = McpServer::start(cli.port, Tools::toolset()).await?;
+    let token = Arc::new(RwLock::new(cli.token));
+    let server = McpServer::start(cli.port, Tools::toolset(), token).await?;
     server.open(Some(Tools::new(session, pipeline, renderer)));
     println!("http://{}/mcp", server.address());
     tokio::signal::ctrl_c().await?;

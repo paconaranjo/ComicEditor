@@ -15,6 +15,7 @@ mod preferences;
 mod processing;
 mod project;
 mod scene;
+pub(crate) mod servers;
 
 use serde::Serialize;
 use specta::{
@@ -118,6 +119,9 @@ pub fn handler() -> impl Fn(Invoke<CefRuntime>) -> bool + Send + Sync + 'static 
         hardware::get_hardware,
         crate::photoshop::get_photoshop_bridge,
         crate::photoshop::reset_photoshop_bridge,
+        servers::get_mcp_server,
+        servers::set_mcp_server,
+        servers::regenerate_mcp_token,
         canvas::set_viewport,
         canvas::set_tool,
         canvas::set_brush,
@@ -213,6 +217,9 @@ pub fn bindings(types: &mut Types) -> Vec<Function> {
         hardware::get_hardware,
         crate::photoshop::get_photoshop_bridge,
         crate::photoshop::reset_photoshop_bridge,
+        servers::get_mcp_server,
+        servers::set_mcp_server,
+        servers::regenerate_mcp_token,
         canvas::set_viewport,
         canvas::set_tool,
         canvas::set_brush,

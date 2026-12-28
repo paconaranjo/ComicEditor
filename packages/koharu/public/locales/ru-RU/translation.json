@@ -741,7 +741,7 @@
       "typesetting": "Рендерер",
       "fonts": "Fonts",
       "models": "Models",
-      "photoshop": "Photoshop"
+      "servers": "Servers"
     },
     "title": "Настройки",
     "typesetting": {
@@ -807,6 +807,25 @@
       "unpaired": "Not paired yet",
       "blocked": "Pairing blocked after too many wrong codes",
       "reset": "Unpair and new code"
+    },
+    "servers": {
+      "title": "Servers",
+      "description": "Programs on this machine that connect to ComicEditor: the Photoshop panel and outside agents over MCP. Nothing here listens beyond this machine."
+    },
+    "mcp": {
+      "title": "Local MCP server",
+      "description": "Lets an agent in another program use the same tools as the built-in agent on the open project.",
+      "enable": "Enable MCP server",
+      "enableDescription": "Off by default. When on, it listens on 127.0.0.1:{{port}} on this machine only, and every request must carry the token.",
+      "running": "Running",
+      "notRunning": "On, but not running (port taken?)",
+      "off": "Off",
+      "token": "Token",
+      "tokenDescription": "The client sends it as Authorization: Bearer <token>. Regenerating makes the old token stop working at once.",
+      "noToken": "Turn the server on to make a token",
+      "copy": "Copy",
+      "copied": "Copied",
+      "regenerate": "Regenerate"
     }
   },
   "start": {

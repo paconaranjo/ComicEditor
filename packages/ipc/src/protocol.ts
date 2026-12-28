@@ -836,6 +836,17 @@ export type Mask = {
 
 export type MaskMode = 'add' | 'subtract' | 'intersect'
 
+/**
+ *  What Options → Servers shows for MCP: whether it is on, whether it is
+ *  listening now, where, and the token to copy, once one exists.
+ */
+export type McpInfo = {
+  enabled: boolean
+  running: boolean
+  port: number
+  token: string | null
+}
+
 /**  A device's memory, in bytes. */
 export type Memory = {
   free: number
@@ -2021,6 +2032,27 @@ export const commands = {
   resetPhotoshopBridge: () =>
     runner('reset_photoshop_bridge', (options) =>
       invoke<BridgeInfo>('reset_photoshop_bridge', {}, options),
+    ),
+  /**
+   *  The MCP server as Options → Servers shows it. Reading it makes no
+   *  token: one exists only once the server has been turned on.
+   */
+  getMcpServer: () =>
+    runner('get_mcp_server', (options) => invoke<McpInfo>('get_mcp_server', {}, options)),
+  /**
+   *  Turns the MCP server on or off, now and at the next start. Turning it
+   *  on makes the token first when there is none; a port already taken
+   *  leaves it enabled but not running, which the page shows.
+   */
+  setMcpServer: (enabled: boolean) =>
+    runner('set_mcp_server', (options) => invoke<McpInfo>('set_mcp_server', { enabled }, options)),
+  /**
+   *  Replaces the MCP token: the old one stops working at once, whether or
+   *  not the server is running.
+   */
+  regenerateMcpToken: () =>
+    runner('regenerate_mcp_token', (options) =>
+      invoke<McpInfo>('regenerate_mcp_token', {}, options),
     ),
   /** The canvas element's rectangle, or none while the interface lays out no canvas element. */
   setViewport: (viewport: Viewport | null) =>

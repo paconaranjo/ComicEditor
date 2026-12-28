@@ -9,7 +9,7 @@
 //! per-block choice, and a locked block is never overwritten.
 //!
 //! It listens on 127.0.0.1 only. The panel pairs once per ComicEditor run
-//! with the six-digit code Options → Photoshop shows, and gets a session
+//! with the six-digit code Options → Servers shows, and gets a session
 //! token it sends from then on. Every request must also carry the panel's
 //! own header, which a web page cannot add without a CORS preflight this
 //! service never answers, and a loopback `Host`, as the MCP server asks.
@@ -51,7 +51,7 @@ const MAX_FAILURES: u8 = 5;
 const FREE_FAILURES: u32 = 2;
 
 /// Wrong codes allowed in one run before pairing blocks until the user
-/// resets it from Options → Photoshop (or restarts ComicEditor).
+/// resets it from Options → Servers (or restarts ComicEditor).
 const MAX_TOTAL_FAILURES: u32 = 20;
 
 /// How long pairing rests after `failures` wrong codes since the last
@@ -80,11 +80,11 @@ enum Pairing {
     /// Too many wrong codes lately; seconds before the next attempt counts.
     Cooling(u64),
     /// The run's wrong codes ran out; pairing stays blocked until the user
-    /// resets it from Options → Photoshop or restarts ComicEditor.
+    /// resets it from Options → Servers or restarts ComicEditor.
     Blocked,
 }
 
-/// What Options → Photoshop shows: where the panel connects, the code it
+/// What Options → Servers shows: where the panel connects, the code it
 /// pairs with this run, and whether it already has.
 #[derive(Clone, Debug, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -347,7 +347,7 @@ async fn pair(State(app): State<Arc<App>>, headers: HeaderMap, Json(pair): Json<
         Pairing::Blocked => fail(
             StatusCode::TOO_MANY_REQUESTS,
             "emparejamiento bloqueado por demasiados códigos incorrectos; \
-             desbloquéalo en ComicEditor, en Opciones → Photoshop",
+             desbloquéalo en ComicEditor, en Opciones → Servidores",
         ),
     }
 }

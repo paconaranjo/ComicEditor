@@ -13,7 +13,7 @@ sincronización al guardar llega en una fase siguiente.
 
 - ComicEditor abre un puente local solo en `127.0.0.1:7879`. Nada sale a la nube.
 - La primera vez, el panel pide el código de 6 dígitos que se ve en ComicEditor
-  en **Opciones → Photoshop**. Al emparejar, el panel guarda un token de sesión;
+  en **Opciones → Servidores**. Al emparejar, el panel guarda un token de sesión;
   el código cambia y no sirve para otro panel.
 - Cada arranque de ComicEditor pide emparejar de nuevo.
 - Cada página y globo se empareja por su identificador estable, no por su
@@ -26,7 +26,7 @@ sincronización al guardar llega en una fase siguiente.
    `manifest.json` de esta carpeta (`photoshop-uxp/`).
 3. Pulsa **Load** en el plugin: aparece el panel **ComicEditor** en Photoshop
    (si no se ve, búscalo en el menú Ventana → Plugins).
-4. En ComicEditor, Opciones → Photoshop, copia el código de 6 dígitos y
+4. En ComicEditor, Opciones → Servidores, copia el código de 6 dígitos y
    escríbelo en el panel. Pulsa **Emparejar**.
 5. Deben salir las páginas del proyecto con miniatura y estado. Pulsa una
    página: se abre en Photoshop como PSD editable y el panel lista sus globos.

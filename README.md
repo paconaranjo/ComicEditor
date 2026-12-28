@@ -111,7 +111,7 @@ La Galería pone primero **Mis páginas**, después el cómic occidental y los c
 - Exportación a PNG, JPEG, WebP, AVIF, JPEG XL, CBZ, PDF y PSD por capas
 - Lector para leer un proyecto como un libro, de dos en dos páginas
 - Flujo guiado por agentes con servidor MCP
-- Panel de Photoshop (UXP, en `photoshop-uxp/`): lista las páginas del proyecto abierto, abre cada una como PSD editable desde Photoshop, trae a ese PSD los textos, estilos y posición cambiados en ComicEditor y envía de vuelta los cambiados en Photoshop, con elección por globo si ambos lados tocaron lo mismo, por un puente local con código de emparejamiento (Opciones → Photoshop).
+- Panel de Photoshop (UXP, en `photoshop-uxp/`): lista las páginas del proyecto abierto, abre cada una como PSD editable desde Photoshop, trae a ese PSD los textos, estilos y posición cambiados en ComicEditor y envía de vuelta los cambiados en Photoshop, con elección por globo si ambos lados tocaron lo mismo, por un puente local con código de emparejamiento (Opciones → Servidores).
 
 La [documentación de Koharu](https://koharu.rs/) describe estas funciones en detalle; ten en cuenta que describe el proyecto original, no los añadidos de este fork.
 
@@ -132,7 +132,7 @@ Si ya usabas Koharu, al primer arranque ComicEditor migra tus modelos, configura
 1. Crea un proyecto desde las páginas del cómic (imágenes, comprimido o PDF).
 2. En **Ejecutar**, elige las etapas: Restaurar (opcional), Detectar, OCR, Traducir y Rellenar, para la página seleccionada o todo el proyecto.
 3. Revisa el resultado en el panel **Guion**: corrige el OCR y la traducción, usa el glosario y la memoria de la serie, marca dudosos y aprueba bloques.
-4. Ajusta el texto en el lienzo y exporta: imagen aplanada, CBZ/PDF o PSD por capas para Photoshop. Si instalas el panel de Photoshop (`photoshop-uxp/README.md`), puedes abrir cada página como PSD editable sin salir de Photoshop, emparejándolo con el código de Opciones → Photoshop.
+4. Ajusta el texto en el lienzo y exporta: imagen aplanada, CBZ/PDF o PSD por capas para Photoshop. Si instalas el panel de Photoshop (`photoshop-uxp/README.md`), puedes abrir cada página como PSD editable sin salir de Photoshop, emparejándolo con el código de Opciones → Servidores.
 
 ## Compilar desde el código
 
