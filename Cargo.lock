@@ -5799,6 +5799,7 @@ dependencies = [
  "parking_lot 0.13.0",
  "reqwest",
  "serde",
+ "sha1",
  "sha2 0.10.9",
  "specta",
  "strum 0.28.0",
