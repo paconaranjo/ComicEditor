@@ -2,7 +2,12 @@
 //! and browsing their catalogs, a series through the extension that reads
 //! its site, signing in to a site and who is, and reading a chapter.
 
-use std::{collections::HashMap, net::IpAddr, sync::Arc};
+use std::{
+    collections::HashMap,
+    net::{IpAddr, SocketAddr},
+    sync::Arc,
+    time::Duration,
+};
 
 use anyhow::Context as _;
 use koharu_extensions::{Account, Catalog, EXTENSIONS, Extension, Listing, Series};
@@ -107,15 +112,15 @@ pub async fn get_cover(http: State<'_, reqwest::Client>, series: Url, url: Url) 
     }
     // A page the user added has no extension; its cover is read directly,
     // with the page as referer as many sites ask for one.
-    public_url(&url)?;
-    let response = http
-        .get(url)
-        .header(reqwest::header::REFERER, series.as_str())
-        .header(reqwest::header::USER_AGENT, "ComicEditor")
-        .send()
-        .await?
-        .error_for_status()?;
-    public_url(response.url())?;
+    let response = fetch_public(
+        url,
+        &[
+            (reqwest::header::REFERER, series.as_str()),
+            (reqwest::header::USER_AGENT, "ComicEditor"),
+        ],
+    )
+    .await?
+    .error_for_status()?;
     if response
         .content_length()
         .is_some_and(|length| length > 10 * 1024 * 1024)
@@ -268,14 +273,15 @@ pub async fn inspect_custom_page(http: State<'_, reqwest::Client>, url: Url) -> 
         host = url.host_str().unwrap_or_default(),
         "inspect custom page"
     );
-    let response = http
-        .get(url.clone())
-        .header(reqwest::header::USER_AGENT, "ComicEditor")
-        .header(reqwest::header::ACCEPT, "text/html,application/xhtml+xml")
-        .send()
-        .await?
-        .error_for_status()?;
-    public_url(response.url())?;
+    let response = fetch_public(
+        url.clone(),
+        &[
+            (reqwest::header::USER_AGENT, "ComicEditor"),
+            (reqwest::header::ACCEPT, "text/html,application/xhtml+xml"),
+        ],
+    )
+    .await?
+    .error_for_status()?;
     if response
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
@@ -300,6 +306,9 @@ pub async fn inspect_custom_page(http: State<'_, reqwest::Client>, url: Url) -> 
 
 /// Only public web addresses are read: a page the user pasted must not
 /// turn the gallery into a reader for this machine or the local network.
+/// Checking the written host is not enough — a public name can resolve
+/// to a local address, and a public page can redirect to one — so
+/// `fetch_public` resolves and pins every hop before asking for it.
 fn public_url(url: &Url) -> anyhow::Result<()> {
     anyhow::ensure!(
         matches!(url.scheme(), "http" | "https"),
@@ -311,21 +320,102 @@ fn public_url(url: &Url) -> anyhow::Result<()> {
         "local addresses cannot be added"
     );
     if let Ok(ip) = host.parse::<IpAddr>() {
-        let private = match ip {
-            IpAddr::V4(ip) => {
-                ip.is_private()
-                    || ip.is_loopback()
-                    || ip.is_link_local()
-                    || ip.is_unspecified()
-                    || ip.is_multicast()
-            }
-            IpAddr::V6(ip) => {
-                ip.is_loopback() || ip.is_unspecified() || ip.is_multicast() || ip.is_unique_local()
-            }
-        };
-        anyhow::ensure!(!private, "local addresses cannot be added");
+        anyhow::ensure!(public_ip(ip), "local addresses cannot be added");
     }
     Ok(())
+}
+
+/// Whether `ip` is a public unicast address: not private, loopback,
+/// link-local, shared, documentation, benchmarking, or reserved space,
+/// in either family, including an IPv4 address mapped into IPv6.
+fn public_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => {
+            let [a, b, ..] = ip.octets();
+            !(ip.is_private()
+                || ip.is_loopback()
+                || ip.is_link_local()
+                || ip.is_unspecified()
+                || ip.is_multicast()
+                || ip.is_broadcast()
+                || ip.is_documentation()
+                // Shared address space, 100.64.0.0/10.
+                || (a == 100 && (64..128).contains(&b))
+                // IETF protocol assignments and benchmarking, 192.0.0.0/24
+                // and 198.18.0.0/15.
+                || (a == 192 && b == 0)
+                || (a == 198 && (18..20).contains(&b))
+                // Reserved for future use, 240.0.0.0/4.
+                || a >= 240)
+        }
+        IpAddr::V6(ip) => {
+            if let Some(mapped) = ip.to_ipv4_mapped() {
+                return public_ip(IpAddr::V4(mapped));
+            }
+            !(ip.is_loopback()
+                || ip.is_unspecified()
+                || ip.is_multicast()
+                || ip.is_unique_local()
+                || ip.is_unicast_link_local()
+                // Documentation, 2001:db8::/32.
+                || ip.segments()[..2] == [0x2001, 0x0db8])
+        }
+    }
+}
+
+/// Reads `url` from the public web, following at most five redirects.
+/// Each hop is resolved first, every address it resolves to must be
+/// public, and the request is pinned to those addresses, so the name
+/// cannot be rebound to a local address between checking and asking.
+/// The client is its own, without the browser's cookies: a page the
+/// user added has no sign-in to carry.
+async fn fetch_public(
+    url: Url,
+    headers: &[(reqwest::header::HeaderName, &str)],
+) -> anyhow::Result<reqwest::Response> {
+    let mut url = url;
+    for _ in 0..=5 {
+        public_url(&url)?;
+        let host = url
+            .host_str()
+            .context("that address has no host")?
+            .to_owned();
+        let port = url
+            .port_or_known_port()
+            .context("that address has no port")?;
+        let addresses: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), port))
+            .await
+            .with_context(|| format!("could not resolve {host}"))?
+            .collect();
+        anyhow::ensure!(!addresses.is_empty(), "could not resolve {host}");
+        anyhow::ensure!(
+            addresses.iter().all(|address| public_ip(address.ip())),
+            "local addresses cannot be added"
+        );
+        let mut builder = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(30));
+        if host.parse::<IpAddr>().is_err() {
+            builder = builder.resolve_to_addrs(&host, &addresses);
+        }
+        let mut request = builder.build()?.get(url.clone());
+        for (name, value) in headers {
+            request = request.header(name.clone(), *value);
+        }
+        let response = request.send().await?;
+        if !response.status().is_redirection() {
+            return Ok(response);
+        }
+        let Some(location) = response
+            .headers()
+            .get(reqwest::header::LOCATION)
+            .and_then(|value| value.to_str().ok())
+        else {
+            return Ok(response);
+        };
+        url = url.join(location)?;
+    }
+    anyhow::bail!("that address redirects too many times")
 }
 
 fn clean(text: &str) -> String {
@@ -682,6 +772,27 @@ mod tests {
     fn local_addresses_are_refused() {
         assert!(public_url(&Url::parse("http://127.0.0.1:7879/").unwrap()).is_err());
         assert!(public_url(&Url::parse("https://example.com/").unwrap()).is_ok());
+        // What a name resolves to is refused the same way, in both
+        // families and mapped from one into the other.
+        for local in [
+            "10.0.0.1",
+            "172.16.0.1",
+            "192.168.1.1",
+            "169.254.1.1",
+            "100.64.0.1",
+            "198.18.0.1",
+            "0.0.0.0",
+            "::1",
+            "fe80::1",
+            "fd00::1",
+            "::ffff:127.0.0.1",
+            "::ffff:192.168.1.1",
+        ] {
+            assert!(!public_ip(local.parse().unwrap()), "{local}");
+        }
+        for public in ["93.184.216.34", "2606:2800:21f:cb07:6820:80da:af6b:8b2c"] {
+            assert!(public_ip(public.parse().unwrap()), "{public}");
+        }
     }
 }
 
