@@ -211,6 +211,7 @@
       "detect": "Algılama",
       "distort": "Çarpıt",
       "duplicate_layers": "Katmanları çoğalt",
+      "edit_balloon_outline": "Edit balloon outline",
       "edit_frame": "Çerçeveyi düzenle",
       "erase": "Sil",
       "import": "Sayfaları içe aktar",
@@ -338,6 +339,16 @@
     "translation": "Çeviri",
     "type": "Tipografi",
     "uppercase": "Uppercase",
+    "vectors": {
+      "addNode": "Add node",
+      "balloon": "Balloon vectors",
+      "corner": "Corner",
+      "deleteNode": "Delete node",
+      "link": "Link text to outline",
+      "noBalloon": "This text is not inside a balloon",
+      "nodes": "Nodes and handles",
+      "smooth": "Smooth"
+    },
     "vertical": "Dikey"
   },
   "layers": {
@@ -1082,6 +1093,7 @@
   "tools": {
     "aligned": "Hizalanmış",
     "antialias": "Kenar Yumuşatma",
+    "balloon_vectors": "Balloon vectors",
     "block": "Metin bloğu",
     "brushSize": "Fırça boyutu",
     "brushSizeInput": "Fırça boyutu",

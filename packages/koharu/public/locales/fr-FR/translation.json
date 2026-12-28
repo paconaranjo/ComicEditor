@@ -211,6 +211,7 @@
       "detect": "Détection",
       "distort": "Déformer",
       "duplicate_layers": "Dupliquer des calques",
+      "edit_balloon_outline": "Modifier le contour de la bulle",
       "edit_frame": "Modifier le cadre",
       "erase": "Effacer",
       "import": "Importer des pages",
@@ -338,6 +339,16 @@
     "translation": "Traduction",
     "type": "Type",
     "uppercase": "Uppercase",
+    "vectors": {
+      "addNode": "Ajouter un nœud",
+      "balloon": "Vecteurs de la bulle",
+      "corner": "Angle",
+      "deleteNode": "Supprimer le nœud",
+      "link": "Lier le texte au contour",
+      "noBalloon": "Ce texte n'est pas dans une bulle",
+      "nodes": "Nœuds et poignées",
+      "smooth": "Lisse"
+    },
     "vertical": "Vertical"
   },
   "layers": {
@@ -1082,6 +1093,7 @@
   "tools": {
     "aligned": "Aligné",
     "antialias": "Lissage",
+    "balloon_vectors": "Vecteurs de la bulle",
     "block": "Bloc de texte",
     "brushSize": "Taille du pinceau",
     "brushSizeInput": "Taille du pinceau",

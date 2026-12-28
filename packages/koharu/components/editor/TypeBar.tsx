@@ -12,6 +12,7 @@ import {
   ChevronsLeftRight,
   Expand,
   Italic,
+  MessageCircleDashed,
   MessageSquare,
   MoreHorizontal,
   Pencil,
@@ -19,6 +20,7 @@ import {
   RefreshCw,
   RemoveFormatting,
   Scale,
+  Spline,
   Type,
   TypeOutline,
   UnfoldHorizontal,
@@ -122,7 +124,7 @@ const BLACK = '#000000'
 const WHITE = '#FFFFFF'
 
 /** The tools whose selection the bar follows; a brush's settings are on the tool rail. */
-const TOOLS: CanvasTool[] = ['select', 'direct_select', 'text']
+const TOOLS: CanvasTool[] = ['select', 'direct_select', 'balloon_vectors', 'text']
 
 /** The selected texts' type settings in a bar beside them on the canvas, as Photoshop's Contextual
  * Task Bar shows a selection's type settings on the canvas: one row, centred below the texts, or
@@ -294,6 +296,22 @@ export function TypeBar() {
   const contrastField =
     contrastBlock && plainText(contrastBlock.translation).trim() ? 'translation' : 'source'
   const [contrast, setContrast] = useState<{ current: string; other: string } | null>(null)
+  // The vector tools edit the one selected text: its frame's nodes, or the
+  // outline of the balloon holding it. A text outside a balloon has no
+  // outline to edit, and a locked text or balloon takes no edit.
+  const setTool = useKoharuStore((state) => state.setTool)
+  const vectorLink = useKoharuStore((state) => state.vectorLink)
+  const setVectorLink = useKoharuStore((state) => state.setVectorLink)
+  const single = targets.length === 1 && !typing ? placed[0] : null
+  const balloonAncestor = single?.ancestors.find((ancestor) => ancestor.kind === 'balloon')
+  const vectorLocked = !single || isLockedLayer(single) || Boolean(balloonAncestor?.locked)
+  const vectorTool = tool === 'direct_select' || tool === 'balloon_vectors'
+  // Point text and a growing box have no path frame for the nodes tool.
+  const singleFrame = single ? letteringOf(single.layer)?.frame : null
+  const frameEditable =
+    singleFrame != null &&
+    typeof singleFrame === 'object' &&
+    (singleFrame.path !== undefined || singleFrame.box?.fit !== 'grow')
   const contrastRun = useMutation({
     mutationFn: (input: { page: PageId; layer: LayerId; field: 'source' | 'translation' }) =>
       commands.contrastBlock(input.page, input.layer, input.field),
@@ -582,6 +600,50 @@ export function TypeBar() {
           sample={(value, compact) => <EmphasisSample value={value} compact={compact} />}
           onPick={(emphasis) => applyChars({ emphasis })}
         />
+      </>
+    ),
+    balloonVectors: (
+      <>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Toggle
+                size='sm'
+                aria-label={t('inspector.vectors.balloon')}
+                className={toggle}
+                disabled={vectorLocked || !balloonAncestor}
+                pressed={tool === 'balloon_vectors'}
+                onPressedChange={(pressed) => setTool(pressed ? 'balloon_vectors' : 'select')}
+              />
+            }
+          >
+            <MessageCircleDashed className='size-3.5' />
+          </TooltipTrigger>
+          <TooltipContent>
+            {balloonAncestor ? t('inspector.vectors.balloon') : t('inspector.vectors.noBalloon')}
+          </TooltipContent>
+        </Tooltip>
+      </>
+    ),
+    nodes: (
+      <>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Toggle
+                size='sm'
+                aria-label={t('inspector.vectors.nodes')}
+                className={toggle}
+                disabled={vectorLocked || !frameEditable}
+                pressed={tool === 'direct_select'}
+                onPressedChange={(pressed) => setTool(pressed ? 'direct_select' : 'select')}
+              />
+            }
+          >
+            <Spline className='size-3.5' />
+          </TooltipTrigger>
+          <TooltipContent>{t('inspector.vectors.nodes')}</TooltipContent>
+        </Tooltip>
       </>
     ),
     opacity: (
@@ -983,6 +1045,38 @@ export function TypeBar() {
               </span>
               <div className={cn(cell, 'w-14')}>{toolNodes[tool]}</div>
             </div>
+          ))}
+        </div>
+      )}
+      {vectorTool && single && (tool !== 'balloon_vectors' || balloonAncestor) && (
+        <div className='flex flex-wrap items-center gap-1 border-t border-border/60 pt-1.5 text-[11px]'>
+          {tool === 'balloon_vectors' && (
+            <Toggle
+              size='sm'
+              aria-label={t('inspector.vectors.link')}
+              className='h-5 px-1.5 text-[11px] text-muted-foreground data-[pressed]:bg-primary data-[pressed]:text-primary-foreground'
+              pressed={vectorLink}
+              onPressedChange={setVectorLink}
+            >
+              {t('inspector.vectors.link')}
+            </Toggle>
+          )}
+          {(
+            [
+              ['smooth', t('inspector.vectors.smooth')],
+              ['corner', t('inspector.vectors.corner')],
+              ['add', t('inspector.vectors.addNode')],
+              ['delete', t('inspector.vectors.deleteNode')],
+            ] as const
+          ).map(([action, label]) => (
+            <button
+              key={action}
+              type='button'
+              className='h-5 rounded px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+              onClick={() => send(commands.vectorAction, action)}
+            >
+              {label}
+            </button>
           ))}
         </div>
       )}

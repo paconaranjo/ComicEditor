@@ -211,6 +211,7 @@
       "detect": "Обнаружение",
       "distort": "Искажение",
       "duplicate_layers": "Дублирование слоёв",
+      "edit_balloon_outline": "Edit balloon outline",
       "edit_frame": "Изменение рамки",
       "erase": "Стирание",
       "import": "Импорт страниц",
@@ -338,6 +339,16 @@
     "translation": "Перевод",
     "type": "Типографика",
     "uppercase": "Uppercase",
+    "vectors": {
+      "addNode": "Add node",
+      "balloon": "Balloon vectors",
+      "corner": "Corner",
+      "deleteNode": "Delete node",
+      "link": "Link text to outline",
+      "noBalloon": "This text is not inside a balloon",
+      "nodes": "Nodes and handles",
+      "smooth": "Smooth"
+    },
     "vertical": "Вертикально"
   },
   "layers": {
@@ -1082,6 +1093,7 @@
   "tools": {
     "aligned": "Выравн.",
     "antialias": "Сглаживание",
+    "balloon_vectors": "Balloon vectors",
     "block": "Текстовый блок",
     "brushSize": "Размер кисти",
     "brushSizeInput": "Размер кисти",

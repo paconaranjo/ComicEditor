@@ -36,6 +36,9 @@ pub(crate) struct Context<'a> {
     pub brush: Brush,
     pub wand: Wand,
     pub stamp: Stamp,
+    /// Whether editing a balloon's outline moves the selected text's path
+    /// frame with it, as the type bar's switch sets it.
+    pub vector_link: bool,
     /// Where the clone stamp copies from, once an Alt-click set it.
     pub source: Option<Source>,
     pub grid: Grid,
@@ -122,6 +125,9 @@ impl Gesture {
         match self {
             Self::Transform(transform) => transform.moved(cx, &[sample]),
             Self::Draft(draft) | Self::Block(draft) => draft.moved(cx, &[sample]),
+            // Alt pressed while a handle drags breaks its anchor's
+            // alignment with the pointer still.
+            Self::Reshape(reshape) => reshape.moved(&[sample]),
             _ => return false,
         }
         true

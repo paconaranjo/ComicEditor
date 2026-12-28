@@ -32,7 +32,7 @@ use image::RgbaImage;
 use indoc::indoc;
 use koharu_canvas::{
     Brush, Camera, Canvas, Colors, Effect, Facing, Grid, Rect, RubyEdit, Snapshot, Stamp, Story,
-    Tool, Typed, Vec2, Wand,
+    Tool, Typed, Vec2, VectorAction, Wand,
 };
 use koharu_renderer::Gpu;
 use koharu_scene::{Bounds, CharStyle, LayerId, PageId};
@@ -301,6 +301,24 @@ impl Screen {
         });
     }
 
+    pub fn set_vector_link(&self, link: bool) {
+        self.change(move |main| {
+            main.settings.vector_link = link;
+            if let Some(canvas) = &mut main.canvas {
+                canvas.set_vector_link(link);
+            }
+        });
+    }
+
+    /// What a type bar vector button does to the picked anchors.
+    pub fn vector_action(&self, app: Arc<App>, action: VectorAction) {
+        self.answer(app, move |main| {
+            main.canvas
+                .as_mut()
+                .map_or_else(Vec::new, |canvas| canvas.vector_action(action))
+        });
+    }
+
     pub fn set_colors(&self, colors: Colors) {
         self.change(move |main| {
             main.settings.colors = colors;
@@ -495,17 +513,37 @@ impl Shared {
     }
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct Settings {
     tool: Tool,
     brush: Brush,
     wand: Wand,
     stamp: Stamp,
+    vector_link: bool,
     colors: Colors,
     story: Story,
     original: bool,
     rulers: bool,
     grid: Grid,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            tool: Tool::default(),
+            brush: Brush::default(),
+            wand: Wand::default(),
+            stamp: Stamp::default(),
+            // A balloon edit moves the text's frame with it until the
+            // switch says otherwise.
+            vector_link: true,
+            colors: Colors::default(),
+            story: Story::default(),
+            original: false,
+            rulers: false,
+            grid: Grid::default(),
+        }
+    }
 }
 
 impl Main {
@@ -558,6 +596,7 @@ impl Main {
             canvas.set_brush(settings.brush);
             canvas.set_wand(settings.wand);
             canvas.set_stamp(settings.stamp);
+            canvas.set_vector_link(settings.vector_link);
             canvas.set_colors(settings.colors);
             canvas.set_story(settings.story);
             canvas.set_original(settings.original);

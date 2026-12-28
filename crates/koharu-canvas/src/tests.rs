@@ -2277,6 +2277,307 @@ fn a_box_frame_becomes_a_path_through_its_corners_at_its_first_edit() {
     );
 }
 
+/// A block in a balloon: the balloon's outline square (80, 80) to
+/// (220, 220), its translation's frame the square (100, 100) to
+/// (200, 200) inside it, selected under the balloon vectors tool.
+fn ballooned(locked: bool) -> Option<(Fixture, LayerId, LayerId)> {
+    let mut ops = vec![
+        json!({"op": "add_layer", "id": "$balloon", "page": "$page", "index": 0, "layer": {
+            "kind": "balloon", "outline": "M80 80L220 80L220 220L80 220Z",
+        }}),
+        json!({"op": "add_layer", "page": "$page", "parent": "$balloon", "index": 0, "layer": {
+        "kind": "block", "source": {"content": "やあ"}, "translation": {
+            "content": "Hi",
+            "frame": {"path": {"path": "M100 100L200 100L200 200L100 200Z", "fit": "best",
+                "anchor": "center", "inset": 0.5}},
+        }}}),
+    ];
+    if locked {
+        // Locked once its block is in: a locked balloon takes no child.
+        ops.push(json!({"op": "update_layer", "layer": "$balloon",
+            "patch": {"locked": true}}));
+    }
+    let mut fixture = unscaled(ops)?;
+    let balloon = layers(&fixture)[0];
+    let block = fixture
+        .session
+        .lock()
+        .project()
+        .layer(balloon)
+        .expect("a balloon")
+        .children[0]
+        .id;
+    fixture.canvas.set_tool(Tool::BalloonVectors);
+    fixture.canvas.select(vec![block]);
+    Some((fixture, balloon, block))
+}
+
+/// A balloon's outline, and its anchors in order.
+fn outline(fixture: &Fixture, balloon: LayerId) -> Vec<Point> {
+    let value = layer(fixture, balloon);
+    let path = BezPath::from_svg(value["outline"].as_str().expect("an outline")).expect("SVG");
+    path.elements()
+        .iter()
+        .filter_map(|element| match *element {
+            kurbo::PathEl::MoveTo(point) | kurbo::PathEl::LineTo(point) => Some(point),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_dragged_balloon_anchor_moves_the_linked_frame_in_the_same_edit() {
+    let Some((mut fixture, balloon, block)) = ballooned(false) else {
+        return;
+    };
+    let effects = gesture(&mut fixture.canvas, (220.0, 80.0), (260.0, 60.0));
+    assert_eq!(apply(&mut fixture, effects), ["edit_balloon_outline"]);
+    assert_eq!(outline(&fixture, balloon)[1], Point::new(260.0, 60.0));
+    // The frame's near corner followed, by less than the outline's move,
+    // and its far corner barely stirred: the frame kept its shaping.
+    let (_, anchors) = frame(&fixture, block);
+    assert!(anchors[1].x > 210.0 && anchors[1].x < 240.0, "{anchors:?}");
+    assert!(anchors[1].y < 95.0 && anchors[1].y > 75.0, "{anchors:?}");
+    assert!(
+        anchors[3].distance(Point::new(100.0, 200.0)) < 5.0,
+        "{anchors:?}"
+    );
+
+    // Unlinked, the outline moves alone and the frame stands.
+    fixture.canvas.set_vector_link(false);
+    let before = frame(&fixture, block).0;
+    let effects = gesture(&mut fixture.canvas, (260.0, 60.0), (280.0, 60.0));
+    assert_eq!(apply(&mut fixture, effects), ["edit_balloon_outline"]);
+    assert_eq!(outline(&fixture, balloon)[1], Point::new(280.0, 60.0));
+    assert_eq!(frame(&fixture, block).0, before);
+}
+
+#[test]
+fn balloon_vectors_need_a_balloon_and_an_unlocked_block() {
+    // A block outside any balloon: no outline is invented for it.
+    let Some((mut fixture, block)) = squared() else {
+        return;
+    };
+    fixture.canvas.set_tool(Tool::BalloonVectors);
+    let before = frame(&fixture, block).0;
+    let effects = gesture(&mut fixture.canvas, (200.0, 100.0), (240.0, 80.0));
+    assert!(apply(&mut fixture, effects).is_empty());
+    assert_eq!(frame(&fixture, block).0, before);
+
+    // A locked balloon: its outline and the frame inside it stand.
+    let Some((mut fixture, balloon, block)) = ballooned(true) else {
+        return;
+    };
+    let before = frame(&fixture, block).0;
+    let effects = gesture(&mut fixture.canvas, (220.0, 80.0), (260.0, 60.0));
+    assert!(apply(&mut fixture, effects).is_empty());
+    assert_eq!(outline(&fixture, balloon)[1], Point::new(220.0, 80.0));
+    assert_eq!(frame(&fixture, block).0, before);
+}
+
+/// A block whose frame's top right anchor is smooth, its handles aligned
+/// along (20, 40), selected under the direct selection tool.
+fn curved() -> Option<(Fixture, LayerId)> {
+    let mut fixture = unscaled(vec![json!({"op": "add_layer", "page": "$page", "index": 0,
+    "layer": {"kind": "block", "source": {"content": "やあ"}, "translation": {
+        "content": "Hi",
+        "frame": {"path": {
+            "path": "M100 100C140 60 180 60 200 100C220 140 220 180 200 200L100 200Z",
+            "fit": "best", "anchor": "center", "inset": 0.5}},
+    }}})])?;
+    let block = layers(&fixture)[0];
+    fixture.canvas.set_tool(Tool::DirectSelect);
+    fixture.canvas.select(vec![block]);
+    // A click on the smooth anchor picks it, showing its handles.
+    let effects = gesture(&mut fixture.canvas, (200.0, 100.0), (200.0, 100.0));
+    assert!(apply(&mut fixture, effects).is_empty());
+    Some((fixture, block))
+}
+
+/// The frame path's cubic handles in order.
+fn handles(fixture: &Fixture, block: LayerId) -> Vec<(Point, Point)> {
+    let (value, _) = frame(fixture, block);
+    let path = BezPath::from_svg(value["path"]["path"].as_str().expect("a path")).expect("SVG");
+    path.elements()
+        .iter()
+        .filter_map(|element| match *element {
+            kurbo::PathEl::CurveTo(a, b, _) => Some((a, b)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_dragged_handle_keeps_a_smooth_anchor_aligned_and_alt_breaks_it() {
+    let Some((mut fixture, block)) = curved() else {
+        return;
+    };
+    // The outgoing handle (220, 140) dragged right; the incoming one
+    // turns to stay aligned with it through the anchor (200, 100).
+    let effects = gesture(&mut fixture.canvas, (220.0, 140.0), (240.0, 140.0));
+    assert_eq!(apply(&mut fixture, effects), ["edit_frame"]);
+    let curves = handles(&fixture, block);
+    assert_eq!(curves[1].0, Point::new(240.0, 140.0));
+    let into = Point::new(200.0, 100.0) - curves[0].1;
+    let out = curves[1].0 - Point::new(200.0, 100.0);
+    assert!(into.cross(out).abs() < 1e-6, "{curves:?}");
+    assert!(
+        (into.hypot() - Vec2::new(20.0, 40.0).hypot()).abs() < 1e-6,
+        "{curves:?}"
+    );
+
+    // With Alt the dragged handle moves alone, leaving a corner.
+    let Some((mut fixture, block)) = curved() else {
+        return;
+    };
+    let mut effects = fixture
+        .canvas
+        .input(down((220.0, 140.0), Modifiers::ALT))
+        .expect("input");
+    effects.extend(
+        fixture
+            .canvas
+            .input(drag(1, (240.0, 140.0)))
+            .expect("input"),
+    );
+    effects.extend(fixture.canvas.input(up(1, (240.0, 140.0))).expect("input"));
+    assert_eq!(apply(&mut fixture, effects), ["edit_frame"]);
+    let curves = handles(&fixture, block);
+    assert_eq!(curves[1].0, Point::new(240.0, 140.0));
+    assert_eq!(curves[0].1, Point::new(180.0, 60.0));
+}
+
+#[test]
+fn a_double_click_adds_an_anchor_without_changing_the_shape() {
+    let Some((mut fixture, block)) = squared() else {
+        return;
+    };
+    let double = PointerEvent::Down(PointerButtonEvent {
+        button: Some(PointerButton::Primary),
+        pointer: mouse(1),
+        state: PointerState {
+            count: 2,
+            ..state((150.0, 100.0), Modifiers::default())
+        },
+    });
+    let effects = fixture.canvas.input(double).expect("input");
+    assert_eq!(apply(&mut fixture, effects), ["edit_frame"]);
+    fixture.canvas.input(up(1, (150.0, 100.0))).expect("input");
+    let (_, anchors) = frame(&fixture, block);
+    assert_eq!(
+        anchors,
+        [
+            (100.0, 100.0),
+            (150.0, 100.0),
+            (200.0, 100.0),
+            (200.0, 200.0),
+            (100.0, 200.0)
+        ]
+        .map(Point::from)
+    );
+}
+
+#[test]
+fn vector_buttons_smooth_corner_add_and_delete_and_arrows_nudge() {
+    let Some((mut fixture, block)) = squared() else {
+        return;
+    };
+    // Add with nothing picked splits the longest segment, the new anchor
+    // picked; the arrows then move it a pixel, ten with Shift.
+    let effects = fixture.canvas.vector_action(crate::VectorAction::Add);
+    assert_eq!(apply(&mut fixture, effects), ["edit_frame"]);
+    assert_eq!(frame(&fixture, block).1.len(), 5);
+    let arrow = |named, code, modifiers| KeyboardEvent {
+        state: KeyState::Down,
+        key: Key::Named(named),
+        code,
+        modifiers,
+        ..KeyboardEvent::default()
+    };
+    let effects = fixture
+        .canvas
+        .key(&arrow(
+            NamedKey::ArrowRight,
+            Code::ArrowRight,
+            Modifiers::default(),
+        ))
+        .expect("a key")
+        .expect("the arrow is taken");
+    assert_eq!(apply(&mut fixture, effects), ["edit_frame"]);
+    let effects = fixture
+        .canvas
+        .key(&arrow(NamedKey::ArrowDown, Code::ArrowDown, SHIFT))
+        .expect("a key")
+        .expect("the arrow is taken");
+    assert_eq!(apply(&mut fixture, effects), ["edit_frame"]);
+    let (_, anchors) = frame(&fixture, block);
+    assert!(anchors.contains(&Point::new(101.0, 160.0)), "{anchors:?}");
+
+    // Smooth gives the picked anchor aligned handles; corner retracts
+    // them onto it; delete removes it, joining its neighbours.
+    let effects = fixture.canvas.vector_action(crate::VectorAction::Smooth);
+    assert_eq!(apply(&mut fixture, effects), ["edit_frame"]);
+    assert!(!handles(&fixture, block).is_empty());
+    let effects = fixture.canvas.vector_action(crate::VectorAction::Corner);
+    assert_eq!(apply(&mut fixture, effects), ["edit_frame"]);
+    let curves = handles(&fixture, block);
+    assert!(
+        curves.iter().any(|(_, b)| *b == Point::new(101.0, 160.0))
+            || curves.iter().any(|(a, _)| *a == Point::new(101.0, 160.0)),
+        "{curves:?}"
+    );
+    let effects = fixture.canvas.vector_action(crate::VectorAction::Delete);
+    assert_eq!(apply(&mut fixture, effects), ["edit_frame"]);
+    assert_eq!(frame(&fixture, block).1.len(), 4);
+}
+
+#[test]
+fn escape_cancels_a_vector_drag_and_then_hands_the_tool_back() {
+    let Some((mut fixture, block)) = squared() else {
+        return;
+    };
+    fixture.canvas.set_tool(Tool::Select);
+    fixture.canvas.set_tool(Tool::DirectSelect);
+    fixture.canvas.select(vec![block]);
+    // A drag in progress, cancelled: nothing is written.
+    fixture
+        .canvas
+        .input(down((200.0, 100.0), Modifiers::default()))
+        .expect("input");
+    fixture.canvas.input(drag(1, (240.0, 80.0))).expect("input");
+    let escape = KeyboardEvent {
+        state: KeyState::Down,
+        key: Key::Named(NamedKey::Escape),
+        code: Code::Escape,
+        ..KeyboardEvent::default()
+    };
+    let effects = fixture
+        .canvas
+        .key(&escape)
+        .expect("a key")
+        .expect("escape is taken");
+    assert!(apply(&mut fixture, effects).is_empty());
+    fixture.canvas.input(up(1, (240.0, 80.0))).expect("input");
+    assert_eq!(frame(&fixture, block).1[1], Point::new(200.0, 100.0));
+    // Escape again hands back to the tool before the vector tool.
+    fixture
+        .canvas
+        .key(&KeyboardEvent {
+            state: KeyState::Up,
+            key: Key::Named(NamedKey::Escape),
+            code: Code::Escape,
+            ..KeyboardEvent::default()
+        })
+        .expect("a key");
+    let effects = fixture
+        .canvas
+        .key(&escape)
+        .expect("a key")
+        .expect("escape is taken");
+    assert!(matches!(effects[..], [Effect::Tool(Tool::Select)]));
+    assert_eq!(fixture.canvas.tool(), Tool::Select);
+}
+
 /// A key pressed with `modifiers`.
 fn key_down(key: Key, code: Code, modifiers: Modifiers) -> KeyboardEvent {
     KeyboardEvent {

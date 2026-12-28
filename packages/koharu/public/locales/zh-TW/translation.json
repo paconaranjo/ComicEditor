@@ -211,6 +211,7 @@
       "detect": "偵測",
       "distort": "扭曲",
       "duplicate_layers": "複製圖層",
+      "edit_balloon_outline": "Edit balloon outline",
       "edit_frame": "編輯文字框",
       "erase": "擦除",
       "import": "匯入頁面",
@@ -338,6 +339,16 @@
     "translation": "譯文",
     "type": "排版",
     "uppercase": "Uppercase",
+    "vectors": {
+      "addNode": "Add node",
+      "balloon": "Balloon vectors",
+      "corner": "Corner",
+      "deleteNode": "Delete node",
+      "link": "Link text to outline",
+      "noBalloon": "This text is not inside a balloon",
+      "nodes": "Nodes and handles",
+      "smooth": "Smooth"
+    },
     "vertical": "直排"
   },
   "layers": {
@@ -1082,6 +1093,7 @@
   "tools": {
     "aligned": "對齊",
     "antialias": "消除鋸齒",
+    "balloon_vectors": "Balloon vectors",
     "block": "文字區塊",
     "brushSize": "筆刷大小",
     "brushSizeInput": "筆刷大小",

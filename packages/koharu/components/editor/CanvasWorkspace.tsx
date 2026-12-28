@@ -153,6 +153,8 @@ export function CanvasWorkspace() {
   useEffect(() => send(commands.setWand, wand), [wand])
   const stamp = useKoharuStore((state) => state.stamp)
   useEffect(() => send(commands.setStamp, stamp), [stamp])
+  const vectorLink = useKoharuStore((state) => state.vectorLink)
+  useEffect(() => send(commands.setVectorLink, vectorLink), [vectorLink])
 
   // Around the page, the theme's surface or the color Settings → Canvas picks, so a dark or a light
   // page's edges show in either theme.
@@ -241,8 +243,9 @@ export function CanvasWorkspace() {
   const deleting = { ...besideMenus, preventDefault: () => selectedLayers.length > 0 }
   useShortcut('delete', deleteLayers, deleting)
   useHotkeys('backspace', deleteLayers, deleting)
-  // Photoshop's Move tool nudges the selection a pixel, and ten with Shift; the canvas moves what
-  // a drag would. A focused control that took the key, such as a slider, keeps it.
+  // Photoshop's Move tool nudges the selection a pixel, and ten with Shift, and a vector tool
+  // its picked anchors; the canvas moves what a drag would. A focused control that took the
+  // key, such as a slider, keeps it.
   useHotkeys(
     Object.keys(nudges).flatMap((key) => [key, `shift+${key}`]),
     (_, { keys, shift }) => {
@@ -251,7 +254,9 @@ export function CanvasWorkspace() {
       send(commands.nudge, dx * distance, dy * distance)
     },
     {
-      enabled: tool === 'select' && selectedLayers.length > 0,
+      enabled:
+        (tool === 'select' || tool === 'direct_select' || tool === 'balloon_vectors') &&
+        selectedLayers.length > 0,
       preventDefault: true,
       ignoreEventWhen: (event) => event.defaultPrevented,
     },

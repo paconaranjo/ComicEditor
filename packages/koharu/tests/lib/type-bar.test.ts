@@ -29,6 +29,15 @@ describe('type bar profiles', () => {
     expect(groups.specialized).toEqual(typeBarFactory.specialized)
   })
 
+  it('grows a specialized group saved at the old factory pair, keeping a customized one', () => {
+    expect(sanitizeTypeBarGroups({ specialized: ['opacity', 'contrast'] }).specialized).toEqual(
+      typeBarFactory.specialized,
+    )
+    expect(sanitizeTypeBarGroups({ specialized: ['contrast'] }).specialized).toEqual(['contrast'])
+    expect(typeBarFactory.specialized).toContain('balloonVectors')
+    expect(typeBarFactory.specialized).toContain('nodes')
+  })
+
   it('mixes profiles without duplicating, reorders and resets one profile', () => {
     let groups = sanitizeTypeBarGroups(null)
     groups = addTypeBarTool(groups, 'western', 'ruby')

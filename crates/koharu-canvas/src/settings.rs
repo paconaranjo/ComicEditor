@@ -13,6 +13,10 @@ pub enum Tool {
     #[default]
     Select,
     DirectSelect,
+    /// The balloon vectors tool: the outline of the balloon holding the
+    /// selected text, reshaped by its anchors as Direct Selection reshapes
+    /// a text's frame.
+    BalloonVectors,
     /// Photoshop's Rectangular Marquee: marks a rectangle of the page's
     /// pixels.
     Marquee,
@@ -49,7 +53,7 @@ impl Tool {
     /// names; `None` hides it, as the brush tools draw their own ring.
     pub(crate) fn cursor(self) -> Option<CursorIcon> {
         match self {
-            Self::Select | Self::DirectSelect => Some(CursorIcon::Default),
+            Self::Select | Self::DirectSelect | Self::BalloonVectors => Some(CursorIcon::Default),
             Self::Text => Some(CursorIcon::Text),
             Self::Draw | Self::Eraser | Self::Remove | Self::CloneStamp => None,
             Self::Marquee | Self::Lasso | Self::MagicWand | Self::Block | Self::ColorPicker => {
@@ -169,4 +173,20 @@ impl Default for Colors {
             ruler_ink: Rgba([0.65, 0.65, 0.65, 1.0]),
         }
     }
+}
+
+/// What the type bar's vector buttons do to the picked anchors of the
+/// frame or balloon outline being edited, as Photoshop's path tools do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum VectorAction {
+    /// Aligns each picked anchor's handles, making it smooth.
+    Smooth,
+    /// Retracts each picked anchor's handles onto it, making it a corner.
+    Corner,
+    /// Adds an anchor on the segment after the first picked one, or on
+    /// the longest segment with none picked, without changing the shape.
+    Add,
+    /// Removes the picked anchors, joining their neighbours.
+    Delete,
 }

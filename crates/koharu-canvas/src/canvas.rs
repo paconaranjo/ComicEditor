@@ -26,7 +26,7 @@ use ui_events::pointer::{
 use vello_gpu::peniko::Color;
 
 use crate::{
-    Brush, Camera, Colors, Effect, Grid, Stamp, Story, Tool, Wand,
+    Brush, Camera, Colors, Effect, Grid, Stamp, Story, Tool, VectorAction, Wand,
     area::{Area, Mode},
     control::{Control, REACH},
     draw::{Target, color, overlay::Overlay},
@@ -79,6 +79,11 @@ pub struct Canvas {
     snapshot: Option<Snapshot>,
     facing: Option<Facing>,
     tool: Tool,
+    /// The tool in use before a vector tool, which Escape hands back to.
+    previous_tool: Option<Tool>,
+    /// Whether editing a balloon's outline moves the selected text's path
+    /// frame with it; the host's switch, on by default.
+    vector_link: bool,
     brush: Brush,
     wand: Wand,
     stamp: Stamp,
@@ -165,6 +170,8 @@ impl Canvas {
             snapshot: None,
             facing: None,
             tool: Tool::default(),
+            previous_tool: None,
+            vector_link: true,
             brush: Brush::default(),
             wand: Wand::default(),
             stamp: Stamp::default(),
@@ -317,8 +324,49 @@ impl Canvas {
             return Vec::new();
         }
         self.cancel();
+        // A vector tool remembers the tool it came from, which Escape
+        // hands back to; between the two vector tools the memory stands,
+        // and the picked anchors are the other path's, so they go.
+        let vector = |tool: Tool| matches!(tool, Tool::DirectSelect | Tool::BalloonVectors);
+        if vector(tool) && !vector(self.tool) {
+            self.previous_tool = Some(self.tool);
+        }
+        if vector(tool) || vector(self.tool) {
+            self.selection.set_anchors(Vec::new());
+        }
         self.tool = tool;
         self.finish_typing()
+    }
+
+    /// Whether editing a balloon's outline moves the selected text's path
+    /// frame with it, as the type bar's switch sets it.
+    pub fn set_vector_link(&mut self, link: bool) {
+        self.vector_link = link;
+    }
+
+    /// What a type bar vector button does to the picked anchors of the
+    /// path being edited; nothing with another tool.
+    pub fn vector_action(&mut self, action: VectorAction) -> Vec<Effect> {
+        let Some(target) = self.vector_target() else {
+            return Vec::new();
+        };
+        let Some(cx) = self.context() else {
+            return Vec::new();
+        };
+        let (effects, anchors) = tools::direct::action(&cx, target, action);
+        if let Some(anchors) = anchors {
+            self.selection.set_anchors(anchors);
+        }
+        self.apply(effects)
+    }
+
+    /// The path a vector tool edits, when one is in use.
+    fn vector_target(&self) -> Option<tools::direct::Target> {
+        match self.tool {
+            Tool::DirectSelect => Some(tools::direct::Target::Frame),
+            Tool::BalloonVectors => Some(tools::direct::Target::Balloon),
+            _ => None,
+        }
     }
 
     pub fn tool(&self) -> Tool {
@@ -368,15 +416,18 @@ impl Canvas {
         self.selection.ids()
     }
 
-    /// Moves the selection `by` page pixels with the Move tool, as an arrow
-    /// key does; nothing with another tool. Returns the edit.
+    /// Moves the selection `by` page pixels with the Move tool, or the
+    /// picked anchors with a vector tool, as an arrow key does; nothing
+    /// with another tool. Returns the edit.
     pub fn nudge(&mut self, by: Vec2) -> Vec<Effect> {
-        if self.tool != Tool::Select {
-            return Vec::new();
-        }
-        let effects = self
-            .context()
-            .map_or_else(Vec::new, |cx| tools::select::nudge(&cx, by));
+        let effects = match (self.tool, self.context()) {
+            (Tool::Select, Some(cx)) => tools::select::nudge(&cx, by),
+            (_, Some(cx)) => match self.vector_target() {
+                Some(target) => tools::direct::nudge(&cx, target, by),
+                None => Vec::new(),
+            },
+            _ => Vec::new(),
+        };
         self.apply(effects)
     }
 
@@ -567,10 +618,12 @@ impl Canvas {
     /// host. While typing, the text takes its keys, repeats included. A
     /// transform or a box being dragged takes Shift, Ctrl, and Command,
     /// which change its snapping and its steps with the pointer still.
-    /// Otherwise Delete and Backspace remove the direct selection tool's
-    /// picked anchors, and a key whose press it took is its own until
-    /// released, its repeats included, so a held key never reaches the host
-    /// halfway.
+    /// Otherwise, with a vector tool, Escape cancels a drag or hands back
+    /// to the tool before it, the arrows move the picked anchors a page
+    /// pixel, ten with Shift, and Delete and Backspace remove them. A key
+    /// whose press it took is its own until released, its repeats
+    /// included, so a held key never reaches the host halfway; the arrows
+    /// repeat, each press its own step.
     pub fn key(&mut self, event: &KeyboardEvent) -> anyhow::Result<Option<Vec<Effect>>> {
         if self.facing.is_some() {
             return Ok(None);
@@ -607,8 +660,31 @@ impl Canvas {
         if event.state != KeyState::Down {
             return Ok(None);
         }
+        // The arrows repeat while held, each press moving the picked
+        // anchors again, so they are not held keys.
+        if let Key::Named(named) = event.key
+            && let Some(by) = match named {
+                NamedKey::ArrowLeft => Some(Vec2::new(-1.0, 0.0)),
+                NamedKey::ArrowRight => Some(Vec2::new(1.0, 0.0)),
+                NamedKey::ArrowUp => Some(Vec2::new(0.0, -1.0)),
+                NamedKey::ArrowDown => Some(Vec2::new(0.0, 1.0)),
+                _ => None,
+            }
+            && self.vector_target().is_some()
+            && !self.selection.anchors().is_empty()
+            && !event.modifiers.ctrl()
+            && !event.modifiers.meta()
+            && !event.modifiers.alt()
+        {
+            let step = match event.modifiers.shift() {
+                true => 10.0,
+                false => 1.0,
+            };
+            return Ok(Some(self.nudge(by * step)));
+        }
         let effects = match event.key {
             Key::Named(NamedKey::Delete | NamedKey::Backspace) => self.delete_anchors(),
+            Key::Named(NamedKey::Escape) => self.escape_vector(),
             _ => None,
         };
         if effects.is_some() {
@@ -617,7 +693,7 @@ impl Canvas {
         Ok(effects)
     }
 
-    /// Whether the gesture running follows `event`, Shift, Ctrl, or Command
+    /// Whether the gesture running follows `event`, Shift, Ctrl, Command, or Alt
     /// pressed or let go, with the pointer where it is, which takes the key.
     /// The key's own flag comes from its state, as a platform may put it in
     /// the modifiers only after the key.
@@ -626,6 +702,7 @@ impl Canvas {
             Key::Named(NamedKey::Shift) => Modifiers::SHIFT,
             Key::Named(NamedKey::Control) => Modifiers::CONTROL,
             Key::Named(NamedKey::Meta) => Modifiers::META,
+            Key::Named(NamedKey::Alt) => Modifiers::ALT,
             _ => return false,
         };
         let Some(mut sample) = self.pointer else {
@@ -643,15 +720,31 @@ impl Canvas {
         follows
     }
 
-    /// Removes the direct selection tool's picked anchors from the selected
-    /// text's frame; `None` with another tool or no anchor picked.
+    /// Removes the vector tool's picked anchors from the path it edits;
+    /// `None` with another tool or no anchor picked.
     fn delete_anchors(&mut self) -> Option<Vec<Effect>> {
-        if self.tool != Tool::DirectSelect || self.selection.anchors().is_empty() {
+        let target = self.vector_target()?;
+        if self.selection.anchors().is_empty() {
             return None;
         }
-        let effects = tools::direct::delete(&self.context()?);
+        let effects = tools::direct::delete(&self.context()?, target);
         self.selection.set_anchors(Vec::new());
         Some(self.apply(effects))
+    }
+
+    /// Escape with a vector tool: a drag in progress is cancelled and
+    /// leaves nothing; otherwise the tool before the vector tool comes
+    /// back. `None` with another tool, so the host's Escape stands.
+    fn escape_vector(&mut self) -> Option<Vec<Effect>> {
+        self.vector_target()?;
+        if self.gesture.is_some() {
+            self.gesture = None;
+            return Some(Vec::new());
+        }
+        let back = self.previous_tool.take().unwrap_or(Tool::Select);
+        self.selection.set_anchors(Vec::new());
+        self.tool = back;
+        Some(vec![Effect::Tool(back)])
     }
 
     /// Drops a gesture in progress; it writes nothing.
@@ -810,6 +903,7 @@ impl Canvas {
             brush: self.brush,
             wand: self.wand,
             stamp: self.stamp,
+            vector_link: self.vector_link,
             source: self.source,
             grid: self.grid,
             colors: self.colors,
@@ -898,7 +992,12 @@ impl Canvas {
                 Press::starts(Gesture::Turn(Turn::new(sample, &self.view)))
             }
             (Tool::Select, Some(PointerButton::Primary)) => tools::select::press(&cx, sample),
-            (Tool::DirectSelect, Some(PointerButton::Primary)) => tools::direct::press(&cx, sample),
+            (Tool::DirectSelect, Some(PointerButton::Primary)) => {
+                tools::direct::press(&cx, sample, tools::direct::Target::Frame)
+            }
+            (Tool::BalloonVectors, Some(PointerButton::Primary)) => {
+                tools::direct::press(&cx, sample, tools::direct::Target::Balloon)
+            }
             (Tool::Marquee | Tool::Lasso, Some(PointerButton::Primary)) => {
                 tools::mark::press(&cx, sample)
             }
@@ -1306,16 +1405,25 @@ impl Canvas {
         for control in selected.iter().copied().chain(hovered) {
             overlay.control(control);
         }
-        if self.tool == Tool::DirectSelect {
-            // The selected text's frame and its anchors in place of its
-            // handles; a drag's preview draws them where it puts them.
+        if let Some(target) = self.vector_target() {
+            // The path being edited and its anchors in place of the text's
+            // handles, a balloon's outline dashed over the printed balloon;
+            // a drag's preview draws them where it puts them.
             if !gesture.is_some_and(Gesture::reshapes)
-                && let Some(shape) = self
-                    .selection
-                    .single()
-                    .and_then(|layer| tools::direct::Shape::of(&cx, layer))
+                && let Some(shape) = self.selection.single().and_then(|layer| match target {
+                    tools::direct::Target::Frame => tools::direct::Shape::of(&cx, layer),
+                    tools::direct::Target::Balloon => {
+                        tools::direct::Shape::balloon(&cx, layer, self.vector_link)
+                    }
+                })
             {
-                overlay.anchors(&shape.outline(), &shape.anchors(), self.selection.anchors());
+                overlay.anchors(
+                    &shape.outline(),
+                    &shape.anchors(),
+                    self.selection.anchors(),
+                    &shape.handles(self.selection.anchors()),
+                    shape.dashed(),
+                );
             }
         } else if let [control] = selected[..] {
             overlay.handles(control);

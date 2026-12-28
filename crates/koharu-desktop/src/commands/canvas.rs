@@ -4,7 +4,9 @@
 use std::{io::Cursor, sync::Arc};
 
 use image::ImageFormat;
-use koharu_canvas::{Brush, Colors, Grid, Rect, RubyEdit, Stamp, Story, Tool, Vec2, Wand};
+use koharu_canvas::{
+    Brush, Colors, Grid, Rect, RubyEdit, Stamp, Story, Tool, Vec2, VectorAction, Wand,
+};
 use koharu_scene::{CharStyle, LayerId};
 use serde::Deserialize;
 use specta::Type;
@@ -57,6 +59,22 @@ pub fn set_wand(app: State<'_, Arc<App>>, wand: Wand) {
 #[specta::specta]
 pub fn set_stamp(app: State<'_, Arc<App>>, stamp: Stamp) {
     app.screen.set_stamp(stamp);
+}
+
+/// Whether editing a balloon's outline moves the selected text's path
+/// frame with it, as the type bar's switch sets it.
+#[tauri::command]
+#[specta::specta]
+pub fn set_vector_link(app: State<'_, Arc<App>>, link: bool) {
+    app.screen.set_vector_link(link);
+}
+
+/// What a type bar vector button does to the picked anchors of the frame
+/// or balloon outline being edited.
+#[tauri::command]
+#[specta::specta]
+pub fn vector_action(app: State<'_, Arc<App>>, action: VectorAction) {
+    app.screen.vector_action(Arc::clone(&app), action);
 }
 
 #[tauri::command]
@@ -126,8 +144,8 @@ pub fn select(app: State<'_, Arc<App>>, layers: Vec<LayerId>) {
     app.screen.select(Arc::clone(&app), layers);
 }
 
-/// Moves the selection `dx` and `dy` page pixels with the Move tool, as
-/// Photoshop's arrow keys nudge it.
+/// Moves the selection, or a vector tool's picked anchors, `dx` and `dy`
+/// page pixels, as Photoshop's arrow keys nudge it.
 #[tauri::command]
 #[specta::specta]
 pub fn nudge(app: State<'_, Arc<App>>, dx: f64, dy: f64) {

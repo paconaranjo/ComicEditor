@@ -66,6 +66,7 @@ export const commandKeys = {
 export const toolKeys: Record<Tool, string> = {
   select: 'v',
   direct_select: 'a',
+  balloon_vectors: 'shift+a',
   marquee: 'm',
   lasso: 'l',
   magic_wand: 'w',
