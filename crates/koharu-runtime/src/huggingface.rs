@@ -135,14 +135,11 @@ impl Repository {
         // redirect to the CDN, where `X-Repo-Commit` is gone. The
         // pinned commit is in this URL, so the hashes it returns are
         // the ones that commit names.
-        let endpoint = std::env::var("HF_ENDPOINT")
-            .unwrap_or_else(|_| "https://huggingface.co".to_owned());
+        let endpoint =
+            std::env::var("HF_ENDPOINT").unwrap_or_else(|_| "https://huggingface.co".to_owned());
         let url = format!(
             "{}/api/{}/{}/paths-info/{}",
-            endpoint.trim_end_matches('/'),
-            self.kind.plural(),
-            self.id,
-            self.commit
+            endpoint.trim_end_matches('/'), self.kind.plural(), self.id, self.commit
         );
         let entries = (|| async {
             let mut request = transfer::client()
