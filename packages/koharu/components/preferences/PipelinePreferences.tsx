@@ -22,6 +22,7 @@ import type {
   Model,
   PipelineConfig,
   Recognizer,
+  TextCase,
   TranslatorConfig,
 } from '@koharu/ipc/protocol'
 import { Badge } from '@koharu/ui/components/badge'
@@ -209,6 +210,17 @@ export function PipelinePreferences({
             }
           />
         </PreferenceRow>
+        <PreferenceRow
+          title={t('settings.pipeline.options.textCase')}
+          description={t('settings.pipeline.options.textCaseDescription')}
+        >
+          <TextCaseChoice
+            value={recognizer.case}
+            onChange={(textCase) =>
+              onChange({ ...value, recognizer: { ...recognizer, case: textCase } })
+            }
+          />
+        </PreferenceRow>
       </Stage>
       <Stage
         stage='inpaint'
@@ -261,12 +273,48 @@ export function PipelinePreferences({
             onChange={(contrast) => onChange({ ...value, translator: { ...translator, contrast } })}
           />
         </PreferenceRow>
+        <PreferenceRow
+          title={t('settings.pipeline.options.textCase')}
+          description={t('settings.pipeline.options.textCaseDescription')}
+        >
+          <TextCaseChoice
+            value={translator.case}
+            onChange={(textCase) =>
+              onChange({ ...value, translator: { ...translator, case: textCase } })
+            }
+          />
+        </PreferenceRow>
         <TranslatorOptions
           value={translator}
           onChange={(next) => onChange({ ...value, translator: next })}
         />
       </Stage>
     </PreferencePage>
+  )
+}
+
+/** The case a stage settles every text it writes in, or none: the
+ * automatic half of the type bar's AA, for the recognizer's readings
+ * and the translator's translations alike. */
+function TextCaseChoice({
+  value,
+  onChange,
+}: {
+  value: TextCase | undefined
+  onChange: (value: TextCase | undefined) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <Choice
+      value={value ?? 'none'}
+      choices={{
+        none: t('settings.pipeline.options.textCaseNone'),
+        uppercase: t('settings.pipeline.options.textCaseUppercase'),
+        sentence: t('settings.pipeline.options.textCaseSentence'),
+      }}
+      label={t('settings.pipeline.options.textCase')}
+      onChange={(next) => onChange(next === 'none' ? undefined : next)}
+    />
   )
 }
 

@@ -1368,6 +1368,13 @@ export type Recognizer =
    */
   | 'mistral-ocr'
 
+/**
+ *  Hand-added ahead of the backend: the case a stage settles every
+ *  text it writes in. Regeneration replaces this once the backend
+ *  declares it.
+ */
+export type TextCase = 'uppercase' | 'sentence'
+
 export type RecognizerConfig = {
   model?: Recognizer
   /**
@@ -1376,6 +1383,8 @@ export type RecognizerConfig = {
    *  replaces this once the backend declares it.
    */
   contrast?: Recognizer
+  /**  Hand-added: the case every reading lands in, beside `model`. */
+  case?: TextCase
 }
 
 /**  A pixel rectangle, for pixel writes and reads. */
@@ -1750,6 +1759,8 @@ export type TranslatorConfig = {
    *  it.
    */
   contrast?: string
+  /**  Hand-added: the case every translation lands in, beside `model`. */
+  case?: TextCase
   /**  A language CLDR names in English. */
   target?: string
   /**
