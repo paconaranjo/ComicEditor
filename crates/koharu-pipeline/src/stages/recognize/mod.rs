@@ -305,6 +305,19 @@ fn crops(member: &Member) -> anyhow::Result<Option<Vec<Crop>>> {
 /// Blanks in `crop`, the scan over `rect`, the pixels of the other blocks'
 /// `masks` that block `own`'s mask doesn't hold, in the crop's median colour.
 fn blank(crop: &mut RgbImage, rect: Rect, own: LayerId, masks: &[(LayerId, Rect, GrayImage)]) {
+    // A mask that does not reach the crop cannot blank anything in it:
+    // discard those first, so a page of many blocks does not pay the
+    // median and the two full-crop maps for every neighbour elsewhere.
+    // The pixels are the same either way.
+    let reaches = |at: &Rect| {
+        at.x < rect.x + rect.width as i32
+            && rect.x < at.x + at.width as i32
+            && at.y < rect.y + rect.height as i32
+            && rect.y < at.y + at.height as i32
+    };
+    if !masks.iter().any(|(id, at, _)| *id != own && reaches(at)) {
+        return;
+    }
     // Each channel's middle value, the one a sort would put at `len / 2`:
     // count the pixels of each value, then add the counts up from 0 until they
     // pass the middle. An empty crop has none, and gets white.
@@ -328,7 +341,7 @@ fn blank(crop: &mut RgbImage, rect: Rect, own: LayerId, masks: &[(LayerId, Rect,
     let (width, height) = crop.dimensions();
     let mut others = GrayImage::new(width, height);
     let mut mine = GrayImage::new(width, height);
-    for (id, at, mask) in masks {
+    for (id, at, mask) in masks.iter().filter(|(_, at, _)| reaches(at)) {
         let held = if *id == own { &mut mine } else { &mut others };
         let (left, top) = (at.x - rect.x, at.y - rect.y);
         let columns = left.max(0)..(left + mask.width() as i32).min(width as i32);
@@ -345,5 +358,68 @@ fn blank(crop: &mut RgbImage, rect: Rect, own: LayerId, masks: &[(LayerId, Rect,
         if others.get_pixel(x, y)[0] != 0 && mine.get_pixel(x, y)[0] == 0 {
             *pixel = Rgb(median);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use koharu_scene::Uuid;
+
+    use super::*;
+
+    fn id(n: u128) -> LayerId {
+        LayerId(Uuid::from_u128(n))
+    }
+
+    fn rect(x: i32, y: i32, width: u32, height: u32) -> Rect {
+        Rect {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    #[test]
+    fn blank_discards_masks_that_do_not_reach_the_crop() {
+        // A foreign mask elsewhere on the page leaves every pixel alone,
+        // however full it is.
+        let mut crop = RgbImage::from_pixel(2, 2, Rgb([10, 20, 30]));
+        crop.put_pixel(0, 0, Rgb([200, 0, 0]));
+        let before = crop.clone();
+        let far = GrayImage::from_pixel(4, 4, Luma([u8::MAX]));
+        blank(
+            &mut crop,
+            rect(0, 0, 2, 2),
+            id(1),
+            &[(id(2), rect(10, 10, 4, 4), far)],
+        );
+        assert_eq!(crop, before);
+    }
+
+    #[test]
+    fn blank_still_blanks_a_reaching_neighbour_and_spares_own() {
+        // The neighbour reaches the left column; own mask holds its top
+        // pixel, so only the bottom-left one takes the median colour.
+        let mut crop = RgbImage::from_pixel(2, 2, Rgb([10, 20, 30]));
+        crop.put_pixel(0, 0, Rgb([200, 0, 0]));
+        crop.put_pixel(0, 1, Rgb([0, 200, 0]));
+        let neighbour = GrayImage::from_pixel(1, 2, Luma([u8::MAX]));
+        let mut own = GrayImage::new(1, 2);
+        own.put_pixel(0, 0, Luma([u8::MAX]));
+        blank(
+            &mut crop,
+            rect(0, 0, 2, 2),
+            id(1),
+            &[
+                (id(2), rect(0, 0, 1, 2), neighbour),
+                (id(1), rect(0, 0, 1, 2), own),
+            ],
+        );
+        assert_eq!(*crop.get_pixel(0, 0), Rgb([200, 0, 0]));
+        // Median of the four pixels, channel by channel.
+        assert_eq!(*crop.get_pixel(0, 1), Rgb([10, 20, 30]));
+        assert_eq!(*crop.get_pixel(1, 0), Rgb([10, 20, 30]));
+        assert_eq!(*crop.get_pixel(1, 1), Rgb([10, 20, 30]));
     }
 }
