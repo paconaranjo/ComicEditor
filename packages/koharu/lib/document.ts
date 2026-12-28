@@ -347,8 +347,10 @@ const numbersIn = (text: string): string[] =>
     .sort()
 
 /** The closing marks a text ends with, quotes and brackets aside: the
- * question, exclamation or trailing-off a translation should keep. */
-const closingMarks = (text: string): string => text.trim().match(/([?!…]+)["'»”’)]*$/)?.[1] ?? ''
+ * question, exclamation or trailing-off a translation should keep. Three
+ * dots and the ellipsis character are the same trailing-off. */
+const closingMarks = (text: string): string =>
+  (text.trim().match(/((?:\.\.\.|[?!…])+)["'»”’)]*$/)?.[1] ?? '').replaceAll('...', '…')
 
 /** The issues in one page's blocks: the same source translated two ways on the
  * page, a glossary term present in the source whose target (or protected

@@ -175,7 +175,7 @@ describe('reviewIssues', () => {
           'Tenemos que salir de este lugar ahora mismo, antes de que sea demasiado tarde para todos nosotros',
         ),
         block('b', 'It is 007 and 2,5 here?', 'Es 7 y 2.5 aquí?'),
-        block('c', 'Wait... I have 3', 'Espera, yo tengo'),
+        block('c', 'Wait, I have 3...', 'Espera, yo tengo'),
         block('d', 'Yes!', '¡Sí, claro que sí, por supuesto que sí!'),
       ],
       [],
