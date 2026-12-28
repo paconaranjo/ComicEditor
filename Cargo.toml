@@ -189,6 +189,7 @@ specta-util = "=0.0.15"
 static_assertions = "1.1.0"
 strum = { version = "0.28.0", features = ["derive"] }
 syn = { version = "3.0.10", features = ["full"] }
+sysinfo = "0.39"
 tar = "0.4.46"
 # Tauri's v3 branch with a second launch exiting quietly and handing the
 # running instance its files (RUST-F0, #1775), an Alternate file association

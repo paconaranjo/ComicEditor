@@ -77,6 +77,16 @@ pub const PIPELINE: Event<PipelineEvent> = Event::new("pipeline");
 pub const DOWNLOAD: Event<Transfer> = Event::new("download");
 /// An extension's chapter loading into the open project, as it goes.
 pub const CHAPTER: Event<Loading> = Event::new("chapter");
+/// An import large for the memory free when it starts; it still goes ahead.
+pub const IMPORT_WARNING: Event<ImportWarning> = Event::new("import_warning");
+
+/// How much memory an import may want at its peak, and how much was free
+/// when it started, in mebibytes.
+#[derive(Clone, Serialize, Type)]
+pub struct ImportWarning {
+    pub needed_mb: u32,
+    pub available_mb: u32,
+}
 
 /// Every event's name and payload, for the bindings.
 pub fn bindings(types: &mut Types) -> Vec<(&'static str, DataType)> {
@@ -97,5 +107,6 @@ pub fn bindings(types: &mut Types) -> Vec<(&'static str, DataType)> {
         PIPELINE.binding(types),
         DOWNLOAD.binding(types),
         CHAPTER.binding(types),
+        IMPORT_WARNING.binding(types),
     ]
 }

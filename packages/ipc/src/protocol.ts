@@ -2076,6 +2076,9 @@ export const commands = {
   deselect: () => runner('deselect', (options) => invoke<null>('deselect', {}, options)),
 }
 
+/** How much memory an import may want at its peak, and how much was free when it started, in mebibytes. */
+export type ImportWarning = { needed_mb: number; available_mb: number }
+
 export const events = {
   change: (handler: (payload: Change) => void): Promise<UnlistenFn> =>
     listen<Change>('change', (event) => handler(event.payload)),
@@ -2109,4 +2112,6 @@ export const events = {
     listen<Transfer>('download', (event) => handler(event.payload)),
   chapter: (handler: (payload: Loading) => void): Promise<UnlistenFn> =>
     listen<Loading>('chapter', (event) => handler(event.payload)),
+  importWarning: (handler: (payload: ImportWarning) => void): Promise<UnlistenFn> =>
+    listen<ImportWarning>('import_warning', (event) => handler(event.payload)),
 }

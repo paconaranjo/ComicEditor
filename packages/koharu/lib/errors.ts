@@ -32,6 +32,7 @@ const kinds: Array<[RegExp, ParseKeys]> = [
     /download|network|fetch|connection|timed out|timeout|answered \d{3}|request failed|http/i,
     'errors.networkFailed',
   ],
+  [/import too large/i, 'errors.importTooLarge'],
   [
     /invalid|corrupt|parse|isn't valid|not a web page|too large|holds no images|has no pages/i,
     'errors.invalidData',
