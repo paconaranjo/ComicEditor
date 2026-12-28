@@ -8,7 +8,7 @@ mod clean;
 mod model;
 
 use image::{DynamicImage, GrayImage, Luma, Rgb, RgbImage};
-use koharu_scene::{CorrectionField, LayerId, Rect, apply_corrections};
+use koharu_scene::{CorrectionField, LayerId, Rect, TextCase, apply_corrections, recase};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -38,6 +38,10 @@ pub struct RecognizerConfig {
     /// settings; the main one when unset. Its reading is only shown:
     /// nothing is written until the reviewer uses it.
     pub contrast: Option<Recognizer>,
+    /// The case every reading is settled in as it lands, chosen in
+    /// settings; as read when unset. The glossary's own writing is
+    /// restored either way.
+    pub case: Option<TextCase>,
 }
 
 pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::Result<()> {
@@ -151,6 +155,7 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
         })
         .await?;
     let name = model.to_string();
+    let case = config.recognizer.case;
     let mut failed = None;
     let mut applied_any = false;
     for (member, texts) in members.iter().zip(texts) {
@@ -179,6 +184,17 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
                         &project.meta().corrections,
                         CorrectionField::Source,
                     );
+                    // And the case settings name, if any, with the
+                    // glossary's own writing restored.
+                    let text = match case {
+                        Some(case) => recase(
+                            &text,
+                            case,
+                            &project.meta().glossary,
+                            CorrectionField::Source,
+                        ),
+                        None => text,
+                    };
                     // A reading the recognizer itself doubts is marked
                     // doubtful for review; a sure one clears a mark an
                     // earlier doubtful reading left. A recognizer with
@@ -260,7 +276,18 @@ pub(crate) async fn contrast(task: &Task, config: &PipelineConfig) -> anyhow::Re
         })
         .await?;
     let reading = texts.into_iter().next().context("no reading")?;
-    Ok(clean::clean(&reading.text))
+    let text = clean::clean(&reading.text);
+    // Settled in the case a run would write it in, so the comparison
+    // is with the reading as it would land.
+    Ok(match config.recognizer.case {
+        Some(case) => recase(
+            &text,
+            case,
+            &member.session.lock().project().meta().glossary,
+            CorrectionField::Source,
+        ),
+        None => text,
+    })
 }
 
 /// Each of the page's blocks the task works on, and the scan inside its

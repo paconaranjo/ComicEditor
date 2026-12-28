@@ -1,6 +1,7 @@
 //! Koharu's scene graph: Photoshop's layers, a page background, and the parts
 //! of a manga page as typed kinds. The README is the design.
 
+mod case;
 mod change;
 mod color;
 mod corrections;
@@ -18,6 +19,7 @@ mod text;
 mod tiles;
 mod values;
 
+pub use case::{TextCase, recase};
 pub use change::{Change, Created, History, PageChanges};
 pub use color::{Color, Rgba};
 pub use corrections::{CorrectionField, CorrectionRule, apply_corrections};

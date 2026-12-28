@@ -675,7 +675,12 @@
         "detectorWesternNote": "The western model in Layout Mixto and Layout Occidental is for academic, non-commercial use only; it downloads on demand and is never bundled. Layout Occidental also rescues text with ogkalu. The western model classifies blocks and regroups them only into existing balloons and panels; it creates no new captions or panels.",
         "style": "書體辨識",
         "styleDescription": "沿用原文的書體。",
-        "textThreshold": "文字閾值"
+        "textThreshold": "文字閾值",
+        "textCase": "Uppercase or sentence case",
+        "textCaseDescription": "When this stage finishes, every text lands in that case, keeping the glossary's own writing.",
+        "textCaseNone": "Don't force",
+        "textCaseUppercase": "UPPERCASE",
+        "textCaseSentence": "Sentence case"
       },
       "stages": {
         "restore": {

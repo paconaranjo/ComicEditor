@@ -675,7 +675,12 @@
         "detectorWesternNote": "El modelo occidental de Layout Mixto y Layout Occidental es solo para uso académico y no comercial; se descarga bajo demanda y nunca viene incluido. Layout Occidental además rescata textos con ogkalu. El modelo occidental clasifica los bloques y los reagrupa solo en globos y viñetas existentes; no crea cartelas ni viñetas nuevas.",
         "style": "Detección de estilo",
         "styleDescription": "Usa el estilo del original.",
-        "textThreshold": "Umbral de texto"
+        "textThreshold": "Umbral de texto",
+        "textCase": "Mayúsculas u oración",
+        "textCaseDescription": "Al terminar esta etapa, cada texto queda en ese caso, respetando la escritura del glosario.",
+        "textCaseNone": "Sin forzar",
+        "textCaseUppercase": "MAYÚSCULAS",
+        "textCaseSentence": "Oración"
       },
       "stages": {
         "restore": {

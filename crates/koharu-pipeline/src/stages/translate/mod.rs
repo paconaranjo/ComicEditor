@@ -26,7 +26,7 @@ use indoc::formatdoc;
 use koharu_llm::rig::{completion::Reasoning, driver::DynModel};
 use koharu_scene::{
     Block, CorrectionField, CorrectionRule, GlossaryTerm, LayerId, MemoryEntry, Op, PageId,
-    Project, apply_corrections,
+    Project, TextCase, apply_corrections, recase,
 };
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::{Value, json};
@@ -67,6 +67,10 @@ pub struct TranslatorConfig {
     /// settings; the main one when unset. Its translation is only
     /// shown: nothing is written until the reviewer uses it.
     pub contrast: Option<String>,
+    /// The case every translation is settled in as it lands, chosen in
+    /// settings; as translated when unset. The glossary's own writing
+    /// is restored either way.
+    pub case: Option<TextCase>,
 }
 
 impl Default for TranslatorConfig {
@@ -81,6 +85,7 @@ impl Default for TranslatorConfig {
             vision: false,
             reasoning: None,
             contrast: None,
+            case: None,
         }
     }
 }
@@ -516,6 +521,16 @@ struct Page {
     corrections: Vec<CorrectionRule>,
 }
 
+/// A translation as it lands: the project's corrections, then the
+/// case settings name, with the glossary's own writing restored.
+fn settled(text: &str, page: &Page, case: Option<TextCase>) -> String {
+    let text = apply_corrections(text, &page.corrections, CorrectionField::Translation);
+    match case {
+        Some(case) => recase(&text, case, &page.glossary, CorrectionField::Translation),
+        None => text,
+    }
+}
+
 pub(crate) async fn translate(
     task: &Task,
     config: &PipelineConfig,
@@ -596,10 +611,10 @@ pub(crate) async fn translate(
     };
     // The project's persistent corrections settle each translation as it
     // lands, the memory's and the glossary's included, before it is placed
-    // or remembered.
+    // or remembered, and the case settings name settles it after them.
     let translations: Vec<String> = translations
         .iter()
-        .map(|text| apply_corrections(text, &page.corrections, CorrectionField::Translation))
+        .map(|text| settled(text, &page, translator.case))
         .collect();
     let translated = page
         .blocks
@@ -661,11 +676,7 @@ pub(crate) async fn contrast(
         .first()
         .and_then(|text| exact(&page.glossary, text).or_else(|| page.memory.exact(text)))
     {
-        return Ok(apply_corrections(
-            &known,
-            &page.corrections,
-            CorrectionField::Translation,
-        ));
+        return Ok(settled(&known, &page, translator.case));
     }
     let model = match key(Stage::Translate, &contrast_config) {
         Some(key) => {
@@ -688,10 +699,10 @@ pub(crate) async fn contrast(
     );
     let answer = turn.take(conversation, &page.history, &model).await?;
     let text = answer.into_iter().next().unwrap_or_default();
-    Ok(apply_corrections(
+    Ok(settled(
         &spanish_marks(&translator.target, &text),
-        &page.corrections,
-        CorrectionField::Translation,
+        &page,
+        translator.case,
     ))
 }
 
