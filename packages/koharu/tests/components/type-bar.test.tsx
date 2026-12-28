@@ -265,10 +265,10 @@ describe('western type bar group', () => {
     expect(screen.queryByLabelText('Block type')).toBeNull()
   })
 
-  it('customizes the western group with an oriental tool, without duplicating it', () => {
+  it('customizes the western group with an oriental tool, without duplicating it', async () => {
     showBar([block], 'western')
-    fireEvent.click(screen.getByRole('button', { name: 'Customize' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Ruby' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ruby' }))
     expect(screen.getAllByLabelText('Ruby')).toHaveLength(1)
     expect(useKoharuStore.getState().typeBarGroups.western).toEqual([
       'case',
@@ -282,7 +282,7 @@ describe('western type bar group', () => {
 
   it('shows opacity and cross-check in the specialized profile', async () => {
     const edit = showBar([block], 'western')
-    fireEvent.click(screen.getByRole('button', { name: 'Specialized' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Specialized' }))
     expect(screen.queryByLabelText('Block type')).toBeNull()
     expect(screen.getByLabelText('Cross-check')).toBeTruthy()
     fireEvent.click(screen.getByLabelText('Opacity'))
