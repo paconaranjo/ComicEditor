@@ -218,7 +218,7 @@ fn verify(path: &Path, expected: &Expected) -> Result<()> {
             let mut hasher = sha1::Sha1::new();
             hasher.update(format!("blob {size}\0"));
             copy(&mut file, |chunk| hasher.update(chunk))?;
-            ("git blob", wanted, format!("{:x}", hasher.finalize()))
+            ("git blob", wanted, hex(&hasher.finalize()))
         }
     };
     ensure!(
@@ -227,6 +227,11 @@ fn verify(path: &Path, expected: &Expected) -> Result<()> {
         path.display()
     );
     Ok(())
+}
+
+/// Lowercase hexadecimal, as the Hub writes its hashes.
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Feeds `file` to `sink` a chunk at a time.
