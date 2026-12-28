@@ -27,7 +27,16 @@ function showBar(layers: Layer[], readingOrder: 'manga' | 'western' = 'manga') {
     pipeline: { detector: { reading_order: readingOrder } },
   })
   queryClient.setQueryData(fontsKey, [])
-  useKoharuStore.setState({ selectedLayers: layers.map(({ id }) => id), selectionBounds: bounds })
+  useKoharuStore.setState({
+    selectedLayers: layers.map(({ id }) => id),
+    selectionBounds: bounds,
+    typeBarProfile: null,
+    typeBarGroups: {
+      western: ['case', 'fit', 'hyphenation', 'blockType'],
+      oriental: ['direction', 'orientation', 'ruby', 'emphasis'],
+      specialized: ['opacity', 'contrast'],
+    },
+  })
   const edit = vi.spyOn(commands, 'edit').mockResolvedValue(changed)
   render(
     <QueryClientProvider client={queryClient}>
@@ -254,5 +263,33 @@ describe('western type bar group', () => {
     showBar([block], 'manga')
     expect(screen.getByLabelText('Vertical')).toBeTruthy()
     expect(screen.queryByLabelText('Block type')).toBeNull()
+  })
+
+  it('customizes the western group with an oriental tool, without duplicating it', () => {
+    showBar([block], 'western')
+    fireEvent.click(screen.getByRole('button', { name: 'Customize' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ruby' }))
+    expect(screen.getAllByLabelText('Ruby')).toHaveLength(1)
+    expect(useKoharuStore.getState().typeBarGroups.western).toEqual([
+      'case',
+      'fit',
+      'hyphenation',
+      'blockType',
+      'ruby',
+    ])
+    expect(useKoharuStore.getState().typeBarGroups.oriental).toContain('ruby')
+  })
+
+  it('shows opacity and cross-check in the specialized profile', async () => {
+    const edit = showBar([block], 'western')
+    fireEvent.click(screen.getByRole('button', { name: 'Specialized' }))
+    expect(screen.queryByLabelText('Block type')).toBeNull()
+    expect(screen.getByLabelText('Cross-check')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('Opacity'))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: '50%' }))
+    await waitFor(() => expect(edit).toHaveBeenCalledTimes(1))
+    expect(edit.mock.calls[0][0].ops).toEqual([
+      { op: 'update_layer', layer: 'balloon', patch: { opacity: 0.5 } },
+    ])
   })
 })

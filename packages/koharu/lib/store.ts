@@ -6,6 +6,11 @@ import { persist } from 'zustand/middleware'
 import type { LabelId } from '@/lib/labels'
 import { toggleLabel } from '@/lib/labels'
 import type { Keys } from '@/lib/shortcuts'
+import {
+  sanitizeTypeBarGroups,
+  type TypeBarGroups,
+  type TypeBarProfile,
+} from '@/lib/typeBar'
 import type {
   Bounds,
   Grid,
@@ -156,6 +161,14 @@ interface KoharuStore {
   /** Interface labels the user hid (status chips, numbering, warnings); a view
    * preference of this profile, never part of the project. */
   hiddenLabels: LabelId[]
+  /** The floating type bar's tool group per profile, as Settings →
+   * Appearance → Floating bar sets them; a view preference of this
+   * profile, never part of the project. */
+  typeBarGroups: TypeBarGroups
+  /** The type bar profile chosen by hand; `null` follows the reading
+   * order in Settings → Stages, which is also where the specialized
+   * profile hands back to. */
+  typeBarProfile: TypeBarProfile | null
   /** Whether the main window reads the open project, not edits it. */
   reading: boolean
   /** How far an extension's chapter loading into the open project went. */
@@ -179,6 +192,8 @@ interface KoharuStore {
   setAgentName: (name: string) => void
   toggleLabel: (id: LabelId) => void
   showAllLabels: () => void
+  setTypeBarGroups: (groups: TypeBarGroups) => void
+  setTypeBarProfile: (profile: TypeBarProfile | null) => void
   setReading: (reading: boolean) => void
   selectLayers: (layers: LayerId[]) => void
   setTool: (tool: CanvasTool) => void
@@ -228,6 +243,8 @@ export const useKoharuStore = create<KoharuStore>()(
       galleryOpen: false,
       agentName: '',
       hiddenLabels: [],
+      typeBarGroups: sanitizeTypeBarGroups(null),
+      typeBarProfile: null,
       reading: false,
       loading: null,
       selectPages: (selectedPages) => set({ selectedPages: [...new Set(selectedPages)] }),
@@ -250,6 +267,9 @@ export const useKoharuStore = create<KoharuStore>()(
       setAgentName: (agentName) => set({ agentName }),
       toggleLabel: (id) => set((state) => ({ hiddenLabels: toggleLabel(state.hiddenLabels, id) })),
       showAllLabels: () => set({ hiddenLabels: [] }),
+      setTypeBarGroups: (typeBarGroups) =>
+        set({ typeBarGroups: sanitizeTypeBarGroups(typeBarGroups) }),
+      setTypeBarProfile: (typeBarProfile) => set({ typeBarProfile }),
       setReading: (reading) => set({ reading }),
       selectLayers: (selectedLayers) => set({ selectedLayers: [...new Set(selectedLayers)] }),
       setTool: (tool) => set({ tool }),
@@ -290,6 +310,8 @@ export const useKoharuStore = create<KoharuStore>()(
         galleryOpen,
         agentName,
         hiddenLabels,
+        typeBarGroups,
+        typeBarProfile,
       }) => ({
         tool,
         brush,
@@ -306,6 +328,8 @@ export const useKoharuStore = create<KoharuStore>()(
         galleryOpen,
         agentName,
         hiddenLabels,
+        typeBarGroups,
+        typeBarProfile,
       }),
     },
   ),

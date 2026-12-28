@@ -577,6 +577,27 @@
           "glossary": "A glossary term whose agreed translation —or protected form— does not appear in the translation.",
           "inconsistent": "The same source text is translated differently in another block on the page."
         }
+      },
+      "typeBar": {
+        "title": "Floating bar",
+        "description": "Each profile keeps its own tools in its own order. The reading order in Settings → Stages picks Western or Oriental by default; Specialized is chosen by hand. It is saved in your profile, not the project, and changing profile changes no saved text.",
+        "profile": "Bar profile",
+        "profiles": {
+          "western": "Western",
+          "oriental": "Oriental",
+          "specialized": "Specialized"
+        },
+        "customize": "Customize",
+        "customizeTitle": "Customize · {{profile}}",
+        "inBar": "On the bar, in this order",
+        "catalog": "Catalog",
+        "empty": "Empty group: the bar keeps no profile tools",
+        "reset": "Reset profile",
+        "done": "Done",
+        "moreTools": "More tools",
+        "moveLeft": "Move {{name}} left",
+        "moveRight": "Move {{name}} right",
+        "remove": "Remove {{name}}"
       }
     },
     "backToEditor": "Back to editor",

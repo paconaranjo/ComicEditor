@@ -22,6 +22,10 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
+import {
+  TypeBarCustomize,
+  TypeBarProfileSelector,
+} from '@/components/editor/TypeBarCustomize'
 import { ColorWell } from '@/components/controls/ColorWell'
 import { FontsPreferences } from '@/components/preferences/FontsPreferences'
 import { GalleryPreferences } from '@/components/preferences/GalleryPreferences'
@@ -51,6 +55,7 @@ import {
 } from '@/lib/queries'
 import { reportsConfigured } from '@/lib/sentry'
 import { useKoharuStore, type CanvasColor } from '@/lib/store'
+import type { TypeBarProfile } from '@/lib/typeBar'
 import { Button } from '@koharu/ui/components/button'
 import { Input } from '@koharu/ui/components/input'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
@@ -128,6 +133,11 @@ export function SettingsPage() {
             <TabsContent value='appearance'>
               {preferences ? (
                 <AppearancePreferences
+                  defaultProfile={
+                    preferences.pipeline?.detector?.reading_order === 'manga'
+                      ? 'oriental'
+                      : 'western'
+                  }
                   value={preferences.storage}
                   privacy={preferences.privacy}
                   onChange={(storage) => edit({ ...preferences, storage })}
@@ -204,11 +214,13 @@ export function SettingsPage() {
 }
 
 function AppearancePreferences({
+  defaultProfile,
   value,
   privacy,
   onChange,
   onPrivacyChange,
 }: {
+  defaultProfile: TypeBarProfile
   value: { data_dir?: string | null }
   privacy: { crash_reports?: boolean }
   onChange: (storage: { data_dir?: string | null }) => void
@@ -297,6 +309,7 @@ function AppearancePreferences({
           />
         </PreferenceRow>
       </PreferenceSection>
+      <FloatingBarPreferences defaultProfile={defaultProfile} />
       <VisibleLabelsPreferences />
       {crashReportsConfigured && (
         <PreferenceSection title={t('settings.appearance.privacy')}>
@@ -313,6 +326,33 @@ function AppearancePreferences({
         </PreferenceSection>
       )}
     </PreferencePage>
+  )
+}
+
+/**
+ * The floating type bar's profiles: each keeps its own tools in its own
+ * order, chosen here or from the bar itself. The reading order in
+ * Settings → Stages picks the western or oriental profile by default;
+ * the specialized one is chosen by hand and hands back to that default.
+ */
+function FloatingBarPreferences({ defaultProfile }: { defaultProfile: TypeBarProfile }) {
+  const { t } = useTranslation()
+  const chosen = useKoharuStore((state) => state.typeBarProfile)
+  const setChosen = useKoharuStore((state) => state.setTypeBarProfile)
+  const profile = chosen ?? defaultProfile
+  return (
+    <PreferenceSection
+      title={t('settings.appearance.typeBar.title')}
+      description={t('settings.appearance.typeBar.description')}
+    >
+      <div className='mb-3'>
+        <TypeBarProfileSelector
+          profile={profile}
+          onChange={(next) => setChosen(next === defaultProfile ? null : next)}
+        />
+      </div>
+      <TypeBarCustomize profile={profile} />
+    </PreferenceSection>
   )
 }
 
