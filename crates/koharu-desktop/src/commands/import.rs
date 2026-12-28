@@ -101,7 +101,10 @@ struct Budget(AtomicU64);
 impl Budget {
     fn claim(&self, bytes: u64) -> anyhow::Result<()> {
         if self.0.fetch_add(bytes, Ordering::Relaxed) + bytes > MAX_TOTAL_BYTES {
-            bail!("import too large: over {} MiB of pages", MAX_TOTAL_BYTES >> 20);
+            bail!(
+                "import too large: over {} MiB of pages",
+                MAX_TOTAL_BYTES >> 20
+            );
         }
         Ok(())
     }
@@ -127,16 +130,18 @@ fn check_image(bytes: &[u8]) -> anyhow::Result<()> {
         .with_guessed_format()?
         .into_dimensions()?;
     if u64::from(width) * u64::from(height) > MAX_PIXELS {
-        bail!(
-            "import too large: an image is {width}x{height}, over the {MAX_PIXELS} pixel limit"
-        );
+        bail!("import too large: an image is {width}x{height}, over the {MAX_PIXELS} pixel limit");
     }
     Ok(())
 }
 
 /// A file's bytes, refusing one over `max` before and while reading it.
 fn read_limited(path: &Path, max: u64) -> anyhow::Result<Vec<u8>> {
-    within(&path.display().to_string(), fs_err::metadata(path)?.len(), max)?;
+    within(
+        &path.display().to_string(),
+        fs_err::metadata(path)?.len(),
+        max,
+    )?;
     let mut bytes = Vec::new();
     File::open(path)?.take(max + 1).read_to_end(&mut bytes)?;
     within(&path.display().to_string(), bytes.len() as u64, max)?;
@@ -497,7 +502,10 @@ fn extract_zip(path: &Path, budget: &Budget) -> anyhow::Result<Vec<NamedImage>> 
             continue;
         }
         if images.len() >= MAX_PAGES {
-            bail!("import too large: {} holds over {MAX_PAGES} images", path.display());
+            bail!(
+                "import too large: {} holds over {MAX_PAGES} images",
+                path.display()
+            );
         }
         within(&name, member.size(), MAX_IMAGE_BYTES)?;
         budget.claim(member.size())?;
@@ -707,8 +715,7 @@ fn render_pdf(path: &Path, budget: &Budget) -> anyhow::Result<Vec<NamedImage>> {
                 }
                 // As `hayro::render`, but rounding the size where it truncates, so
                 // a scan's page keeps its last row and column of pixels.
-                let mut context =
-                    RenderContext::new(rendered_width as u16, rendered_height as u16);
+                let mut context = RenderContext::new(rendered_width as u16, rendered_height as u16);
                 render_into(
                     page,
                     cache,
