@@ -2,9 +2,9 @@
 
 pub(crate) mod agent;
 mod canvas;
-mod dictionaries;
 #[cfg(debug_assertions)]
 mod debug;
+mod dictionaries;
 mod export;
 mod fonts;
 mod gallery;
