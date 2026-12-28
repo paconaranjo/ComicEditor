@@ -488,7 +488,7 @@ fn extract_zip(path: &Path, budget: &Budget) -> anyhow::Result<Vec<NamedImage>> 
         .with_context(|| format!("failed to read the archive {}", path.display()))?;
     let mut images = Vec::new();
     for index in 0..archive.len() {
-        let mut member = archive
+        let member = archive
             .by_index(index)
             .with_context(|| format!("failed to read member {index} of {}", path.display()))?;
         if member.is_dir() {
