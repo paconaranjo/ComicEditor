@@ -495,11 +495,17 @@
   "reader": {
     "coverAlone": "Portada sola",
     "edit": "Editar",
+    "exitFullscreen": "Salir de pantalla completa",
+    "fullscreen": "Pantalla completa",
     "loadFailed": "No se pudo cargar el capítulo",
     "ltr": "De izquierda a derecha",
     "mode": "Modo",
     "next": "Página siguiente",
     "noPages": "Aún no hay páginas",
+    "pages": "Páginas",
+    "pagesAuto": "Automática",
+    "pagesDouble": "Doble",
+    "pagesOne": "Una",
     "previous": "Página anterior",
     "read": "Leer",
     "rtl": "De derecha a izquierda"

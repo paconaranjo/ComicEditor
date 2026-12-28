@@ -1,6 +1,7 @@
 'use client'
 
-import { ArrowLeftRight, BookOpen } from 'lucide-react'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { ArrowLeftRight, BookOpen, Maximize, Minimize } from 'lucide-react'
 import {
   useEffect,
   useLayoutEffect,
@@ -14,7 +15,14 @@ import { useTranslation } from 'react-i18next'
 
 import { useCanvasViewport } from '@/components/editor/CanvasWorkspace'
 import { useGallery } from '@/lib/gallery'
-import { send, useProject } from '@/lib/queries'
+import { send, usePreferences, useProject } from '@/lib/queries'
+import {
+  readerDirection,
+  spreadingPages,
+  wheelTurn,
+  type ReaderDirection,
+  type ReaderPages,
+} from '@/lib/reader'
 import { pressesSpace } from '@/lib/shortcuts'
 import { commands, type FacingPage, type PageId, type PageSide } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
@@ -25,7 +33,8 @@ const indicatorReach = 80
 
 /** The way pages turn when the chapter doesn't say, a viewer's own choice. */
 const directionKey = 'koharu.reader.direction'
-type Turning = 'rtl' | 'ltr'
+const pagesKey = 'koharu.reader.pages'
+type Turning = ReaderDirection
 
 /** A spread: the indexes of the pages it shows side by side, in reading order. */
 type Spread = number[]
@@ -48,11 +57,21 @@ function standsAlone(side: PageSide | null | undefined, direction: Turning): boo
   return direction === 'rtl' ? side === 'left' : side === 'right'
 }
 
-function storedDirection(): Turning {
+function storedDirection(): Turning | null {
   try {
-    return window.localStorage.getItem(directionKey) === 'ltr' ? 'ltr' : 'rtl'
+    const stored = window.localStorage.getItem(directionKey)
+    return stored === 'ltr' || stored === 'rtl' ? stored : null
   } catch {
-    return 'rtl'
+    return null
+  }
+}
+
+function storedPages(): ReaderPages {
+  try {
+    const stored = window.localStorage.getItem(pagesKey)
+    return stored === 'one' || stored === 'double' ? stored : 'auto'
+  } catch {
+    return 'auto'
   }
 }
 
@@ -70,10 +89,10 @@ export function Reader() {
   // A webtoon's strip: a chapter its site calls vertical, or an imported image cut into pages,
   // which show its regions.
   const strip = reading?.direction === 'vertical' || pages.some((page) => page.background?.region)
-  const [preferred, setPreferred] = useState<Turning>(storedDirection)
-  // A chapter's own direction wins; a vertical one turns forward downward and to the right.
-  const direction: Turning =
-    reading?.direction === 'vertical' ? 'ltr' : (reading?.direction ?? preferred)
+  const [chosen, setChosen] = useState<Turning | null>(storedDirection)
+  const readingOrder = usePreferences().data?.pipeline?.detector?.reading_order
+  const preferred = readerDirection(undefined, chosen, readingOrder)
+  const direction: Turning = readerDirection(reading?.direction, chosen, readingOrder)
   // What a click on the left half and on the right half turns by.
   const [left, right] = direction === 'rtl' ? [1, -1] : [-1, 1]
 
@@ -91,8 +110,8 @@ export function Reader() {
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
-  // Two pages show side by side while the reader is wider than tall, except a webtoon's strip.
-  const spreading = wide && !strip
+  const [pagesMode, setPagesMode] = useState<ReaderPages>(storedPages)
+  const spreading = spreadingPages(pagesMode, wide, strip)
   const [shifted, setShifted] = useState(false)
   const firstAlone = standsAlone(reading?.firstPage, direction) !== shifted
   const spreadsShown = spreading
@@ -154,18 +173,69 @@ export function Reader() {
     const now = performance.now()
     if (now - wheeling.current < 250 || Math.abs(event.deltaY) < 4) return
     wheeling.current = now
-    turn(event.deltaY > 0 ? 1 : -1)
+    turn(wheelTurn(event.deltaY, direction))
   }
 
   const flip = () => {
     const next: Turning = preferred === 'rtl' ? 'ltr' : 'rtl'
-    setPreferred(next)
+    setChosen(next)
     try {
       window.localStorage.setItem(directionKey, next)
     } catch {
       // A viewer without storage keeps it for now only.
     }
   }
+
+  const choosePages = (next: ReaderPages) => {
+    setPagesMode(next)
+    try {
+      window.localStorage.setItem(pagesKey, next)
+    } catch {
+      // A viewer without storage keeps it for now only.
+    }
+  }
+
+  const [fullscreen, setFullscreen] = useState(false)
+  const enteredFullscreen = useRef(false)
+  useEffect(() => {
+    let disposed = false
+    const synchronize = () => {
+      void getCurrentWindow()
+        .isFullscreen()
+        .then((value) => {
+          if (!disposed) setFullscreen(value || Boolean(document.fullscreenElement))
+        })
+        .catch(() => {
+          if (!disposed) setFullscreen(Boolean(document.fullscreenElement))
+        })
+    }
+    synchronize()
+    document.addEventListener('fullscreenchange', synchronize)
+    return () => {
+      disposed = true
+      document.removeEventListener('fullscreenchange', synchronize)
+      // Leaving the reader leaves fullscreen with it, so the editor is never trapped in it.
+      if (enteredFullscreen.current) {
+        enteredFullscreen.current = false
+        void getCurrentWindow()
+          .setFullscreen(false)
+          .catch(() => document.exitFullscreen().catch(() => undefined))
+      }
+    }
+  }, [])
+  const toggleFullscreen = async () => {
+    const next = !fullscreen
+    try {
+      await getCurrentWindow().setFullscreen(next)
+    } catch {
+      if (next) await document.documentElement.requestFullscreen()
+      else await document.exitFullscreen()
+    }
+    enteredFullscreen.current = next
+    setFullscreen(next)
+  }
+  useHotkeys('f11', () => void toggleFullscreen(), { preventDefault: true })
+  useHotkeys('esc', () => void toggleFullscreen(), { preventDefault: true, enabled: fullscreen })
 
   // The page indicator stays out of the page's way until the pointer comes near the bottom.
   const [indicating, setIndicating] = useState(false)
@@ -225,6 +295,36 @@ export function Reader() {
               {t('reader.coverAlone')}
             </Button>
           )}
+          <div className='flex items-center' role='group' aria-label={t('reader.pages')}>
+            {(
+              [
+                ['one', t('reader.pagesOne')],
+                ['double', t('reader.pagesDouble')],
+                ['auto', t('reader.pagesAuto')],
+              ] as const
+            ).map(([value, label]) => (
+              <Button
+                key={value}
+                size='sm'
+                variant='ghost'
+                className='h-6 px-2 text-[10px] aria-pressed:bg-foreground/[0.07] aria-pressed:text-foreground'
+                aria-pressed={pagesMode === value}
+                onClick={() => choosePages(value)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <Button
+            size='sm'
+            variant='ghost'
+            className='h-6 px-2 text-[10px]'
+            aria-label={fullscreen ? t('reader.exitFullscreen') : t('reader.fullscreen')}
+            title={fullscreen ? t('reader.exitFullscreen') : t('reader.fullscreen')}
+            onClick={() => void toggleFullscreen()}
+          >
+            {fullscreen ? <Minimize className='size-3' /> : <Maximize className='size-3' />}
+          </Button>
           {!reading?.direction && (
             <Button size='sm' variant='ghost' className='h-6 gap-1 px-2 text-[10px]' onClick={flip}>
               <ArrowLeftRight className='size-3' />

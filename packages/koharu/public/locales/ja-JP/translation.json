@@ -495,11 +495,17 @@
   "reader": {
     "coverAlone": "表紙を単独で",
     "edit": "編集",
+    "exitFullscreen": "Exit fullscreen",
+    "fullscreen": "Fullscreen",
     "loadFailed": "話を読み込めませんでした",
     "ltr": "左から右",
     "mode": "モード",
     "next": "次のページ",
     "noPages": "まだページがありません",
+    "pages": "Pages",
+    "pagesAuto": "Automatic",
+    "pagesDouble": "Double",
+    "pagesOne": "Single",
     "previous": "前のページ",
     "read": "閲覧",
     "rtl": "右から左"

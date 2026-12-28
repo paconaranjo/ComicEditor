@@ -495,11 +495,17 @@
   "reader": {
     "coverAlone": "Cover alone",
     "edit": "Edit",
+    "exitFullscreen": "Exit fullscreen",
+    "fullscreen": "Fullscreen",
     "loadFailed": "Couldn't load the chapter",
     "ltr": "Left to right",
     "mode": "Mode",
     "next": "Next page",
     "noPages": "No pages yet",
+    "pages": "Pages",
+    "pagesAuto": "Automatic",
+    "pagesDouble": "Double",
+    "pagesOne": "Single",
     "previous": "Previous page",
     "read": "Read",
     "rtl": "Right to left"
