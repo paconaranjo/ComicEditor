@@ -236,32 +236,240 @@ const CORE: Record<SpellLanguage, string> = {
 }
 
 const fold = (word: string) =>
-  word
-    .toLocaleLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/œ/g, 'oe')
-    .replace(/æ/g, 'ae')
+  /^[\x00-\x7f]*$/.test(word)
+    ? word.toLocaleLowerCase()
+    : word
+        .toLocaleLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/œ/g, 'oe')
+        .replace(/æ/g, 'ae')
 
-const vocabularies = new Map<SpellLanguage, { words: Set<string> }>()
-function vocabulary(language: SpellLanguage) {
+/** One Hunspell affix rule: a word carrying its flag derives a form by
+ * removing `strip` and adding `add` at its end (suffix) or start
+ * (prefix), when the word matches `condition` there. `cross` says the
+ * rule combines with one from the other end. */
+interface AffixRule {
+  kind: 'PFX' | 'SFX'
+  strip: string
+  add: string
+  condition: RegExp | null
+  cross: boolean
+}
+
+interface Vocabulary {
+  /** Every known base word: the core, plus the full dictionary's once it
+   * is registered. */
+  words: Set<string>
+  /** The affix flags each dictionary word carries. */
+  flags: Map<string, string[]>
+  /** Affix rules by the text they add, so a form finds the rules that
+   * could have derived it by its own ending or beginning. */
+  suffixes: Map<string, { flag: string; rule: AffixRule }[]>
+  prefixes: Map<string, { flag: string; rule: AffixRule }[]>
+  /** Affix rules by flag, for deriving a candidate word's forms. */
+  rulesByFlag: Map<string, AffixRule[]>
+  /** Base words by folded trigram, for finding suggestions without
+   * measuring the distance to the whole dictionary. Null while only the
+   * small core is held, which is measured whole. */
+  byTrigram: Map<string, string[]> | null
+  /** Derived forms already generated for suggestion candidates. */
+  derived: Map<string, string[]>
+}
+
+const cores = new Map<SpellLanguage, Set<string>>()
+function core(language: SpellLanguage): Set<string> {
+  let held = cores.get(language)
+  if (!held) {
+    held = new Set(CORE[language].split(/\s+/))
+    cores.set(language, held)
+  }
+  return held
+}
+
+const vocabularies = new Map<SpellLanguage, Vocabulary>()
+function vocabulary(language: SpellLanguage): Vocabulary {
   let held = vocabularies.get(language)
   if (!held) {
-    const words = new Set(CORE[language].split(/\s+/))
-    held = { words }
+    held = {
+      words: new Set(core(language)),
+      flags: new Map(),
+      suffixes: new Map(),
+      prefixes: new Map(),
+      rulesByFlag: new Map(),
+      byTrigram: null,
+      derived: new Map(),
+    }
     vocabularies.set(language, held)
   }
   return held
 }
 
+/** Registers `language`'s full Hunspell dictionary over its core: the
+ * word list (`dic`) and the affix rules (`aff`) as downloaded and
+ * verified by the desktop command. From then on a word is known when the
+ * dictionary holds it or an affix rule derives it from a word it holds,
+ * so conjugations and plurals pass, and suggestions come from the whole
+ * dictionary. Registering again replaces the dictionary, core kept. */
+export function registerDictionary(language: SpellLanguage, dic: string, aff: string): void {
+  const held = vocabulary(language)
+  const words = new Set(core(language))
+  const flags = new Map<string, string[]>()
+  const suffixes = new Map<string, { flag: string; rule: AffixRule }[]>()
+  const prefixes = new Map<string, { flag: string; rule: AffixRule }[]>()
+  const rulesByFlag = new Map<string, AffixRule[]>()
+
+  let flagMode: 'char' | 'long' | 'num' | 'utf8' = 'char'
+  let forbidden = ''
+  const cross = new Map<string, boolean>()
+  const rules: { flag: string; rule: AffixRule }[] = []
+  for (const line of aff.split(/\r?\n/)) {
+    const parts = line.trim().split(/\s+/)
+    if (parts[0] === 'FLAG' && parts[1]) {
+      flagMode =
+        parts[1] === 'long'
+          ? 'long'
+          : parts[1] === 'num'
+            ? 'num'
+            : parts[1] === 'UTF-8'
+              ? 'utf8'
+              : 'char'
+    } else if (parts[0] === 'FORBIDDENWORD' && parts[1]) {
+      forbidden = parts[1]
+    } else if ((parts[0] === 'PFX' || parts[0] === 'SFX') && parts[1] && parts[2]) {
+      const kind = parts[0]
+      const flag = parts[1]
+      if (parts.length === 4 && /^\d+$/.test(parts[3]!)) {
+        cross.set(`${kind}\u0000${flag}`, parts[2] === 'Y')
+      } else if (parts.length >= 5) {
+        let condition: RegExp | null = null
+        if (parts[4] !== '.') {
+          try {
+            condition = new RegExp(kind === 'SFX' ? `${parts[4]}$` : `^${parts[4]}`)
+          } catch {
+            continue
+          }
+        }
+        rules.push({
+          flag,
+          rule: {
+            kind,
+            strip: parts[2] === '0' ? '' : parts[2]!,
+            // An addition may carry continuation flags after a slash;
+            // second-order derivation is left to the core endings.
+            add: parts[3] === '0' ? '' : parts[3]!.split('/')[0]!,
+            condition,
+            cross: false,
+          },
+        })
+      }
+    }
+  }
+  for (const { flag, rule } of rules) {
+    rule.cross = cross.get(`${rule.kind}\u0000${flag}`) ?? false
+    const byAdd = rule.kind === 'SFX' ? suffixes : prefixes
+    const heldRules = byAdd.get(rule.add) ?? []
+    heldRules.push({ flag, rule })
+    byAdd.set(rule.add, heldRules)
+    const flagged = rulesByFlag.get(flag) ?? []
+    flagged.push(rule)
+    rulesByFlag.set(flag, flagged)
+  }
+
+  const splitFlags = (heldFlags: string): string[] => {
+    if (!heldFlags) return []
+    if (flagMode === 'long') {
+      return Array.from({ length: heldFlags.length / 2 }, (_, i) =>
+        heldFlags.slice(i * 2, i * 2 + 2),
+      )
+    }
+    if (flagMode === 'num') return heldFlags.split(',')
+    return [...heldFlags]
+  }
+  for (const line of dic.split(/\r?\n/).slice(1)) {
+    const entry = line.trim().split(/[\t ]/)[0]
+    if (!entry) continue
+    const slash = entry.lastIndexOf('/')
+    const word = (slash > 0 ? entry.slice(0, slash) : entry).replace(/\\\//g, '/').toLowerCase()
+    if (!word || /^\d+$/.test(word)) continue
+    const wordFlags = slash > 0 ? splitFlags(entry.slice(slash + 1)) : []
+    if (forbidden && wordFlags.includes(forbidden)) continue
+    words.add(word)
+    if (wordFlags.length) {
+      flags.set(word, [...new Set([...(flags.get(word) ?? []), ...wordFlags])])
+    }
+  }
+
+  const byTrigram = new Map<string, string[]>()
+  for (const word of words) {
+    const folded = fold(word)
+    for (let i = 0; i + 3 <= folded.length; i += 1) {
+      const trigram = folded.slice(i, i + 3)
+      const bucket = byTrigram.get(trigram) ?? []
+      bucket.push(word)
+      byTrigram.set(trigram, bucket)
+    }
+  }
+  held.words = words
+  held.flags = flags
+  held.suffixes = suffixes
+  held.prefixes = prefixes
+  held.rulesByFlag = rulesByFlag
+  held.byTrigram = byTrigram
+  held.derived = new Map()
+}
+
+/** Whether an affix rule of `held` derives `lower` from a dictionary
+ * word: a suffix, a prefix, or both where both rules allow crossing.
+ * The base a rule points back to must carry the rule's flag and match
+ * its condition, as Hunspell checks a form. */
+function affixKnown(lower: string, held: Vocabulary): boolean {
+  const carries = (base: string, flag: string) => held.flags.get(base)?.includes(flag) ?? false
+  const suffixBases: { base: string; flag: string; rule: AffixRule }[] = []
+  for (let length = 0; length <= Math.min(lower.length, 12); length += 1) {
+    const add = length === 0 ? '' : lower.slice(-length)
+    for (const { flag, rule } of held.suffixes.get(add) ?? []) {
+      const base = lower.slice(0, lower.length - length) + rule.strip
+      if (carries(base, flag) && (!rule.condition || rule.condition.test(base))) return true
+      suffixBases.push({ base, flag, rule })
+    }
+  }
+  for (let length = 0; length <= Math.min(lower.length, 12); length += 1) {
+    const add = lower.slice(0, length)
+    for (const { flag, rule } of held.prefixes.get(add) ?? []) {
+      const base = rule.strip + lower.slice(length)
+      if (carries(base, flag) && (!rule.condition || rule.condition.test(base))) return true
+      if (!rule.cross) continue
+      // A crossed form: this prefix over a suffixed form of the base.
+      for (const suffixed of suffixBases) {
+        if (!suffixed.rule.cross) continue
+        const crossed = rule.strip + suffixed.base.slice(length)
+        if (
+          suffixed.base.startsWith(add) &&
+          carries(crossed, flag) &&
+          carries(crossed, suffixed.flag) &&
+          (!rule.condition || rule.condition.test(crossed)) &&
+          (!suffixed.rule.condition || suffixed.rule.condition.test(crossed))
+        ) {
+          return true
+        }
+      }
+    }
+  }
+  return false
+}
+
 /** Whether `word` is known in `language`, or in the project's own words,
- * allowing a plain plural or verb ending on a known stem. */
+ * allowing a plain plural or verb ending on a known stem, and, once the
+ * full dictionary is registered, any form its affix rules derive. */
 function known(word: string, language: SpellLanguage, extra: Set<string>): boolean {
   const lower = word.toLocaleLowerCase()
-  const { words } = vocabulary(language)
+  const held = vocabulary(language)
+  const { words } = held
   // An unaccented spelling of an accented word (`recu` for `reçu`) is not
   // known: it is questioned below, with the accented form suggested.
   if (words.has(lower) || extra.has(lower)) return true
+  if (held.byTrigram && affixKnown(lower, held)) return true
   const endings =
     language === 'en'
       ? ['s', 'es', 'ed', 'ing', 'ly', "'s"]
@@ -276,23 +484,96 @@ function known(word: string, language: SpellLanguage, extra: Set<string>): boole
 }
 
 function distance(a: string, b: string): number {
-  const rows: number[][] = Array.from({ length: a.length + 1 }, (_, i) =>
-    Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)),
-  )
+  let previousPrevious: number[] = []
+  let previous = Array.from({ length: b.length + 1 }, (_, j) => j)
   for (let i = 1; i <= a.length; i += 1) {
+    const current = [i]
     for (let j = 1; j <= b.length; j += 1) {
-      rows[i]![j] = Math.min(
-        rows[i - 1]![j]! + 1,
-        rows[i]![j - 1]! + 1,
-        rows[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
+      current[j] = Math.min(
+        previous[j]! + 1,
+        current[j - 1]! + 1,
+        previous[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
         // A transposed pair, as OCR and fingers both make, is one typo.
         i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]
-          ? rows[i - 2]![j - 2]! + 1
+          ? previousPrevious[j - 2]! + 1
           : Number.POSITIVE_INFINITY,
       )
     }
+    previousPrevious = previous
+    previous = current
   }
-  return rows[a.length]![b.length]!
+  return previous[b.length]!
+}
+
+/** The forms `word`'s affix flags derive from it, for suggesting the
+ * form a typo meant rather than its dictionary lemma. Generated only
+ * for suggestion candidates and kept. */
+function derivedForms(word: string, held: Vocabulary): string[] {
+  let forms = held.derived.get(word)
+  if (forms) return forms
+  forms = []
+  for (const flag of held.flags.get(word) ?? []) {
+    for (const rule of held.rulesByFlag.get(flag) ?? []) {
+      if (rule.condition && !rule.condition.test(word)) continue
+      if (rule.kind === 'SFX') {
+        if (rule.strip && !word.endsWith(rule.strip)) continue
+        forms.push(word.slice(0, word.length - rule.strip.length) + rule.add)
+      } else {
+        if (rule.strip && !word.startsWith(rule.strip)) continue
+        forms.push(rule.add + word.slice(rule.strip.length))
+      }
+    }
+  }
+  held.derived.set(word, forms)
+  return forms
+}
+
+/** What `lower` may have meant in `language`, nearest first: dictionary
+ * words and their derived forms a typo away, plus the project's own
+ * words. With the full dictionary registered, candidates come from the
+ * trigram index instead of measuring every word. */
+function suggestionsFor(lower: string, language: SpellLanguage, extra: Set<string>): string[] {
+  const held = vocabulary(language)
+  const limit = lower.length <= 4 ? 1 : 2
+  let candidates: Iterable<string>
+  if (held.byTrigram) {
+    const found = new Set<string>(extra)
+    const folded = fold(lower)
+    for (let i = 0; i + 3 <= folded.length; i += 1) {
+      for (const word of held.byTrigram.get(folded.slice(i, i + 3)) ?? []) found.add(word)
+    }
+    // A short word's typo can break every trigram it has; the core,
+    // which holds the short common words, is measured whole besides.
+    for (const word of core(language)) found.add(word)
+    candidates = found
+  } else {
+    candidates = [...held.words, ...extra]
+  }
+  const scored = new Map<string, number>()
+  const consider = (candidate: string) => {
+    if (Math.abs(candidate.length - lower.length) > limit && fold(candidate) !== fold(lower)) return
+    const apart =
+      fold(candidate) === fold(lower) && candidate !== lower ? 0 : distance(lower, candidate)
+    if (apart <= limit && apart < (scored.get(candidate) ?? Number.POSITIVE_INFINITY)) {
+      scored.set(candidate, apart)
+    }
+  }
+  for (const candidate of candidates) {
+    consider(candidate)
+    if (held.byTrigram && Math.abs(candidate.length - lower.length) <= limit + 6) {
+      for (const form of derivedForms(candidate, held)) consider(form)
+    }
+  }
+  const coreWords = core(language)
+  return [...scored]
+    .sort(
+      (a, b) =>
+        a[1] - b[1] ||
+        Number(coreWords.has(b[0])) - Number(coreWords.has(a[0])) ||
+        a[0].localeCompare(b[0]),
+    )
+    .slice(0, 3)
+    .map(([candidate]) => candidate)
 }
 
 /** One questioned word in one text, with what it may have meant. */
@@ -332,24 +613,12 @@ export function spellIssues(
   for (const entry of entries) {
     const language = languages[entry.field]
     if (!language || entry.locked || (skipApproved && entry.approved)) continue
-    const { words } = vocabulary(language)
     for (const word of entry.text.match(/[\p{L}][\p{L}'’-]*/gu) ?? []) {
       if (word.length < 3 || known(word, language, own)) continue
       const key = `${entry.layer}\u0000${entry.field}\u0000${word.toLocaleLowerCase()}`
       if (seen.has(key)) continue
       seen.add(key)
-      const lower = word.toLocaleLowerCase()
-      const limit = lower.length <= 4 ? 1 : 2
-      const suggestions = [...words, ...own]
-        .map((candidate) => ({
-          candidate,
-          apart:
-            fold(candidate) === fold(lower) && candidate !== lower ? 0 : distance(lower, candidate),
-        }))
-        .filter(({ apart }) => apart <= limit)
-        .sort((a, b) => a.apart - b.apart || a.candidate.localeCompare(b.candidate))
-        .slice(0, 3)
-        .map(({ candidate }) => candidate)
+      const suggestions = suggestionsFor(word.toLocaleLowerCase(), language, own)
       if (suggestions.length) issues.push({ entry, word, suggestions })
     }
   }
@@ -382,7 +651,6 @@ export function questionedWordSuggestions(text: string): QuestionedWord[] {
   // No language knows even half the words: not one of them, or names and
   // sound effects, which a dictionary has no business questioning.
   if (fit.known * 2 < words.length) return []
-  const { words: vocabularyWords } = vocabulary(fit.language)
   const questioned: QuestionedWord[] = []
   for (const word of words) {
     if (word.length < 3 || known(word, fit.language, new Set())) continue
@@ -390,18 +658,7 @@ export function questionedWordSuggestions(text: string): QuestionedWord[] {
     // lettering (all capitals) is still questioned.
     if (/^\p{Lu}\p{Ll}+$/u.test(word)) continue
     if (questioned.some((held) => held.word === word)) continue
-    const lower = word.toLocaleLowerCase()
-    const limit = lower.length <= 4 ? 1 : 2
-    const suggestions = [...vocabularyWords]
-      .map((candidate) => {
-        const apart =
-          fold(candidate) === fold(lower) && candidate !== lower ? 0 : distance(lower, candidate)
-        return { candidate, apart }
-      })
-      .filter(({ apart }) => apart <= limit)
-      .sort((a, b) => a.apart - b.apart || a.candidate.localeCompare(b.candidate))
-      .slice(0, 3)
-      .map(({ candidate }) => candidate)
+    const suggestions = suggestionsFor(word.toLocaleLowerCase(), fit.language, new Set())
     if (suggestions.length) questioned.push({ word, suggestions })
   }
   return questioned

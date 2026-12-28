@@ -181,6 +181,8 @@ ComicEditor no incluye los modelos: se descargan bajo demanda y cada uno conserv
 - **RF-DETR Seg 2XL Comic Layout** (meangrinch, modelo de regiones occidental): **solo uso académico y no comercial**. La nota bajo el selector de Detector lo indica antes de descargarlos; nunca se incluye en el instalador.
 - Los demás modelos (detección, OCR manga, relleno y LLM) se rigen por las licencias de sus autores; revisa la ficha de cada modelo antes de un uso comercial.
 
+Los diccionarios ortográficos completos (inglés, español y francés) tampoco vienen incluidos: se descargan bajo demanda desde el repositorio de diccionarios de LibreOffice, en una revisión fijada y verificados por SHA-256, la primera vez que se revisa el OCR o se pasa la ortografía. Cada uno conserva su licencia: inglés, los avisos permisivos de SCOWL; español, GPL-3.0 o posterior, LGPL-3.0 o posterior, o MPL-1.1 o posterior, a elegir; francés, MPL-2.0.
+
 ## Créditos
 
 ComicEditor es un fork de [Koharu](https://github.com/koharu-rs/koharu), creado por **Mayo Takanashi** y sus colaboradores. Todo el mérito de la base —detección, OCR manga, relleno, lienzo, maquetación y exportación— es suyo.

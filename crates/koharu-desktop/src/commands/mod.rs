@@ -2,6 +2,7 @@
 
 pub(crate) mod agent;
 mod canvas;
+mod dictionaries;
 #[cfg(debug_assertions)]
 mod debug;
 mod export;
@@ -110,6 +111,7 @@ pub fn handler() -> impl Fn(Invoke<CefRuntime>) -> bool + Send + Sync + 'static 
         fonts::delete_font,
         fonts::open_fonts_folder,
         fonts::get_style_sample,
+        dictionaries::get_dictionary,
         import::import,
         export::export,
         export::save_text_file,
@@ -205,6 +207,7 @@ pub fn bindings(types: &mut Types) -> Vec<Function> {
         fonts::delete_font,
         fonts::open_fonts_folder,
         fonts::get_style_sample,
+        dictionaries::get_dictionary,
         import::import,
         export::export,
         export::save_text_file,
