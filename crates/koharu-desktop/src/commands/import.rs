@@ -256,8 +256,7 @@ pub async fn pick_reference(
 /// of its size and newest change, so a reference that moved or changed
 /// can be told from the one that was picked.
 fn describe_reference(path: &Path) -> anyhow::Result<ReferenceSource> {
-    let fingerprint =
-        |count: usize, bytes: u64, newest: u64| format!("{count}:{bytes}:{newest}");
+    let fingerprint = |count: usize, bytes: u64, newest: u64| format!("{count}:{bytes}:{newest}");
     let stamp = |path: &Path| -> (u64, u64) {
         let Ok(meta) = fs_err::metadata(path) else {
             return (0, 0);
@@ -309,8 +308,10 @@ fn describe_reference(path: &Path) -> anyhow::Result<ReferenceSource> {
                 names
                     .iter()
                     .map(|name| {
-                        stem(Path::new(name.rsplit(['/', '\\']).next().unwrap_or_default()))
-                            .unwrap_or_default()
+                        stem(Path::new(
+                            name.rsplit(['/', '\\']).next().unwrap_or_default(),
+                        ))
+                        .unwrap_or_default()
                     })
                     .collect()
             }
@@ -332,14 +333,17 @@ fn describe_reference(path: &Path) -> anyhow::Result<ReferenceSource> {
                 names
                     .iter()
                     .map(|name| {
-                        stem(Path::new(name.rsplit(['/', '\\']).next().unwrap_or_default()))
-                            .unwrap_or_default()
+                        stem(Path::new(
+                            name.rsplit(['/', '\\']).next().unwrap_or_default(),
+                        ))
+                        .unwrap_or_default()
                     })
                     .collect()
             }
             Some("pdf") => {
-                let pdf = Pdf::new(read_limited(path, MAX_FILE_BYTES)?)
-                    .map_err(|error| anyhow::anyhow!("failed to parse {}: {error:?}", path.display()))?;
+                let pdf = Pdf::new(read_limited(path, MAX_FILE_BYTES)?).map_err(|error| {
+                    anyhow::anyhow!("failed to parse {}: {error:?}", path.display())
+                })?;
                 let file = stem(path).unwrap_or_default();
                 let digits = pdf.pages().len().to_string().len().max(3);
                 (1..=pdf.pages().len())

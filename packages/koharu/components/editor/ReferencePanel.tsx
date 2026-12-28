@@ -55,7 +55,7 @@ export function ReferencePanel() {
 
   const rows = pairPages(pages.length, reference.pages, reference.offset ?? 0)
   const paired = rows.filter((row) => row.reference !== null).length
-  const name = reference.source.split(/[\/]/).at(-1) || reference.source
+  const name = reference.source.replaceAll('\\', '/').split('/').at(-1) || reference.source
   const shift = (by: number) =>
     send(setReference, { ...reference, offset: (reference.offset ?? 0) + by })
   const remove = () => {
@@ -122,7 +122,7 @@ export function ReferencePanel() {
             key={row.work}
             className='flex items-center gap-2 rounded-md px-1.5 py-0.5 text-[11px] hover:bg-primary/10'
           >
-            <span className='shrink-0 tabular-nums text-muted-foreground'>
+            <span className='shrink-0 text-muted-foreground tabular-nums'>
               {t('reference.workPage', { number: row.work + 1 })}
             </span>
             <span className={row.reference ? 'min-w-0 truncate' : 'text-muted-foreground italic'}>

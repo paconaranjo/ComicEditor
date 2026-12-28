@@ -30,7 +30,9 @@ export function RightSidebar() {
   const referenceOpen = useKoharuStore((state) => state.referenceOpen)
   const hasReference = useProject().data?.meta.reference != null
   const showReference = referenceOpen || hasReference
-  const shownTabs = showReference ? [...tabs, ['reference', Copy] as const] : tabs
+  const shownTabs: ReadonlyArray<readonly [Panel, typeof Layers3]> = showReference
+    ? [...tabs, ['reference', Copy] as const]
+    : tabs
   // A project without a reference has no Reference tab to stay on.
   useEffect(() => {
     if (panel === 'reference' && !showReference) showPanel('story')

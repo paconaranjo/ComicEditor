@@ -5,7 +5,6 @@ import {
   type Change,
   type CharStyle,
   type CorrectionRule,
-  type Edit,
   type Face,
   type GlossaryTerm,
   type Kernel,
