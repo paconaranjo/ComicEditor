@@ -117,12 +117,14 @@ impl Package for Rocm {
                         &wheel("rocm-sdk-core", "rocm_sdk_core"),
                         &stage,
                         &["_rocm_sdk_core/**/*"],
+                        None,
                     )
                     .await?;
                     extract(
                         &wheel("rocm-sdk-libraries", "rocm_sdk_libraries"),
                         &stage,
                         &["_rocm_sdk_libraries/**/*"],
+                        None,
                     )
                     .await?;
                     extract(
@@ -132,6 +134,7 @@ impl Package for Rocm {
                         ),
                         &stage,
                         &["_rocm_sdk_libraries/**/*"],
+                        None,
                     )
                     .await?;
                     Ok(stage)
