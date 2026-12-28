@@ -1,11 +1,14 @@
 'use client'
 
-import { BookOpenText, Bot, Layers3 } from 'lucide-react'
+import { BookOpenText, Bot, Copy, Layers3 } from 'lucide-react'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AgentPanel } from '@/components/editor/AgentPanel'
 import { LayersPanel } from '@/components/editor/LayersPanel'
+import { ReferencePanel } from '@/components/editor/ReferencePanel'
 import { StoryPanel } from '@/components/editor/StoryPanel'
+import { useProject } from '@/lib/queries'
 import { useKeyboard, useShortcut } from '@/lib/shortcuts'
 import { agentDisplayName, useKoharuStore, type Panel } from '@/lib/store'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@koharu/ui/components/tabs'
@@ -24,6 +27,14 @@ export function RightSidebar() {
   const panel = useKoharuStore((state) => state.panel)
   const showPanel = useKoharuStore((state) => state.showPanel)
   const agentName = useKoharuStore((state) => state.agentName)
+  const referenceOpen = useKoharuStore((state) => state.referenceOpen)
+  const hasReference = useProject().data?.meta.reference != null
+  const showReference = referenceOpen || hasReference
+  const shownTabs = showReference ? [...tabs, ['reference', Copy] as const] : tabs
+  // A project without a reference has no Reference tab to stay on.
+  useEffect(() => {
+    if (panel === 'reference' && !showReference) showPanel('story')
+  }, [panel, showReference, showPanel])
   const label = (value: Panel) =>
     value === 'agent' && agentName.trim() ? agentDisplayName(agentName) : t(`${value}.title`)
   // Photoshop's key for Layers, which shows Story in its place when it's in front. It works from a
@@ -45,7 +56,7 @@ export function RightSidebar() {
           variant='line'
           className='h-10 w-full shrink-0 justify-start rounded-none border-b border-border/80 px-1'
         >
-          {tabs.map(([value, Icon]) => (
+          {shownTabs.map(([value, Icon]) => (
             <Tooltip key={value} disabled={value !== next}>
               <TooltipTrigger render={<TabsTrigger value={value} className={tab} />}>
                 <Icon /> {label(value)}
@@ -66,6 +77,11 @@ export function RightSidebar() {
         <TabsContent value='agent' keepMounted className='flex min-h-0 flex-col'>
           <AgentPanel />
         </TabsContent>
+        {showReference && (
+          <TabsContent value='reference' className='flex min-h-0 flex-col'>
+            <ReferencePanel />
+          </TabsContent>
+        )}
       </Tabs>
     </aside>
   )

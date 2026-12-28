@@ -229,6 +229,7 @@
       "set_corrections": "Изменить исправления",
       "set_glossary": "Изменить глоссарий",
       "set_locked": "Блокировка",
+      "set_reference": "Edit reference",
       "set_source_text": "Изменение исходного текста",
       "set_style": "Изменение стиля текста",
       "set_text": "Изменение текста",
@@ -509,6 +510,25 @@
     "previous": "Предыдущая страница",
     "read": "Чтение",
     "rtl": "Справа налево"
+  },
+  "reference": {
+    "title": "Reference",
+    "transfer": "Transfer",
+    "disabled": "Off",
+    "none": "No reference",
+    "empty": "Choose the other edition to transfer texts or color from. Its pages pair with this project's by order.",
+    "pickFile": "File…",
+    "pickFolder": "Folder…",
+    "linked": "The reference stays linked where it lives; the project holds only its path and page names.",
+    "summary": "{{paired}} of {{total}} pages paired · {{unpaired}} reference pages unpaired",
+    "offset": "Shift",
+    "offsetLess": "Shift pairing back",
+    "offsetMore": "Shift pairing forward",
+    "offsetHint": "Shift when one edition carries an extra cover or credits page.",
+    "remove": "Remove reference",
+    "workPage": "Page {{number}}",
+    "noPair": "No pair",
+    "stageOff": "The transfer stage stays off until alignment is confirmed."
   },
   "reasoning": {
     "high": "Высокий",
