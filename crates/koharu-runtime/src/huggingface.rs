@@ -145,7 +145,9 @@ impl Repository {
             let mut request = transfer::client()
                 .await?
                 .post(&url)
-                .json(&PathsInfoRequest { paths: [name] });
+                .json(&PathsInfoRequest {
+                    paths: [name],
+                });
             if let Ok(token) = std::env::var("HF_TOKEN")
                 && !token.is_empty()
             {
