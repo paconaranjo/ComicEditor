@@ -495,11 +495,17 @@
   "reader": {
     "coverAlone": "Обложка отдельно",
     "edit": "Правка",
+    "exitFullscreen": "Exit fullscreen",
+    "fullscreen": "Fullscreen",
     "loadFailed": "Не удалось загрузить главу",
     "ltr": "Слева направо",
     "mode": "Режим",
     "next": "Следующая страница",
     "noPages": "Страниц пока нет",
+    "pages": "Pages",
+    "pagesAuto": "Automatic",
+    "pagesDouble": "Double",
+    "pagesOne": "Single",
     "previous": "Предыдущая страница",
     "read": "Чтение",
     "rtl": "Справа налево"

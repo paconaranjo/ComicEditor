@@ -495,11 +495,17 @@
   "reader": {
     "coverAlone": "Capa sozinha",
     "edit": "Editar",
+    "exitFullscreen": "Exit fullscreen",
+    "fullscreen": "Fullscreen",
     "loadFailed": "Não foi possível carregar o capítulo",
     "ltr": "Da esquerda para a direita",
     "mode": "Modo",
     "next": "Próxima página",
     "noPages": "Ainda não há páginas",
+    "pages": "Pages",
+    "pagesAuto": "Automatic",
+    "pagesDouble": "Double",
+    "pagesOne": "Single",
     "previous": "Página anterior",
     "read": "Ler",
     "rtl": "Da direita para a esquerda"

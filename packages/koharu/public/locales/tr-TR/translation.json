@@ -495,11 +495,17 @@
   "reader": {
     "coverAlone": "Kapak tek başına",
     "edit": "Düzenle",
+    "exitFullscreen": "Exit fullscreen",
+    "fullscreen": "Fullscreen",
     "loadFailed": "Bölüm yüklenemedi",
     "ltr": "Soldan sağa",
     "mode": "Mod",
     "next": "Sonraki sayfa",
     "noPages": "Henüz sayfa yok",
+    "pages": "Pages",
+    "pagesAuto": "Automatic",
+    "pagesDouble": "Double",
+    "pagesOne": "Single",
     "previous": "Önceki sayfa",
     "read": "Oku",
     "rtl": "Sağdan sola"

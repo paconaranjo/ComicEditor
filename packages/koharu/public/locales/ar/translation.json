@@ -495,11 +495,17 @@
   "reader": {
     "coverAlone": "الغلاف وحده",
     "edit": "تحرير",
+    "exitFullscreen": "Exit fullscreen",
+    "fullscreen": "Fullscreen",
     "loadFailed": "تعذّر تحميل الفصل",
     "ltr": "من اليسار إلى اليمين",
     "mode": "الوضع",
     "next": "الصفحة التالية",
     "noPages": "لا توجد صفحات بعد",
+    "pages": "Pages",
+    "pagesAuto": "Automatic",
+    "pagesDouble": "Double",
+    "pagesOne": "Single",
     "previous": "الصفحة السابقة",
     "read": "قراءة",
     "rtl": "من اليمين إلى اليسار"

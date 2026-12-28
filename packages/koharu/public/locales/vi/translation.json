@@ -495,11 +495,17 @@
   "reader": {
     "coverAlone": "Hiện riêng trang bìa",
     "edit": "Chỉnh sửa",
+    "exitFullscreen": "Exit fullscreen",
+    "fullscreen": "Fullscreen",
     "loadFailed": "Không tải được chương",
     "ltr": "Từ trái sang phải",
     "mode": "Chế độ",
     "next": "Trang sau",
     "noPages": "Chưa có trang nào",
+    "pages": "Pages",
+    "pagesAuto": "Automatic",
+    "pagesDouble": "Double",
+    "pagesOne": "Single",
     "previous": "Trang trước",
     "read": "Đọc",
     "rtl": "Từ phải sang trái"
