@@ -236,7 +236,7 @@ const CORE: Record<SpellLanguage, string> = {
 }
 
 const fold = (word: string) =>
-  /^[\x00-\x7f]*$/.test(word)
+  /^[\x20-\x7e]*$/.test(word)
     ? word.toLocaleLowerCase()
     : word
         .toLocaleLowerCase()
