@@ -410,6 +410,7 @@ pub(crate) async fn run(task: Task, inputs: Inputs) -> anyhow::Result<()> {
             "etapas: etapa ejecutada en página (inicio)"
         );
     }
+    let started = Instant::now();
     let result = match task.stage {
         Stage::Restore => restore::restore(&task, config).await,
         Stage::Detect => detect::detect(&task, config).await,
@@ -433,6 +434,7 @@ pub(crate) async fn run(task: Task, inputs: Inputs) -> anyhow::Result<()> {
             blocks_after = member.block_count(),
             ok = result.is_ok() || stopped,
             stopped,
+            elapsed_ms = started.elapsed().as_millis(),
             "etapas: etapa ejecutada en página (fin)"
         );
     }
