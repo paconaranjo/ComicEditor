@@ -146,7 +146,7 @@ impl KoharuLayoutHighres {
                 self.processor
                     .postprocess(&output, image.width(), image.height(), thresholds)?;
             timings.2 = at.elapsed().as_millis();
-            Ok(detections)
+            Ok::<_, anyhow::Error>(detections)
         })?;
         tracing::info!(
             provider = self.provider,
