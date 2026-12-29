@@ -1149,7 +1149,9 @@
     "select": "Seç",
     "text": "Metin",
     "tolerance": "Tolerans",
-    "toleranceValue": "Tolerans: {{tolerance}}"
+    "toleranceValue": "Tolerans: {{tolerance}}",
+    "zoom": "Zoom",
+    "zoomPercent": "Zoom: {{percent}}%"
   },
   "window": {
     "close": "Kapat",

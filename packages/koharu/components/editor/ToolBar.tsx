@@ -19,6 +19,7 @@ import {
   Stamp,
   Type,
   WandSparkles,
+  ZoomIn,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -32,6 +33,7 @@ import {
   type CanvasTool,
   type ToolBarPlacement,
 } from '@/lib/store'
+import { zoomStep } from '@/lib/zoom'
 import { commands } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import { Checkbox } from '@koharu/ui/components/checkbox'
@@ -103,6 +105,7 @@ const tools = [
   ['clone_stamp', Stamp],
   ['pan', Hand],
   ['rotate', RotateCw],
+  ['zoom', ZoomIn],
 ] as const satisfies ReadonlyArray<readonly [CanvasTool, typeof MousePointer2]>
 
 export function ToolBar() {
@@ -180,6 +183,8 @@ export function ToolBar() {
       >
         {active === 'magic_wand' ? (
           <WandOptions side={side} />
+        ) : active === 'zoom' ? (
+          <ZoomOptions side={side} />
         ) : (
           <>
             {/* The clone stamp copies its colours from the page. */}
@@ -469,5 +474,100 @@ function Aligned({ side }: { side: 'left' | 'right' }) {
       </TooltipTrigger>
       <TooltipContent side={side}>{t('tools.aligned')}</TooltipContent>
     </Tooltip>
+  )
+}
+
+/** The Zoom tool's options, as Photoshop's options bar has them: out, the zoom itself, in,
+ * Fit Window, and 100%. */
+function ZoomOptions({ side }: { side: 'left' | 'right' }) {
+  const { t } = useTranslation()
+  const zoom = useKoharuStore((state) => state.camera?.zoom)
+  const percent = zoom === undefined ? null : Math.round(zoom * 100)
+  const setPercent = (next: number | null) => {
+    if (next !== null && next > 0) send(commands.setZoom, next / 100)
+  }
+
+  return (
+    <Popover>
+      <Tooltip>
+        <PopoverTrigger
+          render={
+            <TooltipTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon'
+                  disabled={percent === null}
+                  aria-label={t('tools.zoomPercent', { percent: percent ?? 0 })}
+                  className='h-auto w-8 flex-col gap-1 rounded-lg py-1.5 font-sans text-[11px] leading-none font-medium tracking-[-0.02em] text-muted-foreground tabular-nums hover:bg-foreground/[0.06] hover:text-foreground'
+                />
+              }
+            >
+              <ZoomIn className='size-[18px]' />
+              {percent === null ? '—' : `${percent}%`}
+            </TooltipTrigger>
+          }
+        />
+        <TooltipContent side={side}>{t('tools.zoom')}</TooltipContent>
+      </Tooltip>
+      <PopoverContent side={side} align='center' sideOffset={8} className='w-52'>
+        <div className='flex items-center justify-between gap-3'>
+          <PopoverTitle className='text-[11px]'>{t('tools.zoom')}</PopoverTitle>
+          <NumberField
+            min={2}
+            max={1600}
+            step={1}
+            value={percent}
+            className='w-24'
+            onValueChange={setPercent}
+          >
+            <NumberFieldGroup className='h-7'>
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon'
+                aria-label={t('menu.zoomOut')}
+                className='size-7 shrink-0'
+                onClick={() => zoomStep(-1)}
+              >
+                <Minus />
+              </Button>
+              <NumberFieldInput aria-label={t('tools.zoomPercent', { percent: percent ?? 0 })} />
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon'
+                aria-label={t('menu.zoomIn')}
+                className='size-7 shrink-0'
+                onClick={() => zoomStep(1)}
+              >
+                <Plus />
+              </Button>
+            </NumberFieldGroup>
+          </NumberField>
+        </div>
+        <div className='flex gap-2'>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            className='flex-1 text-[11px]'
+            onClick={() => send(commands.fit)}
+          >
+            {t('menu.fit')}
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            className='flex-1 text-[11px]'
+            onClick={() => send(commands.setZoom, 1)}
+          >
+            {t('menu.actualSize')}
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }

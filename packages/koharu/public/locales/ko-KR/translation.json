@@ -1149,7 +1149,9 @@
     "select": "선택",
     "text": "텍스트",
     "tolerance": "허용치",
-    "toleranceValue": "허용치: {{tolerance}}"
+    "toleranceValue": "허용치: {{tolerance}}",
+    "zoom": "Zoom",
+    "zoomPercent": "Zoom: {{percent}}%"
   },
   "window": {
     "close": "닫기",

@@ -298,6 +298,12 @@ impl Canvas {
         self.view.placement()
     }
 
+    /// Sets the camera from an absolute placement in device-independent
+    /// pixels, as the reader's zoom and pan will.
+    pub fn set_placement(&mut self, camera: Camera) {
+        self.view.set_placement(camera);
+    }
+
     /// Zooms about the viewport's centre to `zoom` device-independent pixels
     /// a page pixel.
     pub fn zoom_to(&mut self, zoom: f64) {
@@ -991,6 +997,7 @@ impl Canvas {
             (Tool::Rotate, Some(PointerButton::Primary)) => {
                 Press::starts(Gesture::Turn(Turn::new(sample, &self.view)))
             }
+            (Tool::Zoom, Some(PointerButton::Primary)) => tools::zoom::press(sample),
             (Tool::Select, Some(PointerButton::Primary)) => tools::select::press(&cx, sample),
             (Tool::DirectSelect, Some(PointerButton::Primary)) => {
                 tools::direct::press(&cx, sample, tools::direct::Target::Frame)

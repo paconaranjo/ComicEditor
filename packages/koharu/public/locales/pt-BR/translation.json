@@ -1149,7 +1149,9 @@
     "select": "Selecionar",
     "text": "Texto",
     "tolerance": "Tolerância",
-    "toleranceValue": "Tolerância: {{tolerance}}"
+    "toleranceValue": "Tolerância: {{tolerance}}",
+    "zoom": "Zoom",
+    "zoomPercent": "Zoom: {{percent}}%"
   },
   "window": {
     "close": "Fechar",

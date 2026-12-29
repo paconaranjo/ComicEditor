@@ -382,6 +382,15 @@ impl Screen {
         });
     }
 
+    /// Sets the camera from an absolute placement in CSS pixels.
+    pub fn set_camera(&self, camera: Camera) {
+        self.change(move |main| {
+            if let Some(canvas) = &mut main.canvas {
+                canvas.set_placement(camera);
+            }
+        });
+    }
+
     /// Puts the view upright again.
     pub fn reset_turn(&self) {
         self.change(|main| {

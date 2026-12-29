@@ -38,6 +38,9 @@ pub enum Tool {
     Pan,
     /// Photoshop's Rotate View: turns the view, not the page.
     Rotate,
+    /// Photoshop's Zoom: a click steps in, Alt-click steps out, and a drag
+    /// frames the area to fill the view.
+    Zoom,
 }
 
 impl Tool {
@@ -60,6 +63,7 @@ impl Tool {
                 Some(CursorIcon::Crosshair)
             }
             Self::Pan | Self::Rotate => Some(CursorIcon::Grab),
+            Self::Zoom => Some(CursorIcon::ZoomIn),
         }
     }
 }

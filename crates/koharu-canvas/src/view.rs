@@ -5,7 +5,7 @@
 //! here, and nowhere else.
 
 use kurbo::{Affine, Point, Rect, Size, TranslateScale, Vec2};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
 use ui_events::{
     keyboard::Modifiers,
@@ -42,7 +42,7 @@ pub(crate) struct Sample {
 /// sits at `p * zoom + (x, y)` in device-independent pixels from the
 /// viewport's corner, turned `turn` degrees clockwise about
 /// `(about_x, about_y)`.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Type)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Type)]
 pub struct Camera {
     pub zoom: f64,
     pub x: f64,
@@ -157,6 +157,55 @@ impl View {
     pub fn zoom_to(&mut self, zoom: f64) {
         let factor = zoom * self.scale / self.camera.scale;
         self.set_camera(self.zoomed(self.area().center(), factor));
+    }
+
+    /// Sets the camera from the interface's absolute placement, in
+    /// device-independent pixels, as the reader's zoom and pan will: the
+    /// turn it carries replaces the view's, while where it turns about is
+    /// always the middle of what shows the page. A placement that isn't
+    /// finite, or whose zoom isn't positive, changes nothing.
+    pub fn set_placement(&mut self, camera: Camera) {
+        if ![camera.zoom, camera.x, camera.y, camera.turn]
+            .iter()
+            .all(|value| value.is_finite())
+            || camera.zoom <= 0.0
+        {
+            return;
+        }
+        self.turn = camera.turn.to_radians();
+        let zoom = (camera.zoom * self.scale).clamp(ZOOM.0, ZOOM.1);
+        self.set_camera(TranslateScale::new(
+            Vec2::new(camera.x, camera.y) * self.scale,
+            zoom,
+        ));
+    }
+
+    /// The camera zoomed by `factor` with the page point under `at` brought
+    /// to the middle of what shows the page, as Photoshop's Zoom tool
+    /// centres a click; within the zoom's range.
+    pub fn zoom_centred(&self, at: Point, factor: f64) -> TranslateScale {
+        let zoom = (self.camera.scale * factor).clamp(ZOOM.0, ZOOM.1);
+        TranslateScale::new(
+            self.middle().to_vec2() - self.page_point(at).to_vec2() * zoom,
+            zoom,
+        )
+    }
+
+    /// The camera framing `bounds`, on the page, in the middle of what
+    /// shows it, as a Zoom tool drag asks; the whole bounds show unless
+    /// the zoom's range stops it.
+    pub fn framing(&self, bounds: Rect) -> TranslateScale {
+        let area = self.area();
+        if area.is_zero_area() || bounds.is_zero_area() {
+            return self.camera;
+        }
+        let zoom = (area.width() / bounds.width())
+            .min(area.height() / bounds.height())
+            .clamp(ZOOM.0, ZOOM.1);
+        TranslateScale::new(
+            area.center().to_vec2() - bounds.center().to_vec2() * zoom,
+            zoom,
+        )
     }
 
     /// Moves the camera, kept so some of the page stays in view.
@@ -321,6 +370,66 @@ mod tests {
         assert_eq!(zoomed.inverse() * at, view.camera.inverse() * at);
         assert_eq!(view.zoomed(at, 1e6).scale, 16.0);
         assert_eq!(view.zoomed(at, 1e-6).scale, 0.02);
+    }
+
+    #[test]
+    fn a_zoom_click_centres_its_point_and_a_frame_fills_the_view() {
+        let mut view = View::default();
+        view.set_viewport(Rect::new(0.0, 0.0, 400.0, 300.0), 1.0);
+        view.set_page(Size::new(200.0, 200.0), false);
+        view.set_camera(TranslateScale::new(Vec2::new(100.0, 50.0), 1.0));
+        // The page point (50, 50) shows at (150, 100); doubling centres it.
+        let centred = view.zoom_centred(Point::new(150.0, 100.0), 2.0);
+        assert_eq!(
+            (centred.translation, centred.scale),
+            (Vec2::new(100.0, 50.0), 2.0)
+        );
+        // A 100x50 frame fills the 400x300 view at 4x, centred.
+        let framed = view.framing(Rect::new(50.0, 50.0, 150.0, 100.0));
+        assert_eq!(
+            (framed.translation, framed.scale),
+            (Vec2::new(-200.0, -150.0), 4.0)
+        );
+    }
+
+    #[test]
+    fn an_absolute_placement_round_trips_and_rejects_nonsense() {
+        let mut view = View::default();
+        view.set_viewport(Rect::new(0.0, 0.0, 800.0, 600.0), 2.0);
+        view.set_page(Size::new(2000.0, 3000.0), false);
+        let camera = Camera {
+            zoom: 0.5,
+            x: -120.0,
+            y: 40.0,
+            turn: 15.0,
+            about_x: 200.0,
+            about_y: 150.0,
+        };
+        view.set_placement(camera);
+        let placed = view.placement().expect("a placement");
+        assert_eq!(
+            (
+                placed.zoom,
+                placed.x,
+                placed.y,
+                placed.about_x,
+                placed.about_y
+            ),
+            (
+                camera.zoom,
+                camera.x,
+                camera.y,
+                camera.about_x,
+                camera.about_y
+            )
+        );
+        // The turn is kept in radians, so it comes back within rounding.
+        assert!((placed.turn - camera.turn).abs() < 1e-12);
+        view.set_placement(Camera {
+            zoom: f64::NAN,
+            ..camera
+        });
+        assert_eq!(view.placement(), Some(placed));
     }
 
     #[test]

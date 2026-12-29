@@ -258,6 +258,8 @@ const SHIFT: Modifiers = Modifiers::SHIFT;
 
 const CONTROL: Modifiers = Modifiers::CONTROL;
 
+const ALT: Modifiers = Modifiers::ALT;
+
 #[test]
 fn a_marquee_selects_what_lies_wholly_inside_it() {
     let Some(mut fixture) = unscaled(vec![
@@ -875,6 +877,28 @@ fn the_rotate_view_tool_turns_the_view_and_escape_puts_it_back() {
     );
     assert!(canvas.key(&escape).expect("a key").is_some());
     assert_eq!(canvas.placement().map(|placed| placed.turn), Some(0.0));
+}
+
+/// The Zoom tool: a click doubles about the clicked point, centred, an
+/// Alt-click halves, and a drag frames its area in the view.
+#[test]
+fn the_zoom_tool_steps_and_frames() {
+    let Some(mut fixture) = unscaled(red_square()) else {
+        return;
+    };
+    let canvas = &mut fixture.canvas;
+    canvas.set_tool(Tool::Zoom);
+    gesture(canvas, (100.0, 100.0), (100.0, 100.0));
+    let placed = canvas.placement().expect("a camera");
+    assert_eq!((placed.zoom, placed.x, placed.y), (2.0, 0.0, 0.0));
+    canvas.input(down((200.0, 200.0), ALT)).expect("input");
+    canvas.input(up(1, (200.0, 200.0))).expect("input");
+    let placed = canvas.placement().expect("a camera");
+    assert_eq!((placed.zoom, placed.x, placed.y), (1.0, 100.0, 100.0));
+    canvas.set_camera(TranslateScale::default());
+    gesture(canvas, (50.0, 50.0), (150.0, 100.0));
+    let placed = canvas.placement().expect("a camera");
+    assert_eq!((placed.zoom, placed.x, placed.y), (4.0, -200.0, -100.0));
 }
 
 #[test]
