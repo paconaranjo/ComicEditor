@@ -90,14 +90,14 @@ pub(super) async fn load(
         true => Some(
             isolate_async(
                 "Layout Mixto/Occidental no pudo cargarse",
-                ComicLayout::load(),
+                ComicLayout::load(device),
             )
             .await,
         ),
         false => None,
     };
     let text = match model.complete() {
-        true => Some(isolate_async("ogkalu no pudo cargarse", Ogkalu::load()).await),
+        true => Some(isolate_async("ogkalu no pudo cargarse", Ogkalu::load(device)).await),
         false => None,
     };
     let fonts = match style {

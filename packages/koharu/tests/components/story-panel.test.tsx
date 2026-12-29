@@ -73,7 +73,65 @@ describe('StoryPanel', () => {
     )
   })
 
-  it('lets a just-typed translation be approved before it commits', () => {
+  it('keeps a page heading above its blocks and lets an empty source be typed', async () => {
+    const block = {
+      id: 'b1',
+      name: 'b1',
+      kind: 'block',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blend: 'normal',
+      attributes: {},
+      source: { content: [] },
+      translation: { content: [] },
+    } as unknown as Layer
+    const changed = {
+      revision: '2',
+      created: [],
+      layers: [],
+      pages: { added: [], removed: [], changed: [], reordered: false },
+      history: { current: 1, steps: [] },
+    } satisfies Change
+    const edit = vi.spyOn(commands, 'edit').mockResolvedValue(changed)
+    queryClient.setQueryData(projectKey, project(['p1', 'p2']))
+    queryClient.setQueryData([...pagesKey, 'p1'], {
+      page: { id: 'p1', size: { width: 100, height: 100 }, background: null, layers: [] },
+      story: [],
+    })
+    queryClient.setQueryData([...pagesKey, 'p2'], {
+      page: { id: 'p2', size: { width: 100, height: 100 }, background: null, layers: [block] },
+      story: ['b1'],
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StoryPanel />
+      </QueryClientProvider>,
+    )
+
+    const heading = screen.getByRole('button', { name: 'Page 2' })
+    const source = screen.getByPlaceholderText('Source text')
+    expect(heading.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(heading.closest('h3')).not.toHaveClass('sticky')
+    expect(source).toBeEnabled()
+    fireEvent.change(source, { target: { value: 'Hello' } })
+    fireEvent.blur(source)
+    await waitFor(() =>
+      expect(edit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ops: [
+            expect.objectContaining({
+              op: 'update_layer',
+              layer: 'b1',
+              patch: { source: { content: 'Hello' } },
+            }),
+          ],
+        }),
+      ),
+    )
+  })
+
+  it('lets a just-typed translation be approved before it commits', async () => {
     const block = {
       id: 'b1',
       name: 'b1',
@@ -93,6 +151,18 @@ describe('StoryPanel', () => {
     )
 
     const approve = screen.getByRole('button', { name: 'Approve' })
+    for (const name of [
+      'Approve',
+      'Mark doubtful',
+      'Keep as alternative',
+      'Cross-check the translation',
+    ]) {
+      const action = screen.getByRole('button', { name })
+      expect(action).toHaveTextContent('')
+      expect(action.querySelector('svg')).not.toBeNull()
+    }
+    fireEvent.focus(approve)
+    expect(await screen.findByText('Approve')).toBeInTheDocument()
     expect(approve).toBeDisabled()
     fireEvent.change(screen.getByPlaceholderText('Write the translation…'), {
       target: { value: 'Hola' },
@@ -189,5 +259,44 @@ describe('StoryPanel', () => {
         }),
       ),
     )
+  })
+
+  it('drops filtered-out page heights from the virtual list', async () => {
+    const block = {
+      id: 'b1',
+      name: 'b1',
+      kind: 'block',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blend: 'normal',
+      attributes: {},
+      source: { content: [{ insert: 'Hello' }] },
+      translation: { content: [] },
+    } as unknown as Layer
+    const ids = ['p1', 'p2', 'p3']
+    queryClient.setQueryData(projectKey, {
+      ...project(ids),
+      pages: ids.map((id) => ({ ...summary(id), texts: 5 })),
+    })
+    for (const id of ids) {
+      queryClient.setQueryData([...pagesKey, id], {
+        page: { id, size: { width: 100, height: 100 }, background: null, layers: [block] },
+        story: ['b1'],
+      })
+    }
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <StoryPanel />
+      </QueryClientProvider>,
+    )
+    const total = () =>
+      [...view.container.querySelectorAll<HTMLElement>('div[style]')]
+        .map((element) => element.style.height)
+        .filter((height) => height.endsWith('px'))
+        .map((height) => Number.parseFloat(height))
+    expect(Math.max(...total())).toBeGreaterThan(1000)
+    fireEvent.doubleClick(screen.getByRole('button', { name: /^Approved/ }))
+    await waitFor(() => expect(Math.max(...total())).toBe(0))
   })
 })

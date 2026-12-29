@@ -16,6 +16,7 @@ import {
 } from '@/lib/search'
 import type { LayerId } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 
 /** The OCR corrections for one block, while it is reviewed: a questioned
  * word with the readings it may have meant, and a saved correction that
@@ -51,7 +52,7 @@ export function OcrCorrections({
   const saved = applyCorrections(source, rules, 'source')
   if (!questioned.length && saved === source) return null
   const chip =
-    'h-6 rounded-full px-2 text-[10px] font-medium text-amber-700 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-300 dark:hover:text-amber-300'
+    'min-h-6 max-w-full min-w-0 rounded-full px-2 py-0.5 text-left text-[10px] leading-tight font-medium whitespace-normal text-amber-700 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-300 dark:hover:text-amber-300'
   const rows = questioned.flatMap(({ word, suggestions }) =>
     suggestions.map((suggestion) => ({ word, suggestion })),
   )
@@ -79,18 +80,25 @@ export function OcrCorrections({
         {t('story.review.ocr.corrections')}
       </span>
       {saved !== source && (
-        <Button
-          type='button'
-          variant='ghost'
-          size='xs'
-          className={chip}
-          disabled={locked}
-          title={saved}
-          onClick={() => send(setSourceText, layer, saved)}
-        >
-          <Check className='size-3' />
-          {t('story.review.ocr.applySaved')}
-        </Button>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type='button'
+                variant='ghost'
+                size='xs'
+                className={chip}
+                disabled={locked}
+                aria-label={saved}
+                onClick={() => send(setSourceText, layer, saved)}
+              />
+            }
+          >
+            <Check className='size-3 shrink-0' />
+            <span className='min-w-0 wrap-anywhere'>{t('story.review.ocr.applySaved')}</span>
+          </TooltipTrigger>
+          <TooltipContent className='max-w-64 wrap-anywhere'>{saved}</TooltipContent>
+        </Tooltip>
       )}
       {rows.map(({ word, suggestion }) => {
         const held = (rules ?? []).some(
@@ -103,18 +111,32 @@ export function OcrCorrections({
           ? 'story.review.ocr.savedCorrection'
           : 'story.review.ocr.saveCorrection'
         return (
-          <span key={`${word}-${suggestion}`} className='inline-flex items-center'>
-            <Button
-              type='button'
-              variant='ghost'
-              size='xs'
-              className={chip}
-              disabled={locked}
-              aria-label={t('story.review.ocr.applySuggestion', { word, suggestion })}
-              onClick={() => apply(word, suggestion)}
-            >
-              {word} → {suggestion}
-            </Button>
+          <span
+            key={`${word}-${suggestion}`}
+            className='inline-flex max-w-full min-w-0 items-center'
+          >
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='xs'
+                    className={chip}
+                    disabled={locked}
+                    aria-label={t('story.review.ocr.applySuggestion', { word, suggestion })}
+                    onClick={() => apply(word, suggestion)}
+                  />
+                }
+              >
+                <span className='min-w-0 wrap-anywhere'>
+                  {word} → {suggestion}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className='max-w-64 wrap-anywhere'>
+                {t('story.review.ocr.applySuggestion', { word, suggestion })}
+              </TooltipContent>
+            </Tooltip>
             <Button
               type='button'
               variant='ghost'

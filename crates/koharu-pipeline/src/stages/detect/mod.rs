@@ -6,7 +6,7 @@ mod layers;
 mod model;
 mod tree;
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, time::Instant};
 
 use image::DynamicImage;
 use koharu_ml::comic_layout::{ComicLayout, Region, RegionKind, overlap};
@@ -21,7 +21,7 @@ use rayon::prelude::*;
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 
 pub use self::model::Detector;
-use super::{Task, key};
+use super::{Stopped, Task, key};
 use crate::{Event, PipelineConfig, Stage};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -103,6 +103,24 @@ pub(crate) struct Detection {
     pub(crate) stroke: Option<f64>,
 }
 
+/// Detection's phases in Actividad: loading, inference, layout, and
+/// writing. A CPU detection at 1920×1920 can take minutes on an
+/// integrated GPU's machine, so each phase names itself and the
+/// provider instead of sitting silent at 0%.
+const PHASES: usize = 4;
+
+fn progress(task: &Task, completed: usize, detail: String) {
+    let member = &task.members[0];
+    task.events.send(Event::Progress {
+        run: member.run,
+        page: member.page,
+        stage: Stage::Detect,
+        completed,
+        total: PHASES,
+        detail,
+    });
+}
+
 pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Result<()> {
     let member = &task.members[0];
     let read = member.clone();
@@ -115,6 +133,14 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
     let Some((_, scan)) = scan else {
         return Ok(());
     };
+    if member.cancel.is_cancelled() {
+        return Err(Stopped.into());
+    }
+    tracing::info!(
+        page_width = scan.width(),
+        page_height = scan.height(),
+        "detección: página leída"
+    );
     let key = key(Stage::Detect, config).expect("a detector is Koharu's");
     let config = config.detector;
     let options = Options {
@@ -128,12 +154,47 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
         ..Options::default()
     };
     let loading = key.clone();
-    let (scan, detected, report) = task
+    let events = task.events.clone();
+    let place = (member.run, member.page);
+    let cancel = member.cancel.clone();
+    let started = Instant::now();
+    let (scan, detected, report, provider) = task
         .inference(&[member], move |models| {
+            // Loading can download and load for as long as inference
+            // runs; say so, as restoration does.
+            events.send(Event::Progress {
+                run: place.0,
+                page: place.1,
+                stage: Stage::Detect,
+                completed: 0,
+                total: 0,
+                detail: "loading".to_owned(),
+            });
             let (detector, shadow, text, _) = models.get(&loading, |device| {
                 model::load(config.model, config.style, device)
             })?;
+            if cancel.is_cancelled() {
+                return Err(Stopped.into());
+            }
+            let provider = format!(
+                "{} \u{b7} {} \u{b7} {}\u{d7}{}",
+                config.model,
+                detector.provider(),
+                detector.resolution(),
+                detector.resolution()
+            );
+            events.send(Event::Progress {
+                run: place.0,
+                page: place.1,
+                stage: Stage::Detect,
+                completed: 1,
+                total: PHASES,
+                detail: provider.clone(),
+            });
             let detected = detector.inference(&scan, &options)?;
+            if cancel.is_cancelled() {
+                return Err(Stopped.into());
+            }
             // The western layout model reports its regions, which
             // classify and regroup Koharu's blocks once its layout
             // is built, into existing containers only. With ogkalu,
@@ -144,9 +205,18 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
             let report = shadow
                 .as_ref()
                 .map(|shadow| shadow_report(shadow, text, &scan));
-            Ok((scan, detected, report))
+            Ok((scan, detected, report, provider))
         })
         .await?;
+    tracing::info!(
+        provider = %provider,
+        elapsed_ms = started.elapsed().as_millis(),
+        "detección: inferencia terminada"
+    );
+    if member.cancel.is_cancelled() {
+        return Err(Stopped.into());
+    }
+    progress(task, 2, provider.clone());
     let page = member.page;
     // The layers are Koharu's detection, plus any text ogkalu
     // rescued in Layout Occidental.
@@ -156,6 +226,7 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
         None => (None, None, None),
     };
     let ogkalu_ran = boxes.is_some();
+    let layout_started = Instant::now();
     let (layout, typography, masks, crops, rescued, western, fusion) =
         tokio::task::spawn_blocking(move || {
             let pixels = scan.to_rgb8();
@@ -190,6 +261,16 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
             (layout, typography, masks, crops, rescued, western, fusion)
         })
         .await?;
+    tracing::info!(
+        provider = %provider,
+        elapsed_ms = layout_started.elapsed().as_millis(),
+        lettering = layout.lettering.len(),
+        "detección: layout terminado"
+    );
+    if member.cancel.is_cancelled() {
+        return Err(Stopped.into());
+    }
+    progress(task, 3, provider.clone());
     if let Some(detail) = &mut detail {
         if fusion.ran {
             *detail = format!(
@@ -218,8 +299,8 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
             run: member.run,
             page: member.page,
             stage: Stage::Detect,
-            completed: 1,
-            total: 1,
+            completed: PHASES,
+            total: PHASES,
             detail: detail.clone(),
         });
     }
@@ -257,6 +338,12 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
             .await?
         }
     };
+    if member.cancel.is_cancelled() {
+        return Err(Stopped.into());
+    }
+    if detail.is_none() {
+        progress(task, PHASES, provider);
+    }
     member
         .apply(Stage::Detect, move |session| {
             let project = session.project();

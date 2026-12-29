@@ -7,21 +7,22 @@ import type { LabelId } from '@/lib/labels'
 import { toggleLabel } from '@/lib/labels'
 import type { Keys } from '@/lib/shortcuts'
 import { sanitizeTypeBarGroups, type TypeBarGroups, type TypeBarProfile } from '@/lib/typeBar'
-import type {
-  Bounds,
-  Grid,
-  LayerId,
-  Loading,
-  PageId,
-  PipelineEvent,
-  RunId,
-  Size,
-  Stage,
-  Stamp,
-  Tool,
-  Transfer,
-  Typed,
-  Wand,
+import {
+  commands,
+  type Bounds,
+  type Grid,
+  type LayerId,
+  type Loading,
+  type PageId,
+  type PipelineEvent,
+  type RunId,
+  type Size,
+  type Stage,
+  type Stamp,
+  type Tool,
+  type Transfer,
+  type Typed,
+  type Wand,
 } from '@koharu/ipc/protocol'
 
 export type CanvasTool = Tool
@@ -74,6 +75,49 @@ export const pipelineStages: readonly Stage[] = [
   'inpaint',
   'translate',
 ]
+
+/** The stages a run starts with: every stage but restoration. */
+export const defaultProcessingStages: Stage[] = pipelineStages.filter(
+  (stage) => stage !== 'restore',
+)
+
+/** A persisted stage selection, made safe to run: known stages only, in
+ * pipeline order, and never empty — an empty or unknown selection would
+ * leave the stage menu with nothing chosen and Run with nothing to do. */
+export function sanitizeProcessingStages(stages: unknown): Stage[] {
+  const chosen = Array.isArray(stages)
+    ? pipelineStages.filter((stage) => stages.includes(stage))
+    : []
+  return chosen.length > 0 ? chosen : [...defaultProcessingStages]
+}
+
+/** What the session log may say of a stage selection: known stage names
+ * only, with anything else counted as `unknown`, never copied. */
+export function stageSelectionDiagnostic(
+  saved: unknown,
+  sanitized: Stage[],
+): { saved: string[]; sanitized: Stage[] } {
+  return {
+    saved: Array.isArray(saved)
+      ? saved.map((stage) => (pipelineStages.includes(stage as Stage) ? String(stage) : 'unknown'))
+      : ['unknown'],
+    sanitized: [...sanitized],
+  }
+}
+
+/** Sends the selection to the native session log, so choosing stages is
+ * visible beside the run that uses them. A log line is never worth
+ * breaking the choice over. */
+function logStageSelection(source: 'saved' | 'changed', saved: unknown, sanitized: Stage[]): void {
+  const diagnostic = stageSelectionDiagnostic(saved, sanitized)
+  try {
+    void commands
+      .logStageSelection(source, diagnostic.saved, diagnostic.sanitized)
+      .catch(() => undefined)
+  } catch {
+    // Outside the desktop shell there is no session log to write to.
+  }
+}
 
 /** A pipeline run as the activity center shows it, from the pipeline's events. */
 export interface Job {
@@ -176,6 +220,8 @@ interface KoharuStore {
   typeBarProfile: TypeBarProfile | null
   /** Whether the main window reads the open project, not edits it. */
   reading: boolean
+  /** Whether Leer is in its fullscreen presentation, with the app chrome hidden. Never persisted. */
+  readerFullscreen: boolean
   /** Whether the Reference tab shows: opened from Stages → Transfer, or
    * kept by a project that already holds a reference. Never persisted. */
   referenceOpen: boolean
@@ -205,6 +251,7 @@ interface KoharuStore {
   setTypeBarGroups: (groups: TypeBarGroups) => void
   setTypeBarProfile: (profile: TypeBarProfile | null) => void
   setReading: (reading: boolean) => void
+  setReaderFullscreen: (fullscreen: boolean) => void
   setReferenceOpen: (open: boolean) => void
   selectLayers: (layers: LayerId[]) => void
   setTool: (tool: CanvasTool) => void
@@ -218,7 +265,7 @@ interface KoharuStore {
 
 export const useKoharuStore = create<KoharuStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       initialized: false,
       jobs: {},
       pageRuns: {},
@@ -241,7 +288,7 @@ export const useKoharuStore = create<KoharuStore>()(
       panel: 'layers',
       storyHover: null,
       processingScope: 'project',
-      processingStages: pipelineStages.filter((stage) => stage !== 'restore'),
+      processingStages: [...defaultProcessingStages],
       restorePreview: null,
       settingsOpen: false,
       settingsTab: 'appearance',
@@ -261,13 +308,18 @@ export const useKoharuStore = create<KoharuStore>()(
       typeBarGroups: sanitizeTypeBarGroups(null),
       typeBarProfile: null,
       reading: false,
+      readerFullscreen: false,
       referenceOpen: false,
       loading: null,
       selectPages: (selectedPages) => set({ selectedPages: [...new Set(selectedPages)] }),
       showPanel: (panel) => set({ panel, storyHover: null }),
       setStoryHover: (storyHover) => set({ storyHover }),
       setProcessingScope: (processingScope) => set({ processingScope }),
-      setProcessingStages: (processingStages) => set({ processingStages }),
+      setProcessingStages: (processingStages) => {
+        const sanitized = sanitizeProcessingStages(processingStages)
+        logStageSelection('changed', processingStages, sanitized)
+        set({ processingStages: sanitized })
+      },
       setRestorePreview: (restorePreview) => set({ restorePreview }),
       setSettingsOpen: (settingsOpen, settingsTab = 'appearance') =>
         set({ settingsOpen, settingsTab }),
@@ -288,7 +340,9 @@ export const useKoharuStore = create<KoharuStore>()(
       setTypeBarGroups: (typeBarGroups) =>
         set({ typeBarGroups: sanitizeTypeBarGroups(typeBarGroups) }),
       setTypeBarProfile: (typeBarProfile) => set({ typeBarProfile }),
-      setReading: (reading) => set({ reading }),
+      setReading: (reading) =>
+        set({ reading, readerFullscreen: reading ? get().readerFullscreen : false }),
+      setReaderFullscreen: (readerFullscreen) => set({ readerFullscreen }),
       setReferenceOpen: (referenceOpen) => set({ referenceOpen }),
       selectLayers: (selectedLayers) => set({ selectedLayers: [...new Set(selectedLayers)] }),
       setTool: (tool) => set({ tool }),
@@ -357,6 +411,17 @@ export const useKoharuStore = create<KoharuStore>()(
         typeBarGroups,
         typeBarProfile,
       }),
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as Partial<KoharuStore>
+        const processingStages = sanitizeProcessingStages(saved.processingStages)
+        logStageSelection('saved', saved.processingStages, processingStages)
+        return {
+          ...current,
+          ...saved,
+          processingStages,
+          typeBarGroups: sanitizeTypeBarGroups(saved.typeBarGroups),
+        }
+      },
     },
   ),
 )

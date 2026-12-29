@@ -21,6 +21,11 @@ use super::paint::{Mask, Painted};
 const PAUSE: u64 = 3;
 /// The longest a frame due waits while the window holds it.
 const HOLD: Duration = Duration::from_millis(100);
+/// The most frames kept waiting: each is a whole window texture, so while
+/// presenting stalls (minimized, a fullscreen transition, a GPU error) the
+/// queue must not grow without bound and take the VRAM with it. Older
+/// frames are dropped; `show` only ever shows the latest due anyway.
+const MAX_PENDING: usize = 4;
 
 pub struct Pacer {
     /// Frames taken and not yet shown, by when they're due.
@@ -107,6 +112,9 @@ impl Pacer {
             let due = timestamp.saturating_add(fastest).saturating_add(period);
             epoch + Duration::from_micros(u64::try_from(due).unwrap_or(0))
         };
+        while self.pending.len() >= MAX_PENDING {
+            self.pending.pop_front();
+        }
         self.pending.push_back(Paced {
             texture,
             mask,

@@ -273,7 +273,13 @@
     "stop": "停止",
     "stopProcessing": "処理を停止",
     "transcribeVolume": "Transcribe volume",
-    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation",
+    "ocrWithoutDetectionTitle": "OCR without Detection?",
+    "ocrWithoutDetectionDescription": "{{count}} pages have no text blocks yet. OCR only reads existing blocks, so it would finish without reading those pages.",
+    "ocrWithoutDetectionDescription_one": "{{count}} page has no text blocks yet. OCR only reads existing blocks, so it would finish without reading that page.",
+    "ocrWithoutDetectionDescription_other": "{{count}} pages have no text blocks yet. OCR only reads existing blocks, so it would finish without reading those pages.",
+    "ocrWithoutDetectionRunAnyway": "Run OCR only",
+    "ocrWithoutDetectionAddDetection": "Add Detection and run"
   },
   "inspector": {
     "alignBottom": "下揃え",
@@ -499,6 +505,13 @@
     "recognize": "各領域内の原文を読み取ります。",
     "translate": "原文を対象言語に翻訳します。"
   },
+  "phaseShortDescription": {
+    "restore": "クリーニングと拡大。",
+    "detect": "テキストを検出。",
+    "inpaint": "絵を復元。",
+    "recognize": "各領域を読む。",
+    "translate": "テキストを翻訳。"
+  },
   "psd": {
     "background": "背景",
     "cleanup": "クリーンアップ",
@@ -544,7 +557,8 @@
     "remove": "Remove reference",
     "workPage": "Page {{number}}",
     "noPair": "No pair",
-    "stageOff": "The transfer stage stays off until alignment is confirmed."
+    "stageOff": "The transfer stage stays off until alignment is confirmed.",
+    "stageShort": "位置合わせまで無効。"
   },
   "reasoning": {
     "high": "高",
@@ -588,6 +602,9 @@
         "all": "All",
         "allWarnings": "All",
         "masterLabel": "Show or hide the whole group: {{group}}",
+        "search": "Search labels",
+        "noResults": "No labels match “{{query}}”.",
+        "none": "None",
         "preview": {
           "title": "Preview",
           "description": "A Script block; it responds to the switches below.",
@@ -627,6 +644,7 @@
         "title": "Floating bar",
         "description": "Each profile keeps its own tools in its own order. The reading order in Settings → Stages picks Western or Oriental by default; Specialized is chosen by hand. It is saved in your profile, not the project, and changing profile changes no saved text.",
         "profile": "Bar profile",
+        "profileMenu": "Bar profile: {{profile}}",
         "profiles": {
           "western": "Western",
           "oriental": "Oriental",

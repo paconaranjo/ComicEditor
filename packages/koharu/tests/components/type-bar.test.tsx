@@ -265,9 +265,23 @@ describe('western type bar group', () => {
     expect(screen.queryByLabelText('Block type')).toBeNull()
   })
 
+  it('hides profiles and Customize behind one icon-only button, with no top row', async () => {
+    showBar([block], 'western')
+    const button = screen.getByLabelText('Bar profile: Western')
+    expect(button.textContent).toBe('')
+    expect(screen.queryByRole('button', { name: 'Western' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull()
+    fireEvent.click(button)
+    expect(await screen.findByRole('menuitemradio', { name: 'Western' })).toBeTruthy()
+    expect(screen.getByRole('menuitemradio', { name: 'Oriental' })).toBeTruthy()
+    expect(screen.getByRole('menuitemradio', { name: 'Specialized' })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'Customize' })).toBeTruthy()
+  })
+
   it('customizes the western group with an oriental tool, without duplicating it', async () => {
     showBar([block], 'western')
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    fireEvent.click(screen.getByLabelText('Bar profile: Western'))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Customize' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Ruby' }))
     expect(screen.getAllByLabelText('Ruby')).toHaveLength(1)
     expect(useKoharuStore.getState().typeBarGroups.western).toEqual([
@@ -291,7 +305,8 @@ describe('western type bar group', () => {
     }
     showBar([inside], 'western')
     act(() => useKoharuStore.setState({ tool: 'select', vectorLink: true }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Specialized' }))
+    fireEvent.click(screen.getByLabelText(/Bar profile:/))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Specialized' }))
     const balloonVectors = screen.getByLabelText('Balloon vectors')
     expect(balloonVectors).not.toBeDisabled()
     expect(screen.getByLabelText('Nodes and handles')).not.toBeDisabled()
@@ -309,14 +324,16 @@ describe('western type bar group', () => {
   it('disables balloon vectors for a text outside a balloon', async () => {
     showBar([block], 'western')
     act(() => useKoharuStore.setState({ tool: 'select' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Specialized' }))
+    fireEvent.click(screen.getByLabelText(/Bar profile:/))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Specialized' }))
     expect(screen.getByLabelText('Balloon vectors')).toBeDisabled()
     expect(screen.getByLabelText('Nodes and handles')).not.toBeDisabled()
   })
 
   it('shows opacity and cross-check in the specialized profile', async () => {
     const edit = showBar([block], 'western')
-    fireEvent.click(await screen.findByRole('button', { name: 'Specialized' }))
+    fireEvent.click(screen.getByLabelText(/Bar profile:/))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Specialized' }))
     expect(screen.queryByLabelText('Block type')).toBeNull()
     expect(screen.getByLabelText('Cross-check')).toBeTruthy()
     fireEvent.click(screen.getByLabelText('Opacity'))

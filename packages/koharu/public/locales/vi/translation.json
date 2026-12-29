@@ -273,7 +273,13 @@
     "stop": "Dừng",
     "stopProcessing": "Dừng xử lý",
     "transcribeVolume": "Transcribe volume",
-    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation",
+    "ocrWithoutDetectionTitle": "OCR without Detection?",
+    "ocrWithoutDetectionDescription": "{{count}} pages have no text blocks yet. OCR only reads existing blocks, so it would finish without reading those pages.",
+    "ocrWithoutDetectionDescription_one": "{{count}} page has no text blocks yet. OCR only reads existing blocks, so it would finish without reading that page.",
+    "ocrWithoutDetectionDescription_other": "{{count}} pages have no text blocks yet. OCR only reads existing blocks, so it would finish without reading those pages.",
+    "ocrWithoutDetectionRunAnyway": "Run OCR only",
+    "ocrWithoutDetectionAddDetection": "Add Detection and run"
   },
   "inspector": {
     "alignBottom": "Căn dưới",
@@ -499,6 +505,13 @@
     "recognize": "Đọc chữ trong từng vùng đã phát hiện.",
     "translate": "Dịch văn bản gốc sang ngôn ngữ đích."
   },
+  "phaseShortDescription": {
+    "restore": "Làm sạch và phóng to.",
+    "detect": "Tìm vùng chữ.",
+    "inpaint": "Phục hồi tranh.",
+    "recognize": "Đọc từng vùng.",
+    "translate": "Dịch văn bản."
+  },
   "psd": {
     "background": "Nền",
     "cleanup": "Nền đã xóa chữ",
@@ -544,7 +557,8 @@
     "remove": "Remove reference",
     "workPage": "Page {{number}}",
     "noPair": "No pair",
-    "stageOff": "The transfer stage stays off until alignment is confirmed."
+    "stageOff": "The transfer stage stays off until alignment is confirmed.",
+    "stageShort": "Tắt đến khi căn chỉnh."
   },
   "reasoning": {
     "high": "Cao",
@@ -588,6 +602,9 @@
         "all": "All",
         "allWarnings": "All",
         "masterLabel": "Show or hide the whole group: {{group}}",
+        "search": "Search labels",
+        "noResults": "No labels match “{{query}}”.",
+        "none": "None",
         "preview": {
           "title": "Preview",
           "description": "A Script block; it responds to the switches below.",
@@ -627,6 +644,7 @@
         "title": "Floating bar",
         "description": "Each profile keeps its own tools in its own order. The reading order in Settings → Stages picks Western or Oriental by default; Specialized is chosen by hand. It is saved in your profile, not the project, and changing profile changes no saved text.",
         "profile": "Bar profile",
+        "profileMenu": "Bar profile: {{profile}}",
         "profiles": {
           "western": "Western",
           "oriental": "Oriental",

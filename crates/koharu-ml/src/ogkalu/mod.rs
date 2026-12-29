@@ -64,12 +64,13 @@ pub struct TextBox {
 }
 
 pub struct Ogkalu {
-    session: Mutex<ort::session::Session>,
-    provider: &'static str,
+    session: Mutex<Option<ort::session::Session>>,
+    provider: Mutex<&'static str>,
+    path: std::path::PathBuf,
 }
 
 impl Ogkalu {
-    pub async fn load() -> Result<Self> {
+    pub async fn load(device: &crate::Device) -> Result<Self> {
         let [path] = REPOSITORY
             .resolve([FILE])
             .await
@@ -81,25 +82,26 @@ impl Ogkalu {
                 crate::comic_layout::verified(&path, SHA256)?,
                 "ogkalu's model doesn't match its pinned SHA-256"
             );
-            return Self::open(&path);
+            return Self::open(&path, device);
         }
-        Self::open(&path)
+        Self::open(&path, device)
     }
 
-    fn open(path: &std::path::Path) -> Result<Self> {
+    fn open(path: &std::path::Path, device: &crate::Device) -> Result<Self> {
         crate::western_ocr::init_runtime()?;
         let (session, provider) =
-            crate::restore::session(path).context("couldn't load ogkalu's model")?;
+            crate::restore::session_on(path, device).context("couldn't load ogkalu's model")?;
         Ok(Self {
-            session: Mutex::new(session),
-            provider,
+            session: Mutex::new(Some(session)),
+            provider: Mutex::new(provider),
+            path: path.to_path_buf(),
         })
     }
 
     /// The execution provider the session runs on.
     #[must_use]
     pub fn provider(&self) -> &'static str {
-        self.provider
+        self.provider.lock().map_or("CPU", |provider| *provider)
     }
 
     /// The boxes on `image`, best score first. The export rescales
@@ -126,18 +128,62 @@ impl Ogkalu {
                     f32::from(pixel[channel]) / 255.0;
             }
         }
-        let tensor =
-            ort::value::Tensor::from_array(([1usize, 3, side, side], input.into_boxed_slice()))
-                .map_err(|error| anyhow::anyhow!("{error}"))?;
-        let sizes = ort::value::Tensor::from_array((
-            [1usize, 2],
-            vec![i64::from(image.width()), i64::from(image.height())].into_boxed_slice(),
-        ))
-        .map_err(|error| anyhow::anyhow!("{error}"))?;
+        match self.run(&input, image.width(), image.height()) {
+            Ok(boxes) => Ok(boxes),
+            Err(error) if self.provider() != "CPU" => {
+                // DirectML can register and still fail inside a fused
+                // convolution; the rescue is worth more on CPU than lost.
+                eprintln!(
+                    "ogkalu: {} failed ({error:#}); running on CPU",
+                    self.provider()
+                );
+                self.fall_back_to_cpu()?;
+                self.run(&input, image.width(), image.height())
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Drops the failed GPU session before loading the CPU one, so
+    /// both working sets never coexist on a machine that just ran
+    /// out of memory; the lock is held throughout, so no inference
+    /// can observe the empty slot.
+    fn fall_back_to_cpu(&self) -> Result<()> {
         let mut session = self
             .session
             .lock()
             .map_err(|_| anyhow::anyhow!("ogkalu session lock poisoned"))?;
+        drop(session.take());
+        *self
+            .provider
+            .lock()
+            .map_err(|_| anyhow::anyhow!("ogkalu provider lock poisoned"))? = "CPU";
+        *session = Some(
+            crate::restore::cpu_session(&self.path)
+                .context("couldn't load the ogkalu model on CPU")?,
+        );
+        Ok(())
+    }
+
+    fn run(&self, input: &[f32], width: u32, height: u32) -> Result<Vec<TextBox>> {
+        let side = RESOLUTION as usize;
+        let tensor = ort::value::Tensor::from_array((
+            [1usize, 3, side, side],
+            input.to_vec().into_boxed_slice(),
+        ))
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+        let sizes = ort::value::Tensor::from_array((
+            [1usize, 2],
+            vec![i64::from(width), i64::from(height)].into_boxed_slice(),
+        ))
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+        let mut guard = self
+            .session
+            .lock()
+            .map_err(|_| anyhow::anyhow!("ogkalu session lock poisoned"))?;
+        let session = guard
+            .as_mut()
+            .ok_or_else(|| anyhow::anyhow!("the ogkalu model has no session"))?;
         let outputs = session
             .run(ort::inputs![tensor, sizes])
             .map_err(|error| anyhow::anyhow!("{error}"))?;
@@ -157,14 +203,7 @@ impl Ogkalu {
                 && **scores_shape == [1, QUERIES as i64],
             "unexpected ogkalu output shapes {labels_shape:?} {boxes_shape:?} {scores_shape:?}"
         );
-        Ok(boxes_kept(
-            labels,
-            boxes,
-            scores,
-            image.width(),
-            image.height(),
-            THRESHOLD,
-        ))
+        Ok(boxes_kept(labels, boxes, scores, width, height, THRESHOLD))
     }
 }
 

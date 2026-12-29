@@ -181,7 +181,7 @@ impl Importer {
             frame.height().div_ceil(MASK_SCALE),
         );
         let padded = size.0.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-        self.size_targets(gpu, size, padded);
+        self.size_targets(gpu, size, padded)?;
         let (texture, buffer) = self.targets.as_ref().expect("the targets were just sized");
 
         let device = &gpu.device;
@@ -237,34 +237,41 @@ impl Importer {
 
     /// Makes the mask's texture and readback buffer for a mask of `size`,
     /// whose rows are `padded` bytes in the buffer, unless they're that size.
-    fn size_targets(&mut self, gpu: &Gpu, size: (u32, u32), padded: u32) {
+    fn size_targets(&mut self, gpu: &Gpu, size: (u32, u32), padded: u32) -> Result<()> {
         let sized = self
             .targets
             .as_ref()
             .is_some_and(|(texture, _)| (texture.width(), texture.height()) == size);
         if !sized {
-            let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("koharu shared frame mask"),
-                size: wgpu::Extent3d {
-                    width: size.0,
-                    height: size.1,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::R8Unorm,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-                view_formats: &[],
-            });
-            let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("koharu shared frame mask"),
-                size: u64::from(padded) * u64::from(size.1),
-                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-                mapped_at_creation: false,
-            });
-            self.targets = Some((texture, buffer));
+            // Inside error scopes: out of memory here fails the shared frame,
+            // and the caller falls back to CEF's software frames, instead of
+            // keeping invalid resources that fail every frame after.
+            let targets = gpu.catch(|| {
+                let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("koharu shared frame mask"),
+                    size: wgpu::Extent3d {
+                        width: size.0,
+                        height: size.1,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::R8Unorm,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+                    view_formats: &[],
+                });
+                let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("koharu shared frame mask"),
+                    size: u64::from(padded) * u64::from(size.1),
+                    usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                    mapped_at_creation: false,
+                });
+                Ok((texture, buffer))
+            })?;
+            self.targets = Some(targets);
         }
+        Ok(())
     }
 }
 

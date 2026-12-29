@@ -273,7 +273,13 @@
     "stop": "Detener",
     "stopProcessing": "Detener procesamiento",
     "transcribeVolume": "Transcribir tomo",
-    "transcribeVolumeDetail": "Proyecto completo: Detectar + OCR, sin traducir"
+    "transcribeVolumeDetail": "Proyecto completo: Detectar + OCR, sin traducir",
+    "ocrWithoutDetectionTitle": "¿OCR sin Detección?",
+    "ocrWithoutDetectionDescription": "{{count}} páginas aún no tienen bloques de texto. OCR solo lee bloques existentes, así que terminaría sin leer esas páginas.",
+    "ocrWithoutDetectionDescription_one": "{{count}} página aún no tiene bloques de texto. OCR solo lee bloques existentes, así que terminaría sin leer esa página.",
+    "ocrWithoutDetectionDescription_other": "{{count}} páginas aún no tienen bloques de texto. OCR solo lee bloques existentes, así que terminaría sin leer esas páginas.",
+    "ocrWithoutDetectionRunAnyway": "Ejecutar solo OCR",
+    "ocrWithoutDetectionAddDetection": "Añadir Detección y ejecutar"
   },
   "inspector": {
     "alignBottom": "Alinear abajo",
@@ -499,6 +505,13 @@
     "recognize": "Lee el texto dentro de cada región.",
     "translate": "Convierte el texto original al idioma de destino."
   },
+  "phaseShortDescription": {
+    "restore": "Limpia y escala.",
+    "detect": "Localiza el texto.",
+    "inpaint": "Reconstruye el dibujo.",
+    "recognize": "Lee cada región.",
+    "translate": "Traduce el texto."
+  },
   "psd": {
     "background": "Fondo",
     "cleanup": "Limpieza",
@@ -544,7 +557,8 @@
     "remove": "Quitar referencia",
     "workPage": "Página {{number}}",
     "noPair": "Sin pareja",
-    "stageOff": "La etapa Traspasar queda desactivada hasta confirmar la alineación."
+    "stageOff": "La etapa Traspasar queda desactivada hasta confirmar la alineación.",
+    "stageShort": "Desactivada hasta alinear."
   },
   "reasoning": {
     "high": "Alto",
@@ -588,6 +602,9 @@
         "all": "Todas",
         "allWarnings": "Todos",
         "masterLabel": "Mostrar u ocultar el grupo entero: {{group}}",
+        "search": "Buscar etiquetas",
+        "noResults": "Ninguna etiqueta coincide con «{{query}}».",
+        "none": "Ninguno",
         "preview": {
           "title": "Vista previa",
           "description": "Un bloque del Guion; responde a los interruptores de abajo.",
@@ -627,6 +644,7 @@
         "title": "Barra flotante",
         "description": "Cada perfil guarda sus herramientas y su orden. El orden de lectura de Ajustes → Etapas elige Occidental u Oriental por defecto; Especializada se elige a mano. Se guarda en tu perfil, no en el proyecto, y cambiar de perfil no cambia ningún texto guardado.",
         "profile": "Perfil de la barra",
+        "profileMenu": "Perfil de la barra: {{profile}}",
         "profiles": {
           "western": "Occidental",
           "oriental": "Oriental",

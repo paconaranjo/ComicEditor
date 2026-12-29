@@ -44,6 +44,10 @@ impl ImageProcessor {
         })
     }
 
+    pub(super) fn resolution(&self) -> i64 {
+        self.resolution
+    }
+
     pub(super) fn preprocess(&self, image: &DynamicImage, device: Device) -> Result<Tensor> {
         ensure!(
             image.width() > 0 && image.height() > 0,

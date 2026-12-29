@@ -273,7 +273,13 @@
     "stop": "Arrêter",
     "stopProcessing": "Arrêter le traitement",
     "transcribeVolume": "Transcribe volume",
-    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation",
+    "ocrWithoutDetectionTitle": "OCR sans Détection ?",
+    "ocrWithoutDetectionDescription": "{{count}} pages n’ont pas encore de blocs de texte. L’OCR ne lit que les blocs existants, il se terminerait donc sans lire ces pages.",
+    "ocrWithoutDetectionDescription_one": "{{count}} page n’a pas encore de blocs de texte. L’OCR ne lit que les blocs existants, il se terminerait donc sans lire cette page.",
+    "ocrWithoutDetectionDescription_other": "{{count}} pages n’ont pas encore de blocs de texte. L’OCR ne lit que les blocs existants, il se terminerait donc sans lire ces pages.",
+    "ocrWithoutDetectionRunAnyway": "Lancer l’OCR seul",
+    "ocrWithoutDetectionAddDetection": "Ajouter Détection et lancer"
   },
   "inspector": {
     "alignBottom": "Aligner en bas",
@@ -499,6 +505,13 @@
     "recognize": "Lire le texte de chaque zone.",
     "translate": "Convertir le texte source dans la langue cible."
   },
+  "phaseShortDescription": {
+    "restore": "Nettoyer et agrandir.",
+    "detect": "Repérer le texte.",
+    "inpaint": "Reconstruire l’image.",
+    "recognize": "Lire chaque zone.",
+    "translate": "Traduire le texte."
+  },
   "psd": {
     "background": "Arrière-plan",
     "cleanup": "Nettoyage",
@@ -544,7 +557,8 @@
     "remove": "Retirer la référence",
     "workPage": "Page {{number}}",
     "noPair": "Sans paire",
-    "stageOff": "L'étape Transférer reste désactivée jusqu'à la confirmation de l'alignement."
+    "stageOff": "L'étape Transférer reste désactivée jusqu'à la confirmation de l'alignement.",
+    "stageShort": "Désactivée avant alignement."
   },
   "reasoning": {
     "high": "Élevé",
@@ -588,6 +602,9 @@
         "all": "All",
         "allWarnings": "All",
         "masterLabel": "Show or hide the whole group: {{group}}",
+        "search": "Rechercher des étiquettes",
+        "noResults": "Aucune étiquette ne correspond à « {{query}} ».",
+        "none": "Aucun",
         "preview": {
           "title": "Preview",
           "description": "A Script block; it responds to the switches below.",
@@ -627,6 +644,7 @@
         "title": "Barre flottante",
         "description": "Chaque profil garde ses outils et leur ordre. Le sens de lecture dans Réglages → Étapes choisit Occidental ou Oriental par défaut ; Spécialisée se choisit à la main. C'est enregistré dans votre profil, pas dans le projet, et changer de profil ne modifie aucun texte enregistré.",
         "profile": "Profil de la barre",
+        "profileMenu": "Profil de la barre : {{profile}}",
         "profiles": {
           "western": "Occidental",
           "oriental": "Oriental",

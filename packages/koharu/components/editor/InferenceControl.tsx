@@ -29,8 +29,19 @@ import {
   type Stage,
   type TranslatorConfig,
 } from '@koharu/ipc/protocol'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@koharu/ui/components/alert-dialog'
 import { Button } from '@koharu/ui/components/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@koharu/ui/components/popover'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 import { cn } from '@koharu/ui/lib/utils'
 
 type SelectorView = 'root' | 'model' | 'scope' | 'stages' | 'restore' | 'output'
@@ -49,8 +60,32 @@ export function InferenceControl({
   const setStages = useKoharuStore((state) => state.setProcessingStages)
   const jobs = useKoharuStore((state) => state.jobs)
   const selectedPages = useKoharuStore((state) => state.selectedPages)
+  const project = useProject().data
+  const [confirmingOcrOnly, setConfirmingOcrOnly] = useState(false)
   const running = Object.values(jobs).find((job) => job.state === 'running') ?? null
   const unavailable = scope === 'selected-pages' && selectedPages.length === 0
+  // OCR only reads blocks Detection already created. Running it without
+  // Detection over pages that have no blocks yet would finish "done"
+  // having read nothing on those pages, so that run asks first.
+  const scopedPages =
+    scope === 'selected-pages'
+      ? (project?.pages.filter((page) => selectedPages.includes(page.id)) ?? [])
+      : (project?.pages ?? [])
+  const pagesWithoutBlocks = scopedPages.filter((page) => page.texts === 0).length
+  const ocrWithoutDetection =
+    stages.includes('recognize') && !stages.includes('detect') && pagesWithoutBlocks > 0
+  const run = () => {
+    if (ocrWithoutDetection) setConfirmingOcrOnly(true)
+    else onRun(scope, stages)
+  }
+  const runWithDetection = () => {
+    const withDetection = pipelineStages.filter(
+      (stage) => stage === 'detect' || stages.includes(stage),
+    )
+    setStages(withDetection)
+    setConfirmingOcrOnly(false)
+    onRun(scope, withDetection)
+  }
 
   return (
     <div className='flex items-center gap-1'>
@@ -72,11 +107,36 @@ export function InferenceControl({
         )}
         disabled={(disabled || unavailable) && !running}
         aria-label={running ? t('inference.stopProcessing') : t('inference.runProcessing')}
-        onClick={running ? () => send(commands.stopPipeline) : () => onRun(scope, stages)}
+        onClick={running ? () => send(commands.stopPipeline) : run}
       >
         {running ? <Square className='size-3 fill-current' /> : <Play className='size-3' />}
         <span>{running ? t('inference.stop') : t('inference.run')}</span>
       </Button>
+      <AlertDialog open={confirmingOcrOnly} onOpenChange={setConfirmingOcrOnly}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('inference.ocrWithoutDetectionTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('inference.ocrWithoutDetectionDescription', { count: pagesWithoutBlocks })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant='outline'
+              onClick={() => {
+                setConfirmingOcrOnly(false)
+                onRun(scope, stages)
+              }}
+            >
+              {t('inference.ocrWithoutDetectionRunAnyway')}
+            </AlertDialogAction>
+            <AlertDialogAction onClick={runWithDetection}>
+              {t('inference.ocrWithoutDetectionAddDetection')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
@@ -303,13 +363,14 @@ function RuntimeSelector({
 
         {view === 'stages' && (
           <MenuPanel title={t('inference.pipelineStages')} onBack={() => setView('root')}>
-            <div className='grid min-w-0 gap-0.5'>
+            <div className='grid max-h-[70vh] min-w-0 gap-0.5 overflow-x-hidden overflow-y-auto pr-1'>
               {pipelineStages.map((stage) => (
                 <SelectorOption
                   key={stage}
                   value={stage}
                   label={t(`phase.${stage}`)}
-                  detail={t(`phaseDescription.${stage}`)}
+                  detail={t(`phaseShortDescription.${stage}`)}
+                  tooltip={t(`phaseDescription.${stage}`)}
                   selected={stages.includes(stage)}
                   onSelect={toggleStage}
                 />
@@ -317,7 +378,8 @@ function RuntimeSelector({
               <SelectorOption
                 value='transfer'
                 label={t('reference.transfer')}
-                detail={t('reference.stageOff')}
+                detail={t('reference.stageShort')}
+                tooltip={t('reference.stageOff')}
                 selected={false}
                 disabled
                 onSelect={() => undefined}
@@ -388,6 +450,7 @@ function SelectorOption<Value extends string>({
   value,
   label,
   detail,
+  tooltip,
   selected,
   disabled = false,
   onSelect,
@@ -395,25 +458,53 @@ function SelectorOption<Value extends string>({
   value: Value
   label: string
   detail: string
+  tooltip?: string
   selected: boolean
   disabled?: boolean
   onSelect: (value: Value) => void
 }) {
-  return (
+  const option = (
     <Button
       type='button'
       variant='ghost'
+      aria-label={tooltip ? `${label}. ${tooltip}` : undefined}
       aria-pressed={selected}
-      disabled={disabled}
-      className='h-auto min-h-9 justify-start gap-2 rounded-lg px-2 py-1 text-left font-normal hover:bg-primary/10'
-      onClick={() => onSelect(value)}
+      aria-disabled={disabled || undefined}
+      disabled={disabled && !tooltip}
+      className={cn(
+        'h-auto min-h-9 w-full max-w-full min-w-0 justify-start gap-2 rounded-lg px-2 py-1 text-left font-normal whitespace-normal hover:bg-primary/10',
+        selected && 'bg-primary/10 text-foreground',
+        disabled && tooltip && 'cursor-not-allowed opacity-50 hover:bg-transparent',
+      )}
+      onClick={() => {
+        if (!disabled) onSelect(value)
+      }}
     >
       <span className='min-w-0 flex-1'>
-        <span className='block text-[11px]'>{label}</span>
-        <span className='block text-[9px] text-muted-foreground'>{detail}</span>
+        <span className='block text-[11px] leading-tight break-words'>{label}</span>
+        <span className='block text-[9px] leading-tight break-words text-muted-foreground'>
+          {detail}
+        </span>
       </span>
-      {selected && <Check className='size-3.5 shrink-0 text-primary' />}
+      <span
+        aria-hidden='true'
+        className={cn(
+          'grid size-4 shrink-0 place-items-center text-primary opacity-0 transition-opacity',
+          selected && 'opacity-100',
+        )}
+      >
+        <Check className='size-3.5' />
+      </span>
     </Button>
+  )
+  if (!tooltip) return option
+  return (
+    <Tooltip>
+      <TooltipTrigger render={option} />
+      <TooltipContent side='right' align='start' className='max-w-56 text-left leading-snug'>
+        {tooltip}
+      </TooltipContent>
+    </Tooltip>
   )
 }
 

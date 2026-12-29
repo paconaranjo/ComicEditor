@@ -398,32 +398,45 @@ impl Drawing<'_> {
         if self.gpu.lost() {
             bail!("the GPU device was lost");
         }
-        let mut encoder = self
-            .gpu
-            .device
-            .create_command_encoder(&CommandEncoderDescriptor {
-                label: Some("koharu render"),
-            });
-        let State {
-            renderer,
-            resources,
-            ..
-        } = &mut *self.vello;
-        renderer
-            .render(
-                &self.scene,
+        let gpu = self.gpu;
+        // Inside error scopes, as every other allocation here: a render that
+        // runs the GPU out of memory (a two-page spread at fullscreen, with
+        // the models' DirectML sessions also holding VRAM) must fail this
+        // draw, not surface as an uncaptured error that can lose the device.
+        let drawn = gpu.catch(|| {
+            let mut encoder = gpu
+                .device
+                .create_command_encoder(&CommandEncoderDescriptor {
+                    label: Some("koharu render"),
+                });
+            let State {
+                renderer,
                 resources,
-                &mut encoder,
-                RenderTarget {
-                    view: target,
-                    depth_view: None,
-                },
-                &self.bindings,
-                RenderOptions::default(),
-            )
-            .map_err(|error| anyhow!("the GPU couldn't render: {error}"))?;
-        self.gpu.queue.submit([encoder.finish()]);
-        Ok(())
+                ..
+            } = &mut *self.vello;
+            renderer
+                .render(
+                    &self.scene,
+                    resources,
+                    &mut encoder,
+                    RenderTarget {
+                        view: target,
+                        depth_view: None,
+                    },
+                    &self.bindings,
+                    RenderOptions::default(),
+                )
+                .map_err(|error| anyhow!("the GPU couldn't render: {error}"))?;
+            gpu.queue.submit([encoder.finish()]);
+            Ok(())
+        });
+        if drawn.is_err() {
+            // The kept image textures are the easiest VRAM to give back; the
+            // next draw uploads what it still needs. What this drawing bound
+            // stays until it drops.
+            self.vello.textures.retain(|_, _| false);
+        }
+        drawn
     }
 
     /// Fills `glyphs` of `font` at `size` with the current paint and
@@ -484,27 +497,39 @@ impl Drawing<'_> {
             Some(uploaded) => uploaded,
             None => {
                 let gpu = self.gpu;
-                let texture = gpu.catch(|| {
-                    Ok(gpu.device.create_texture_with_data(
-                        &gpu.queue,
-                        &TextureDescriptor {
-                            label: Some("koharu image"),
-                            size: Extent3d {
-                                width: u32::from(pixmap.width()),
-                                height: u32::from(pixmap.height()),
-                                depth_or_array_layers: 1,
+                let upload = |gpu: &Gpu| {
+                    gpu.catch(|| {
+                        Ok(gpu.device.create_texture_with_data(
+                            &gpu.queue,
+                            &TextureDescriptor {
+                                label: Some("koharu image"),
+                                size: Extent3d {
+                                    width: u32::from(pixmap.width()),
+                                    height: u32::from(pixmap.height()),
+                                    depth_or_array_layers: 1,
+                                },
+                                mip_level_count: 1,
+                                sample_count: 1,
+                                dimension: wgpu::TextureDimension::D2,
+                                format: TextureFormat::Rgba8Unorm,
+                                usage: TextureUsages::TEXTURE_BINDING,
+                                view_formats: &[],
                             },
-                            mip_level_count: 1,
-                            sample_count: 1,
-                            dimension: wgpu::TextureDimension::D2,
-                            format: TextureFormat::Rgba8Unorm,
-                            usage: TextureUsages::TEXTURE_BINDING,
-                            view_formats: &[],
-                        },
-                        wgpu::util::TextureDataOrder::LayerMajor,
-                        pixmap.data_as_u8_slice(),
-                    ))
-                })?;
+                            wgpu::util::TextureDataOrder::LayerMajor,
+                            pixmap.data_as_u8_slice(),
+                        ))
+                    })
+                };
+                // Out of memory with a full texture cache: give the kept
+                // textures back and try once more before failing the draw.
+                // A spread's second page is exactly where this bites.
+                let texture = match upload(gpu) {
+                    Ok(texture) => texture,
+                    Err(_) => {
+                        self.vello.textures.retain(|_, _| false);
+                        upload(gpu)?
+                    }
+                };
                 let id = TextureId(self.vello.next_texture);
                 self.vello.next_texture += 1;
                 let view = texture.create_view(&wgpu::TextureViewDescriptor::default());

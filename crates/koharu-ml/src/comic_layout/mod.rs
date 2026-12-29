@@ -85,12 +85,13 @@ pub struct Region {
 }
 
 pub struct ComicLayout {
-    session: Mutex<ort::session::Session>,
-    provider: &'static str,
+    session: Mutex<Option<ort::session::Session>>,
+    provider: Mutex<&'static str>,
+    path: std::path::PathBuf,
 }
 
 impl ComicLayout {
-    pub async fn load() -> Result<Self> {
+    pub async fn load(device: &crate::Device) -> Result<Self> {
         let [path] = REPOSITORY
             .resolve([FILE])
             .await
@@ -104,18 +105,19 @@ impl ComicLayout {
                 verified(&path, SHA256)?,
                 "the western layout model doesn't match its pinned SHA-256"
             );
-            return Self::open(&path);
+            return Self::open(&path, device);
         }
-        Self::open(&path)
+        Self::open(&path, device)
     }
 
-    fn open(path: &std::path::Path) -> Result<Self> {
+    fn open(path: &std::path::Path, device: &crate::Device) -> Result<Self> {
         crate::western_ocr::init_runtime()?;
-        let (session, provider) =
-            crate::restore::session(path).context("couldn't load the western layout model")?;
+        let (session, provider) = crate::restore::session_on(path, device)
+            .context("couldn't load the western layout model")?;
         Ok(Self {
-            session: Mutex::new(session),
-            provider,
+            session: Mutex::new(Some(session)),
+            provider: Mutex::new(provider),
+            path: path.to_path_buf(),
         })
     }
 
@@ -123,7 +125,7 @@ impl ComicLayout {
     /// Windows GPU, `CoreML` on macOS, `CPU` otherwise.
     #[must_use]
     pub fn provider(&self) -> &'static str {
-        self.provider
+        self.provider.lock().map_or("CPU", |provider| *provider)
     }
 
     /// The regions on `image`, best score first. The page is resized
@@ -150,13 +152,55 @@ impl ComicLayout {
                     (f32::from(pixel[channel]) / 255.0 - mean[channel]) / std[channel];
             }
         }
-        let tensor =
-            ort::value::Tensor::from_array(([1usize, 3, side, side], input.into_boxed_slice()))
-                .map_err(|error| anyhow::anyhow!("{error}"))?;
+        match self.run(&input, image.width(), image.height()) {
+            Ok(regions) => Ok(regions),
+            Err(error) if self.provider() != "CPU" => {
+                eprintln!(
+                    "western layout: {} failed ({error:#}); running on CPU",
+                    self.provider()
+                );
+                self.fall_back_to_cpu()?;
+                self.run(&input, image.width(), image.height())
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Drops the failed GPU session before loading the CPU one, so
+    /// both working sets never coexist on a machine that just ran
+    /// out of memory; the lock is held throughout, so no inference
+    /// can observe the empty slot.
+    fn fall_back_to_cpu(&self) -> Result<()> {
         let mut session = self
             .session
             .lock()
             .map_err(|_| anyhow::anyhow!("western layout session lock poisoned"))?;
+        drop(session.take());
+        *self
+            .provider
+            .lock()
+            .map_err(|_| anyhow::anyhow!("western layout provider lock poisoned"))? = "CPU";
+        *session = Some(
+            crate::restore::cpu_session(&self.path)
+                .context("couldn't load the western layout model on CPU")?,
+        );
+        Ok(())
+    }
+
+    fn run(&self, input: &[f32], width: u32, height: u32) -> Result<Vec<Region>> {
+        let side = RESOLUTION as usize;
+        let tensor = ort::value::Tensor::from_array((
+            [1usize, 3, side, side],
+            input.to_vec().into_boxed_slice(),
+        ))
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+        let mut guard = self
+            .session
+            .lock()
+            .map_err(|_| anyhow::anyhow!("western layout session lock poisoned"))?;
+        let session = guard
+            .as_mut()
+            .ok_or_else(|| anyhow::anyhow!("the western layout model has no session"))?;
         let outputs = session
             .run(ort::inputs![tensor])
             .map_err(|error| anyhow::anyhow!("{error}"))?;
@@ -176,14 +220,7 @@ impl ComicLayout {
                 && **masks_shape == [1, QUERIES as i64, MASK as i64, MASK as i64],
             "unexpected western layout output shapes {boxes_shape:?} {labels_shape:?} {masks_shape:?}"
         );
-        Ok(regions(
-            boxes,
-            labels,
-            masks,
-            image.width(),
-            image.height(),
-            THRESHOLD,
-        ))
+        Ok(regions(boxes, labels, masks, width, height, THRESHOLD))
     }
 }
 

@@ -16,6 +16,8 @@ export function KoharuApp() {
   const selectPages = useKoharuStore((state) => state.selectPages)
   const selectLayers = useKoharuStore((state) => state.selectLayers)
   const settingsOpen = useKoharuStore((state) => state.settingsOpen)
+  const reading = useKoharuStore((state) => state.reading)
+  const readerFullscreen = useKoharuStore((state) => state.readerFullscreen)
   const activePage = project?.page
   const editorOpen = project && !settingsOpen
 
@@ -32,7 +34,7 @@ export function KoharuApp() {
         editorOpen ? 'bg-transparent' : 'bg-[var(--surface-titlebar)]',
       )}
     >
-      <TitleBar />
+      {!(reading && readerFullscreen && !settingsOpen) && <TitleBar />}
       {settingsOpen ? <SettingsPage /> : project ? <Editor /> : <StartView />}
     </div>
   )

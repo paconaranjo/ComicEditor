@@ -15,7 +15,75 @@ use crate::app::App;
 #[tauri::command]
 #[specta::specta]
 pub fn run_pipeline(app: State<'_, Arc<App>>, target: Target, stages: Vec<Stage>) -> Result<RunId> {
-    Ok(app.process(target, stages.into_iter().collect(), None)?)
+    let sanitized: BTreeSet<Stage> = stages.iter().copied().collect();
+    let (target_kind, target_count) = match &target {
+        Target::Project => ("project", 0),
+        Target::Pages(pages) => ("pages", pages.len()),
+        Target::Blocks(blocks) => ("blocks", blocks.len()),
+        Target::Area { .. } => ("area", 1),
+    };
+    tracing::info!(
+        received = ?stages,
+        sanitized = ?sanitized,
+        target = target_kind,
+        target_count,
+        "etapas: selección recibida para ejecutar"
+    );
+    Ok(app.process(target, sanitized, None)?)
+}
+
+/// Writes a stage selection to the session log: the saved or chosen
+/// names as they arrived and the sanitized selection actually kept.
+/// Unknown saved values are counted, never copied into the log.
+#[tauri::command]
+#[specta::specta]
+pub fn log_stage_selection(source: String, saved: Vec<String>, sanitized: Vec<Stage>) {
+    let source = match source.as_str() {
+        "saved" | "changed" => source.as_str(),
+        _ => "unknown",
+    };
+    let (saved, unknown) = known_stage_names(&saved);
+    let sanitized: BTreeSet<Stage> = sanitized.into_iter().collect();
+    tracing::info!(
+        source,
+        saved = ?saved,
+        unknown,
+        sanitized = ?sanitized,
+        "etapas: selección guardada/elegida y saneada"
+    );
+}
+
+/// The known stage names in `saved`, in the order they arrived, and how
+/// many values were not stage names at all.
+fn known_stage_names(saved: &[String]) -> (Vec<&'static str>, usize) {
+    let mut known = Vec::new();
+    let mut unknown = 0;
+    for value in saved {
+        match value.as_str() {
+            "restore" => known.push("restore"),
+            "detect" => known.push("detect"),
+            "recognize" => known.push("recognize"),
+            "inpaint" => known.push("inpaint"),
+            "translate" => known.push("translate"),
+            _ => unknown += 1,
+        }
+    }
+    (known, unknown)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::known_stage_names;
+
+    #[test]
+    fn unknown_saved_values_are_counted_not_logged() {
+        let saved = vec![
+            "recognize".to_owned(),
+            "private-value".to_owned(),
+            "detect".to_owned(),
+        ];
+        assert_eq!(known_stage_names(&saved), (vec!["recognize", "detect"], 1));
+    }
 }
 
 /// Fills the area the marquee, the lasso, and the magic wand marked with

@@ -4,21 +4,32 @@ import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
 import { defaultRangeExtractor, observeElementRect, useVirtualizer } from '@tanstack/react-virtual'
 import {
   BookOpen,
+  BookmarkPlus,
   Brain,
   Check,
+  CircleHelp,
   ChevronDown,
   Eraser,
   Eye,
   Languages,
-  Plus,
+  LoaderCircle,
   ScanEye,
+  Scale,
   ScanText,
   Search,
   Trash2,
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CommitTextarea } from '@/components/controls/CommitTextarea'
@@ -85,11 +96,40 @@ export function StoryPanel() {
   const [reviewing, setReviewing] = useState<LayerId | null>(null)
   const [collapsed, setCollapsed] = useState<ReadonlySet<PageId>>(new Set())
   const focusedIndex = pages.findIndex((page) => page.id === focused)
+  // While a status filter is on, every page's visible count is read so a
+  // page the filter empties estimates at zero even while it is off-screen;
+  // otherwise its last measured height would reserve a phantom gap.
+  const filteredCounts = useQueries({
+    queries: pages.map((page) => ({ ...pageStoryQuery(page.id), enabled: filter !== null })),
+    combine: (results) =>
+      results.map((result) => {
+        if (!filter || !result.data) return null
+        return result.data.story.filter((id) => {
+          const placed = findLayer(result.data.page.layers, id)
+          return (
+            placed &&
+            isBlockLayer(placed.layer) &&
+            blockStatus(placed.layer, isLockedLayer(placed)) === filter
+          )
+        }).length
+      }),
+  })
   const virtualizer = useVirtualizer({
     count: pages.length,
     getScrollElement: () => list.current,
     getItemKey: (index) => pages[index]?.id ?? index,
-    estimateSize: () => 160,
+    // A heading and its no-text line, or roughly a block apiece before a
+    // page's own height is measured: empty pages no longer reserve a
+    // block-sized gap that later pages have to jump over.
+    estimateSize: (index) => {
+      if (filter) {
+        const visible = filteredCounts[index]
+        if (visible === 0) return 0
+        if (visible !== null && visible !== undefined) return 64 + visible * 124
+        return 64
+      }
+      return 64 + (pages[index]?.texts ?? 0) * 124
+    },
     overscan: 2,
     rangeExtractor: (range) => {
       const indexes = defaultRangeExtractor(range)
@@ -103,6 +143,14 @@ export function StoryPanel() {
         callback({ width: rect.width || 280, height: rect.height || 600 }),
       ),
   })
+
+  // Changing the filter changes every page's height, including pages the
+  // virtual list has not mounted; drop the measured cache so off-screen
+  // pages fall back to the filtered estimate instead of their old height.
+  const filteredKey = filteredCounts.join(',')
+  useLayoutEffect(() => {
+    virtualizer.measure()
+  }, [filter, filteredKey, virtualizer])
 
   const shownIndex = pages.findIndex((page) => page.id === shown)
   useEffect(() => {
@@ -346,6 +394,8 @@ export function StoryPanel() {
             return (
               <div
                 key={item.key}
+                ref={virtualizer.measureElement}
+                data-index={item.index}
                 className='absolute top-0 left-0 w-full'
                 style={{ transform: `translateY(${item.start}px)` }}
                 onFocus={() => setFocused(page.id)}
@@ -374,7 +424,6 @@ export function StoryPanel() {
                       return next
                     })
                   }
-                  measure={virtualizer.measureElement}
                 />
               </div>
             )
@@ -621,7 +670,6 @@ function StoryPage({
   shown,
   collapsed,
   onToggleCollapsed,
-  measure,
 }: {
   reviewing: LayerId | null
   onReview: (id: LayerId | null) => void
@@ -634,7 +682,6 @@ function StoryPage({
   shown: boolean
   collapsed: boolean
   onToggleCollapsed: () => void
-  measure: (node: Element | null) => void
 }) {
   const { t } = useTranslation()
   const data = usePageStory(page).data
@@ -688,19 +735,18 @@ function StoryPage({
     total: blocks.length,
   }
 
-  // Measured once its texts are in, so their height is the page's first measurement, which the
-  // list makes up for above the fold whichever way it scrolls; a page measured again as it grows
-  // isn't while scrolling up, and would push the list down. A page the filter empties collapses
-  // to nothing, heading included, so only pages holding the state remain.
+  // The virtual list measures the page's wrapper, heading and blocks
+  // together, so the next page starts below all of them. The heading is
+  // not sticky inside that absolutely positioned wrapper: a sticky heading
+  // could ride over the following page's blocks and cover their fields.
+  // A page the filter empties collapses to nothing, heading included, so
+  // only pages holding the state remain.
   if (filter && data && visible.length === 0) {
-    return <section ref={measure} data-index={number - 1} className='h-0 overflow-hidden' />
+    return <section className='h-0 overflow-hidden' />
   }
   return (
-    <section ref={data ? measure : undefined} data-index={number - 1} className='pb-2'>
-      <h3
-        data-shown={shown}
-        className='sticky top-0 z-10 flex items-center bg-[var(--surface-panel)] pt-1.5'
-      >
+    <section className='pb-2'>
+      <h3 data-shown={shown} className='flex items-center pt-1.5'>
         <Button
           type='button'
           variant='ghost'
@@ -1283,46 +1329,35 @@ function StoryText({
               </Button>
             </div>
           ))}
-          <div className='mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'>
-            <Button
-              type='button'
-              variant='ghost'
-              size='xs'
+          <div className='mt-1.5 hidden flex-wrap items-center gap-0.5 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'>
+            <BlockAction
+              label={t(layer.approved ? 'story.review.approved' : 'story.review.approve')}
+              pressed={Boolean(layer.approved)}
+              disabled={locked || !translation.trim()}
               className={cn(
-                'h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-foreground',
                 layer.approved &&
                   'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 hover:text-emerald-700 dark:text-emerald-300 dark:hover:text-emerald-300',
               )}
-              aria-pressed={Boolean(layer.approved)}
-              disabled={locked || !translation.trim()}
               onClick={() => send(setApproved, layer.id, !layer.approved)}
             >
-              <Check className='size-3' />
-              {t(layer.approved ? 'story.review.approved' : 'story.review.approve')}
-            </Button>
-            <Button
-              type='button'
-              variant='ghost'
-              size='xs'
+              <Check className='size-3.5' />
+            </BlockAction>
+            <BlockAction
+              label={t(
+                layer.doubtful ? 'story.review.unmarkDoubtful' : 'story.review.markDoubtful',
+              )}
+              pressed={Boolean(layer.doubtful)}
+              disabled={locked}
               className={cn(
-                'h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-foreground',
                 layer.doubtful &&
                   'bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 hover:text-amber-700 dark:text-amber-300 dark:hover:text-amber-300',
               )}
-              aria-pressed={Boolean(layer.doubtful)}
-              disabled={locked}
-              title={t(
-                layer.doubtful ? 'story.review.unmarkDoubtful' : 'story.review.markDoubtful',
-              )}
               onClick={() => send(setDoubtful, layer.id, !layer.doubtful)}
             >
-              {t('story.status.doubtful')}
-            </Button>
-            <Button
-              type='button'
-              variant='ghost'
-              size='xs'
-              className='h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-primary'
+              <CircleHelp className='size-3.5' />
+            </BlockAction>
+            <BlockAction
+              label={t('story.review.keepAlternative')}
               disabled={
                 locked || !translation.trim() || (layer.alternatives ?? []).includes(translation)
               }
@@ -1330,23 +1365,15 @@ function StoryText({
                 send(setAlternatives, layer.id, [...(layer.alternatives ?? []), translation])
               }
             >
-              <Plus className='size-3' />
-              {t('story.review.keepAlternative')}
-            </Button>
-            <Button
-              type='button'
-              variant='ghost'
-              size='xs'
-              className='h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-primary'
-              aria-label={t(
-                contrastField === 'source'
-                  ? 'story.contrast.buttonSource'
-                  : 'story.contrast.buttonTranslation',
-              )}
-              title={t(
-                contrastField === 'source'
-                  ? 'story.contrast.buttonSource'
-                  : 'story.contrast.buttonTranslation',
+              <BookmarkPlus className='size-3.5' />
+            </BlockAction>
+            <BlockAction
+              label={t(
+                contrastRun.isPending
+                  ? 'story.contrast.checking'
+                  : contrastField === 'source'
+                    ? 'story.contrast.buttonSource'
+                    : 'story.contrast.buttonTranslation',
               )}
               disabled={locked || contrastRun.isPending}
               onClick={() =>
@@ -1356,22 +1383,42 @@ function StoryText({
                 })
               }
             >
-              {t(contrastRun.isPending ? 'story.contrast.checking' : 'story.contrast.button')}
-            </Button>
+              {contrastRun.isPending ? (
+                <LoaderCircle className='size-3.5 animate-spin' />
+              ) : (
+                <Scale className='size-3.5' />
+              )}
+            </BlockAction>
             {issues
               .filter((issue) => !hiddenLabels.includes(`issue.${issue}`))
-              .map((issue) => (
-                <button
-                  key={issue}
-                  type='button'
-                  title={t('story.search.title')}
-                  className='inline-flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-medium text-amber-700 hover:bg-amber-500/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-amber-300'
-                  onClick={() => onIssue(plainText(layer.source))}
-                >
-                  <TriangleAlert className='size-3' />
-                  {t(`story.review.issue.${issue}`)}
-                </button>
-              ))}
+              .map((issue) => {
+                // The three sentence-long warnings show their short name;
+                // the full sentence lives in the tooltip, never cut off.
+                const long =
+                  issue === 'longTranslation' ||
+                  issue === 'numberMismatch' ||
+                  issue === 'punctuation'
+                const full = t(`story.review.issue.${issue}`)
+                const shown = long ? t(`settings.appearance.labels.descriptions.${issue}`) : full
+                return (
+                  <Tooltip key={issue}>
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type='button'
+                          aria-label={full}
+                          className='inline-flex min-h-6 max-w-full min-w-0 items-center gap-1 rounded-full px-2 py-0.5 text-left text-[10px] leading-tight font-medium whitespace-normal text-amber-700 hover:bg-amber-500/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-amber-300'
+                          onClick={() => onIssue(plainText(layer.source))}
+                        />
+                      }
+                    >
+                      <TriangleAlert className='size-3 shrink-0' />
+                      <span className='min-w-0 wrap-anywhere'>{shown}</span>
+                    </TooltipTrigger>
+                    <TooltipContent className='max-w-64'>{full}</TooltipContent>
+                  </Tooltip>
+                )
+              })}
           </div>
         </>
       ) : (
@@ -1386,6 +1433,49 @@ function StoryText({
         />
       )}
     </div>
+  )
+}
+
+/** A block review action as one quiet icon; its name lives in the tooltip
+ * and accessible label instead of taking room beside the text. */
+function BlockAction({
+  label,
+  pressed,
+  disabled,
+  className,
+  onClick,
+  children,
+}: {
+  label: string
+  pressed?: boolean
+  disabled?: boolean
+  className?: string
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-xs'
+            aria-label={label}
+            aria-pressed={pressed}
+            disabled={disabled}
+            className={cn(
+              'size-6 rounded-full text-muted-foreground hover:bg-primary/10 hover:text-foreground',
+              className,
+            )}
+            onClick={onClick}
+          />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side='top'>{label}</TooltipContent>
+    </Tooltip>
   )
 }
 

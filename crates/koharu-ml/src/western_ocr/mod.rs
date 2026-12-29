@@ -171,6 +171,11 @@ impl WesternOcr {
             .map_err(|error| anyhow::anyhow!("{error}"))?;
         ensure!(shape.len() == 3, "PP-OCRv5 output shape {shape:?}");
         let (steps, classes) = (shape[1] as usize, shape[2] as usize);
+        ensure!(
+            classes == self.dictionary.len() + 1,
+            "PP-OCRv5 emits {classes} classes for a {}-entry dictionary",
+            self.dictionary.len()
+        );
         Ok(ctc_decode(data, steps, classes, &self.dictionary))
     }
 }

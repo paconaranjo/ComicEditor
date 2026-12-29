@@ -3,6 +3,7 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ArrowLeftRight, BookOpen, Maximize, Minimize } from 'lucide-react'
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -24,6 +25,7 @@ import {
   type ReaderPages,
 } from '@/lib/reader'
 import { pressesSpace } from '@/lib/shortcuts'
+import { useKoharuStore } from '@/lib/store'
 import { commands, type FacingPage, type PageId, type PageSide } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import { cn } from '@koharu/ui/lib/utils'
@@ -196,45 +198,123 @@ export function Reader() {
   }
 
   const [fullscreen, setFullscreen] = useState(false)
+  const setReaderFullscreen = useKoharuStore((state) => state.setReaderFullscreen)
   const enteredFullscreen = useRef(false)
+  const fullscreenRef = useRef(false)
+  // The presentation is on although the window never entered fullscreen: a
+  // resize that is not a native fullscreen change must not turn it off.
+  const presentationOnly = useRef(false)
+  const applyFullscreen = useCallback(
+    (value: boolean) => {
+      fullscreenRef.current = value
+      setFullscreen(value)
+      setReaderFullscreen(value)
+    },
+    [setReaderFullscreen],
+  )
   useEffect(() => {
     let disposed = false
+    let unlisten: (() => void) | undefined
     const synchronize = () => {
       void getCurrentWindow()
         .isFullscreen()
         .then((value) => {
-          if (!disposed) setFullscreen(value || Boolean(document.fullscreenElement))
+          if (disposed) return
+          const actual = value || Boolean(document.fullscreenElement)
+          // A native F11 the page never sees still resizes the window; follow it, and
+          // remember that Leer owns the presentation so leaving Leer leaves it too.
+          if (actual && !fullscreenRef.current) enteredFullscreen.current = true
+          if (actual) presentationOnly.current = false
+          if (!actual && presentationOnly.current) return
+          if (!actual) enteredFullscreen.current = false
+          applyFullscreen(actual)
         })
         .catch(() => {
-          if (!disposed) setFullscreen(Boolean(document.fullscreenElement))
+          if (!disposed && !presentationOnly.current) {
+            applyFullscreen(Boolean(document.fullscreenElement))
+          }
         })
     }
     synchronize()
     document.addEventListener('fullscreenchange', synchronize)
+    // The CEF runtime toggles fullscreen itself for F11; that arrives here as a resize,
+    // not as a DOM fullscreen change.
+    void getCurrentWindow()
+      .onResized(synchronize)
+      .then((stop) => {
+        if (disposed) void Promise.resolve(stop()).catch(() => undefined)
+        else unlisten = stop
+      })
+      .catch(() => undefined)
     return () => {
       disposed = true
       document.removeEventListener('fullscreenchange', synchronize)
+      if (unlisten) void Promise.resolve(unlisten()).catch(() => undefined)
       // Leaving the reader leaves fullscreen with it, so the editor is never trapped in it.
+      setReaderFullscreen(false)
       if (enteredFullscreen.current) {
         enteredFullscreen.current = false
+        // The native request can resolve without changing the window while
+        // HTML fullscreen is the one actually holding it; leave both, so
+        // exiting Leer never leaves the editor in fullscreen.
         void getCurrentWindow()
           .setFullscreen(false)
-          .catch(() => document.exitFullscreen().catch(() => undefined))
+          .catch(() => undefined)
+        if (document.fullscreenElement) {
+          void document.exitFullscreen().catch(() => undefined)
+        }
       }
     }
-  }, [])
+  }, [applyFullscreen, setReaderFullscreen])
   const toggleFullscreen = async () => {
-    const next = !fullscreen
+    const next = !fullscreenRef.current
+    const reached = async () => {
+      // setFullscreen resolves once the request is queued on some runtimes; verify the
+      // window really changed instead of trusting the promise, or a no-op request leaves
+      // the button looking dead and the state claiming fullscreen it never entered.
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const actual =
+          (await getCurrentWindow()
+            .isFullscreen()
+            .catch(() => false)) || Boolean(document.fullscreenElement)
+        if (actual === next) return true
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+      return false
+    }
+    let done = false
     try {
       await getCurrentWindow().setFullscreen(next)
+      done = await reached()
     } catch {
-      if (next) await document.documentElement.requestFullscreen()
-      else await document.exitFullscreen()
+      done = false
     }
+    if (!done) {
+      try {
+        if (next) await document.documentElement.requestFullscreen()
+        else if (document.fullscreenElement) await document.exitFullscreen()
+        done = await reached()
+      } catch {
+        done = false
+      }
+    }
+    // Even if the native window refuses fullscreen, Leer still takes the whole window:
+    // the app chrome hides (readerFullscreen) so the button visibly does its job, and
+    // Esc/the button bring it back. Only claim the presentation, never a native state
+    // the window did not reach.
     enteredFullscreen.current = next
-    setFullscreen(next)
+    presentationOnly.current = next && !done
+    applyFullscreen(next)
+    if (!done && !next) {
+      // Exiting a presentation the window never entered needs no native call; the
+      // chrome returning above is the whole exit.
+      enteredFullscreen.current = false
+    }
   }
-  useHotkeys('f11', () => void toggleFullscreen(), { preventDefault: true })
+  // No F11 hotkey here: the CEF runtime already toggles the native window for F11, and
+  // handling it again in the page would toggle it straight back. The resize listener
+  // above follows that change. Esc only leaves a presentation Leer entered itself;
+  // native/HTML fullscreen exits on Esc before the page sees it.
   useHotkeys('esc', () => void toggleFullscreen(), { preventDefault: true, enabled: fullscreen })
 
   // The page indicator stays out of the page's way until the pointer comes near the bottom.
@@ -275,7 +355,11 @@ export function Reader() {
         <div
           className={cn(
             'flex items-center gap-2 rounded-full border border-border/60 bg-[var(--surface-panel)]/90 px-3 py-1 text-[10px] text-muted-foreground shadow-sm backdrop-blur',
-            indicating && 'pointer-events-auto',
+            // Hidden controls must not swallow page-turn clicks; they take
+            // the pointer only while shown or keyboard-focused.
+            indicating
+              ? 'pointer-events-auto'
+              : 'pointer-events-none focus-within:pointer-events-auto',
           )}
         >
           <span className='tabular-nums'>

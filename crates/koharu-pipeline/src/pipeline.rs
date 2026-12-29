@@ -67,6 +67,12 @@ impl Pipeline {
         let project = session.lock().project();
         let plan = Plan::new(&project, &request.target, &request.stages)?;
         let id = RunId(self.0.next.fetch_add(1, Ordering::Relaxed));
+        tracing::info!(
+            run = id.0,
+            pages = plan.pages(),
+            stages = ?request.stages,
+            "etapas: ejecución encolada"
+        );
         // Told before the scheduler can tell anything of the run.
         self.0.events.send(Event::Queued {
             run: id,

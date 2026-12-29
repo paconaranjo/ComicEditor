@@ -57,6 +57,27 @@ pub(crate) struct Member {
 }
 
 impl Member {
+    /// The page's number in the project, from 1, as the interface names
+    /// it; its place in the run when the page is already gone.
+    pub(crate) fn page_number(&self) -> usize {
+        self.session
+            .lock()
+            .project()
+            .pages()
+            .position(|page| page.id == self.page)
+            .map_or(self.index + 1, |at| at + 1)
+    }
+
+    /// How many text blocks the page holds now, locked or not: the
+    /// count a stage's log compares before and after.
+    pub(crate) fn block_count(&self) -> usize {
+        self.session
+            .lock()
+            .project()
+            .blocks(self.page)
+            .map_or(0, |blocks| blocks.len())
+    }
+
     /// The page's picture as stages read it: the restored base layer when
     /// one is showing, else the scan. Restoration reads `original` instead,
     /// so running it again starts from the untouched picture.
@@ -365,6 +386,31 @@ pub(crate) struct Inputs {
 /// Runs `task`'s stage; a stopped run's end isn't a failure.
 pub(crate) async fn run(task: Task, inputs: Inputs) -> anyhow::Result<()> {
     let config = &inputs.config;
+    // Counts only: which stage ran on which page, and the blocks it
+    // found and left. No wording, names, or identifiers reach the log.
+    let before: Vec<(u64, usize, usize, usize)> = task
+        .members
+        .iter()
+        .map(|member| {
+            (
+                member.run.0,
+                member.page_number(),
+                member.index + 1,
+                member.block_count(),
+            )
+        })
+        .collect();
+    for &(run, page, run_page, blocks) in &before {
+        tracing::info!(
+            run,
+            stage = %task.stage,
+            page,
+            run_page,
+            blocks_before = blocks,
+            "etapas: etapa ejecutada en página (inicio)"
+        );
+    }
+    let started = Instant::now();
     let result = match task.stage {
         Stage::Restore => restore::restore(&task, config).await,
         Stage::Detect => detect::detect(&task, config).await,
@@ -377,6 +423,21 @@ pub(crate) async fn run(task: Task, inputs: Inputs) -> anyhow::Result<()> {
             translate::translate(&task, config, conversation).await
         }
     };
+    let stopped = matches!(&result, Err(error) if error.is::<Stopped>());
+    for (member, &(run, page, run_page, blocks_before)) in task.members.iter().zip(&before) {
+        tracing::info!(
+            run,
+            stage = %task.stage,
+            page,
+            run_page,
+            blocks_before,
+            blocks_after = member.block_count(),
+            ok = result.is_ok() || stopped,
+            stopped,
+            elapsed_ms = started.elapsed().as_millis(),
+            "etapas: etapa ejecutada en página (fin)"
+        );
+    }
     match result {
         Err(error) if error.is::<Stopped>() => Ok(()),
         result => result,

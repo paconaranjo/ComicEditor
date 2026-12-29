@@ -16,6 +16,8 @@ mod processor;
 mod rooms;
 mod suppress;
 
+use std::time::Instant;
+
 use anyhow::{Context, Result};
 use image::{DynamicImage, RgbImage};
 use koharu_runtime::{Library, Repository, Turn};
@@ -70,6 +72,7 @@ pub struct Options {
 #[derive(Debug)]
 pub struct KoharuLayoutHighres {
     device: Device,
+    provider: &'static str,
     model: Model,
     processor: ImageProcessor,
     thresholds: Thresholds,
@@ -77,6 +80,8 @@ pub struct KoharuLayoutHighres {
 
 impl KoharuLayoutHighres {
     pub async fn load(device: &crate::Device) -> Result<Self> {
+        let started = Instant::now();
+        let provider = crate::torch::provider(device);
         let (device, kind) = crate::torch::device(device);
         let [config, weights] = REPOSITORY
             .resolve(["config.json", "model.safetensors"])
@@ -88,8 +93,14 @@ impl KoharuLayoutHighres {
         let _turn = Turn::take(Library::Torch);
         let mut model = Model::new(device, kind)?;
         model.load(&weights)?;
+        tracing::info!(
+            provider,
+            elapsed_ms = started.elapsed().as_millis(),
+            "detección: Layout Oriental cargado"
+        );
         Ok(Self {
             device,
+            provider,
             model,
             processor,
             thresholds: Thresholds {
@@ -98,6 +109,18 @@ impl KoharuLayoutHighres {
                 ..config.recommended_thresholds
             },
         })
+    }
+
+    /// What the network computes on, for Actividad and the log.
+    #[must_use]
+    pub fn provider(&self) -> &'static str {
+        self.provider
+    }
+
+    /// The square side the page is letterboxed to before inference.
+    #[must_use]
+    pub fn resolution(&self) -> i64 {
+        self.processor.resolution()
     }
 
     /// What the network finds on the page, one detection to an object, for
@@ -109,12 +132,34 @@ impl KoharuLayoutHighres {
             bubble: options.bubble.unwrap_or(self.thresholds.bubble),
             panel: options.panel.unwrap_or(self.thresholds.panel),
         };
+        let started = Instant::now();
+        let mut timings = (0u128, 0u128, 0u128);
         let mut detections = crate::torch::inference(|| {
+            let at = Instant::now();
             let pixel_values = self.processor.preprocess(image, self.device)?;
+            timings.0 = at.elapsed().as_millis();
+            let at = Instant::now();
             let output = self.model.forward(&pixel_values)?;
-            self.processor
-                .postprocess(&output, image.width(), image.height(), thresholds)
+            timings.1 = at.elapsed().as_millis();
+            let at = Instant::now();
+            let detections =
+                self.processor
+                    .postprocess(&output, image.width(), image.height(), thresholds)?;
+            timings.2 = at.elapsed().as_millis();
+            Ok::<_, anyhow::Error>(detections)
         })?;
+        tracing::info!(
+            provider = self.provider,
+            resolution = self.processor.resolution(),
+            page_width = image.width(),
+            page_height = image.height(),
+            preprocess_ms = timings.0,
+            forward_ms = timings.1,
+            postprocess_ms = timings.2,
+            elapsed_ms = started.elapsed().as_millis(),
+            detections = detections.len(),
+            "detección: Layout Oriental inferido"
+        );
         suppress::suppress(&mut detections);
         Ok(Detected(detections, options.reading_order))
     }

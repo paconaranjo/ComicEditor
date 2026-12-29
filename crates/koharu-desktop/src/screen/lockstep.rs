@@ -66,6 +66,9 @@ impl Lockstep {
             } else if let Some(canvas) = canvas {
                 if let Err(error) = canvas.draw() {
                     tracing::error!("failed to draw the canvas: {error:#}");
+                    // Nothing stale or half-rendered shows in its place.
+                    self.shown = None;
+                    return None;
                 }
                 self.shown = canvas.texture().map(|texture| {
                     let size = (f64::from(texture.width()), f64::from(texture.height()));
