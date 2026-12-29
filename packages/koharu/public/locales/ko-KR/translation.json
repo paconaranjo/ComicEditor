@@ -602,6 +602,9 @@
         "all": "All",
         "allWarnings": "All",
         "masterLabel": "Show or hide the whole group: {{group}}",
+        "search": "Search labels",
+        "noResults": "No labels match “{{query}}”.",
+        "none": "None",
         "preview": {
           "title": "Preview",
           "description": "A Script block; it responds to the switches below.",
@@ -641,6 +644,7 @@
         "title": "Floating bar",
         "description": "Each profile keeps its own tools in its own order. The reading order in Settings → Stages picks Western or Oriental by default; Specialized is chosen by hand. It is saved in your profile, not the project, and changing profile changes no saved text.",
         "profile": "Bar profile",
+        "profileMenu": "Bar profile: {{profile}}",
         "profiles": {
           "western": "Western",
           "oriental": "Oriental",

@@ -602,6 +602,9 @@
         "all": "All",
         "allWarnings": "All",
         "masterLabel": "Show or hide the whole group: {{group}}",
+        "search": "Rechercher des étiquettes",
+        "noResults": "Aucune étiquette ne correspond à « {{query}} ».",
+        "none": "Aucun",
         "preview": {
           "title": "Preview",
           "description": "A Script block; it responds to the switches below.",
@@ -641,6 +644,7 @@
         "title": "Barre flottante",
         "description": "Chaque profil garde ses outils et leur ordre. Le sens de lecture dans Réglages → Étapes choisit Occidental ou Oriental par défaut ; Spécialisée se choisit à la main. C'est enregistré dans votre profil, pas dans le projet, et changer de profil ne modifie aucun texte enregistré.",
         "profile": "Profil de la barre",
+        "profileMenu": "Profil de la barre : {{profile}}",
         "profiles": {
           "western": "Occidental",
           "oriental": "Oriental",

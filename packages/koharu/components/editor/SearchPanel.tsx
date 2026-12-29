@@ -35,6 +35,7 @@ import { languageName } from '@/lib/translation'
 import type { PageId, PageSummary } from '@koharu/ipc/protocol'
 import { commands } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 
 /** What a consistency warning in the list asks the search to look for. */
 export interface SearchSeed {
@@ -439,20 +440,36 @@ export function SearchPanel({
                   <span className='font-semibold text-primary tabular-nums'>
                     {issue.entry.label}
                   </span>
-                  <span className='text-amber-700 dark:text-amber-300'>{issue.word}</span>
+                  <Tooltip>
+                    <TooltipTrigger
+                      aria-label={issue.word}
+                      className='min-w-0 rounded-sm text-left wrap-anywhere text-amber-700 outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-300'
+                    >
+                      {issue.word}
+                    </TooltipTrigger>
+                    <TooltipContent className='max-w-64 wrap-anywhere'>{issue.word}</TooltipContent>
+                  </Tooltip>
                   <span aria-hidden>→</span>
                   {issue.suggestions.map((suggestion) => (
-                    <Button
-                      key={suggestion}
-                      type='button'
-                      variant='outline'
-                      size='xs'
-                      className='h-5 px-1.5 text-[10px]'
-                      title={t('story.search.apply')}
-                      onClick={() => applySuggestion(issue, suggestion)}
-                    >
-                      {suggestion}
-                    </Button>
+                    <Tooltip key={suggestion}>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='xs'
+                            className='min-h-5 max-w-full min-w-0 px-1.5 py-0.5 text-[10px] whitespace-normal'
+                            aria-label={`${t('story.search.apply')}: ${suggestion}`}
+                            onClick={() => applySuggestion(issue, suggestion)}
+                          />
+                        }
+                      >
+                        <span className='min-w-0 wrap-anywhere'>{suggestion}</span>
+                      </TooltipTrigger>
+                      <TooltipContent className='max-w-64 wrap-anywhere'>
+                        {t('story.search.apply')}: {suggestion}
+                      </TooltipContent>
+                    </Tooltip>
                   ))}
                 </div>
               ))}

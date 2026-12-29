@@ -602,6 +602,9 @@
         "all": "Todas",
         "allWarnings": "Todos",
         "masterLabel": "Mostrar u ocultar el grupo entero: {{group}}",
+        "search": "Buscar etiquetas",
+        "noResults": "Ninguna etiqueta coincide con «{{query}}».",
+        "none": "Ninguno",
         "preview": {
           "title": "Vista previa",
           "description": "Un bloque del Guion; responde a los interruptores de abajo.",
@@ -641,6 +644,7 @@
         "title": "Barra flotante",
         "description": "Cada perfil guarda sus herramientas y su orden. El orden de lectura de Ajustes → Etapas elige Occidental u Oriental por defecto; Especializada se elige a mano. Se guarda en tu perfil, no en el proyecto, y cambiar de perfil no cambia ningún texto guardado.",
         "profile": "Perfil de la barra",
+        "profileMenu": "Perfil de la barra: {{profile}}",
         "profiles": {
           "western": "Occidental",
           "oriental": "Oriental",

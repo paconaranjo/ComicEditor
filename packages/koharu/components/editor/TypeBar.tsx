@@ -12,10 +12,10 @@ import {
   ChevronsLeftRight,
   Expand,
   Italic,
+  Layers,
   MessageCircleDashed,
   MessageSquare,
   MoreHorizontal,
-  Pencil,
   Pilcrow,
   RefreshCw,
   RotateCw,
@@ -38,11 +38,7 @@ import { PresetField } from '@/components/controls/PresetField'
 import { RubyField } from '@/components/controls/RubyField'
 import { SavedStyles } from '@/components/controls/SavedStyles'
 import { ContextBar } from '@/components/editor/ContextBar'
-import {
-  TypeBarCustomize,
-  TypeBarProfileSelector,
-  typeBarToolNameKey,
-} from '@/components/editor/TypeBarCustomize'
+import { TypeBarCustomize, typeBarToolNameKey } from '@/components/editor/TypeBarCustomize'
 import { toHex, toRgba } from '@/lib/color'
 import {
   expandLayerSelection,
@@ -94,6 +90,7 @@ import {
 } from '@/lib/styles'
 import {
   sanitizeTypeBarGroups,
+  typeBarProfiles,
   TYPE_BAR_VISIBLE,
   type TypeBarProfile,
   type TypeBarTool,
@@ -784,25 +781,6 @@ export function TypeBar() {
         locked && '*:opacity-50',
       )}
     >
-      <div className='flex items-center justify-between gap-1.5'>
-        <TypeBarProfileSelector
-          profile={profile}
-          onChange={(next) => setChosenProfile(next === defaultProfile ? null : next)}
-        />
-        <button
-          type='button'
-          aria-pressed={customizing}
-          className={cn(
-            'flex h-5 items-center gap-1 rounded-md px-1.5 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground',
-            customizing &&
-              'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground',
-          )}
-          onClick={() => setCustomizing((open) => !open)}
-        >
-          <Pencil className='size-3' />
-          {t('settings.appearance.typeBar.customize')}
-        </button>
-      </div>
       <div className='flex gap-1.5'>
         {/* The style, as Google Docs' style menu: pick one, or redefine it from this text, or clear
         what this text sets apart from it. */}
@@ -943,6 +921,58 @@ export function TypeBar() {
             {...choosing((percent) => leadingStyle(percent / 100))}
           />
         </div>
+        {/* Profiles and Customize hide behind one icon-only button, so the
+            bar keeps just its two tool rows; the active profile is named
+            in the tooltip and aria-label, never as text on the bar. */}
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <DropdownMenuTrigger
+                  aria-label={t('settings.appearance.typeBar.profileMenu', {
+                    profile: t(`settings.appearance.typeBar.profiles.${profile}`),
+                  })}
+                  className='relative grid size-6 shrink-0 place-items-center rounded-full border border-input bg-background text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
+                />
+              }
+            >
+              <Layers aria-hidden className='size-3.5' />
+              <span
+                aria-hidden
+                className='absolute top-0.5 right-0.5 size-1.5 rounded-full bg-primary'
+              />
+            </TooltipTrigger>
+            <TooltipContent>
+              {t('settings.appearance.typeBar.profileMenu', {
+                profile: t(`settings.appearance.typeBar.profiles.${profile}`),
+              })}
+            </TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent align='end' className={`min-w-fit ${menuGutter}`}>
+            <DropdownMenuRadioGroup
+              value={profile}
+              onValueChange={(next) =>
+                setChosenProfile(
+                  (next as TypeBarProfile) === defaultProfile ? null : (next as TypeBarProfile),
+                )
+              }
+            >
+              {typeBarProfiles.map((candidate) => (
+                <DropdownMenuRadioItem key={candidate} value={candidate} className={menuItem}>
+                  {t(`settings.appearance.typeBar.profiles.${candidate}`)}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className={menuItem}
+              aria-pressed={customizing}
+              onClick={() => setCustomizing((open) => !open)}
+            >
+              {t('settings.appearance.typeBar.customize')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <div className='flex gap-1.5'>
         <SavedStyles style={savedPart(look, unsaved)} onApply={applyLook} />

@@ -1391,18 +1391,34 @@ function StoryText({
             </BlockAction>
             {issues
               .filter((issue) => !hiddenLabels.includes(`issue.${issue}`))
-              .map((issue) => (
-                <button
-                  key={issue}
-                  type='button'
-                  title={t('story.search.title')}
-                  className='inline-flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-medium text-amber-700 hover:bg-amber-500/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-amber-300'
-                  onClick={() => onIssue(plainText(layer.source))}
-                >
-                  <TriangleAlert className='size-3' />
-                  {t(`story.review.issue.${issue}`)}
-                </button>
-              ))}
+              .map((issue) => {
+                // The three sentence-long warnings show their short name;
+                // the full sentence lives in the tooltip, never cut off.
+                const long =
+                  issue === 'longTranslation' ||
+                  issue === 'numberMismatch' ||
+                  issue === 'punctuation'
+                const full = t(`story.review.issue.${issue}`)
+                const shown = long ? t(`settings.appearance.labels.descriptions.${issue}`) : full
+                return (
+                  <Tooltip key={issue}>
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type='button'
+                          aria-label={full}
+                          className='inline-flex min-h-6 max-w-full min-w-0 items-center gap-1 rounded-full px-2 py-0.5 text-left text-[10px] leading-tight font-medium whitespace-normal text-amber-700 hover:bg-amber-500/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-amber-300'
+                          onClick={() => onIssue(plainText(layer.source))}
+                        />
+                      }
+                    >
+                      <TriangleAlert className='size-3 shrink-0' />
+                      <span className='min-w-0 wrap-anywhere'>{shown}</span>
+                    </TooltipTrigger>
+                    <TooltipContent className='max-w-64'>{full}</TooltipContent>
+                  </Tooltip>
+                )
+              })}
           </div>
         </>
       ) : (
