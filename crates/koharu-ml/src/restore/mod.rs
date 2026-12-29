@@ -541,11 +541,17 @@ pub(crate) fn session(path: &std::path::Path) -> Result<(ort::session::Session, 
             }
         }
     }
-    let session = ort::session::Session::builder()
+    Ok((cpu_session(path)?, "CPU"))
+}
+
+/// A CPU-only session: the fallback when a GPU provider registers but
+/// fails while running (DirectML's fused convolution, for one), so the
+/// model still runs instead of the stage losing it.
+pub(crate) fn cpu_session(path: &std::path::Path) -> Result<ort::session::Session> {
+    ort::session::Session::builder()
         .map_err(|error| anyhow::anyhow!("{error}"))?
         .commit_from_file(path)
-        .map_err(|error| anyhow::anyhow!("{error}"))?;
-    Ok((session, "CPU"))
+        .map_err(|error| anyhow::anyhow!("{error}"))
 }
 
 /// One model over a whole picture, tile by tile with feathered overlap.

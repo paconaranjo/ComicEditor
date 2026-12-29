@@ -303,7 +303,7 @@ function RuntimeSelector({
 
         {view === 'stages' && (
           <MenuPanel title={t('inference.pipelineStages')} onBack={() => setView('root')}>
-            <div className='grid min-w-0 gap-0.5'>
+            <div className='grid max-h-[70vh] min-w-0 gap-0.5 overflow-y-auto pr-1'>
               {pipelineStages.map((stage) => (
                 <SelectorOption
                   key={stage}
@@ -405,14 +405,25 @@ function SelectorOption<Value extends string>({
       variant='ghost'
       aria-pressed={selected}
       disabled={disabled}
-      className='h-auto min-h-9 justify-start gap-2 rounded-lg px-2 py-1 text-left font-normal hover:bg-primary/10'
+      className={cn(
+        'h-auto min-h-9 justify-start gap-2 rounded-lg px-2 py-1 text-left font-normal hover:bg-primary/10',
+        selected && 'bg-primary/10 text-foreground',
+      )}
       onClick={() => onSelect(value)}
     >
+      <span
+        aria-hidden='true'
+        className={cn(
+          'grid size-4 shrink-0 place-items-center rounded border border-border text-primary-foreground',
+          selected && 'border-primary bg-primary',
+        )}
+      >
+        {selected && <Check className='size-3' />}
+      </span>
       <span className='min-w-0 flex-1'>
         <span className='block text-[11px]'>{label}</span>
         <span className='block text-[9px] text-muted-foreground'>{detail}</span>
       </span>
-      {selected && <Check className='size-3.5 shrink-0 text-primary' />}
     </Button>
   )
 }

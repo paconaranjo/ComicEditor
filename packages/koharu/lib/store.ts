@@ -75,6 +75,21 @@ export const pipelineStages: readonly Stage[] = [
   'translate',
 ]
 
+/** The stages a run starts with: every stage but restoration. */
+export const defaultProcessingStages: Stage[] = pipelineStages.filter(
+  (stage) => stage !== 'restore',
+)
+
+/** A persisted stage selection, made safe to run: known stages only, in
+ * pipeline order, and never empty — an empty or unknown selection would
+ * leave the stage menu with nothing chosen and Run with nothing to do. */
+export function sanitizeProcessingStages(stages: unknown): Stage[] {
+  const chosen = Array.isArray(stages)
+    ? pipelineStages.filter((stage) => stages.includes(stage))
+    : []
+  return chosen.length > 0 ? chosen : [...defaultProcessingStages]
+}
+
 /** A pipeline run as the activity center shows it, from the pipeline's events. */
 export interface Job {
   id: RunId
@@ -241,7 +256,7 @@ export const useKoharuStore = create<KoharuStore>()(
       panel: 'layers',
       storyHover: null,
       processingScope: 'project',
-      processingStages: pipelineStages.filter((stage) => stage !== 'restore'),
+      processingStages: [...defaultProcessingStages],
       restorePreview: null,
       settingsOpen: false,
       settingsTab: 'appearance',
@@ -267,7 +282,8 @@ export const useKoharuStore = create<KoharuStore>()(
       showPanel: (panel) => set({ panel, storyHover: null }),
       setStoryHover: (storyHover) => set({ storyHover }),
       setProcessingScope: (processingScope) => set({ processingScope }),
-      setProcessingStages: (processingStages) => set({ processingStages }),
+      setProcessingStages: (processingStages) =>
+        set({ processingStages: sanitizeProcessingStages(processingStages) }),
       setRestorePreview: (restorePreview) => set({ restorePreview }),
       setSettingsOpen: (settingsOpen, settingsTab = 'appearance') =>
         set({ settingsOpen, settingsTab }),
@@ -357,6 +373,15 @@ export const useKoharuStore = create<KoharuStore>()(
         typeBarGroups,
         typeBarProfile,
       }),
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as Partial<KoharuStore>
+        return {
+          ...current,
+          ...saved,
+          processingStages: sanitizeProcessingStages(saved.processingStages),
+          typeBarGroups: sanitizeTypeBarGroups(saved.typeBarGroups),
+        }
+      },
     },
   ),
 )

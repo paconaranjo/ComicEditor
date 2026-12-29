@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { agentDisplayName, receiveDownload, receivePipeline, useKoharuStore } from '@/lib/store'
+import {
+  agentDisplayName,
+  receiveDownload,
+  receivePipeline,
+  sanitizeProcessingStages,
+  useKoharuStore,
+} from '@/lib/store'
 
 describe('editor state', () => {
   it('retains failed downloads until they are dismissed', () => {
@@ -48,6 +54,16 @@ describe('editor state', () => {
       state: 'done',
       detail: 'occidental en sombra · 12 globos · 2 textos rescatados por ogkalu',
     })
+  })
+
+  it('never leaves the stage selection empty or unknown', () => {
+    expect(sanitizeProcessingStages([])).toEqual(['detect', 'recognize', 'inpaint', 'translate'])
+    expect(sanitizeProcessingStages(['transfer', 'recognize', 'detect'])).toEqual([
+      'detect',
+      'recognize',
+    ])
+    useKoharuStore.getState().setProcessingStages([])
+    expect(useKoharuStore.getState().processingStages).toContain('recognize')
   })
 
   it('defaults paint brush color to pure white (#FFFFFF)', () => {

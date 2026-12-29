@@ -89,7 +89,10 @@ export function StoryPanel() {
     count: pages.length,
     getScrollElement: () => list.current,
     getItemKey: (index) => pages[index]?.id ?? index,
-    estimateSize: () => 160,
+    // A heading and its no-text line, or roughly a block apiece before a
+    // page's own height is measured: empty pages no longer reserve a
+    // block-sized gap that later pages have to jump over.
+    estimateSize: (index) => 64 + (pages[index]?.texts ?? 0) * 124,
     overscan: 2,
     rangeExtractor: (range) => {
       const indexes = defaultRangeExtractor(range)
@@ -346,6 +349,8 @@ export function StoryPanel() {
             return (
               <div
                 key={item.key}
+                ref={virtualizer.measureElement}
+                data-index={item.index}
                 className='absolute top-0 left-0 w-full'
                 style={{ transform: `translateY(${item.start}px)` }}
                 onFocus={() => setFocused(page.id)}
@@ -374,7 +379,6 @@ export function StoryPanel() {
                       return next
                     })
                   }
-                  measure={virtualizer.measureElement}
                 />
               </div>
             )
@@ -621,7 +625,6 @@ function StoryPage({
   shown,
   collapsed,
   onToggleCollapsed,
-  measure,
 }: {
   reviewing: LayerId | null
   onReview: (id: LayerId | null) => void
@@ -634,7 +637,6 @@ function StoryPage({
   shown: boolean
   collapsed: boolean
   onToggleCollapsed: () => void
-  measure: (node: Element | null) => void
 }) {
   const { t } = useTranslation()
   const data = usePageStory(page).data
@@ -688,19 +690,18 @@ function StoryPage({
     total: blocks.length,
   }
 
-  // Measured once its texts are in, so their height is the page's first measurement, which the
-  // list makes up for above the fold whichever way it scrolls; a page measured again as it grows
-  // isn't while scrolling up, and would push the list down. A page the filter empties collapses
-  // to nothing, heading included, so only pages holding the state remain.
+  // The virtual list measures the page's wrapper, heading and blocks
+  // together, so the next page starts below all of them. The heading is
+  // not sticky inside that absolutely positioned wrapper: a sticky heading
+  // could ride over the following page's blocks and cover their fields.
+  // A page the filter empties collapses to nothing, heading included, so
+  // only pages holding the state remain.
   if (filter && data && visible.length === 0) {
-    return <section ref={measure} data-index={number - 1} className='h-0 overflow-hidden' />
+    return <section className='h-0 overflow-hidden' />
   }
   return (
-    <section ref={data ? measure : undefined} data-index={number - 1} className='pb-2'>
-      <h3
-        data-shown={shown}
-        className='sticky top-0 z-10 flex items-center bg-[var(--surface-panel)] pt-1.5'
-      >
+    <section className='pb-2'>
+      <h3 data-shown={shown} className='flex items-center pt-1.5'>
         <Button
           type='button'
           variant='ghost'

@@ -73,6 +73,64 @@ describe('StoryPanel', () => {
     )
   })
 
+  it('keeps a page heading above its blocks and lets an empty source be typed', async () => {
+    const block = {
+      id: 'b1',
+      name: 'b1',
+      kind: 'block',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blend: 'normal',
+      attributes: {},
+      source: { content: [] },
+      translation: { content: [] },
+    } as unknown as Layer
+    const changed = {
+      revision: '2',
+      created: [],
+      layers: [],
+      pages: { added: [], removed: [], changed: [], reordered: false },
+      history: { current: 1, steps: [] },
+    } satisfies Change
+    const edit = vi.spyOn(commands, 'edit').mockResolvedValue(changed)
+    queryClient.setQueryData(projectKey, project(['p1', 'p2']))
+    queryClient.setQueryData([...pagesKey, 'p1'], {
+      page: { id: 'p1', size: { width: 100, height: 100 }, background: null, layers: [] },
+      story: [],
+    })
+    queryClient.setQueryData([...pagesKey, 'p2'], {
+      page: { id: 'p2', size: { width: 100, height: 100 }, background: null, layers: [block] },
+      story: ['b1'],
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StoryPanel />
+      </QueryClientProvider>,
+    )
+
+    const heading = screen.getByRole('button', { name: 'Page 2' })
+    const source = screen.getByPlaceholderText('Source text')
+    expect(heading.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(heading.closest('h3')).not.toHaveClass('sticky')
+    expect(source).toBeEnabled()
+    fireEvent.change(source, { target: { value: 'Hello' } })
+    fireEvent.blur(source)
+    await waitFor(() =>
+      expect(edit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ops: [
+            expect.objectContaining({
+              op: 'update_layer',
+              layer: 'b1',
+              patch: { source: { content: 'Hello' } },
+            }),
+          ],
+        }),
+      ),
+    )
+  })
+
   it('lets a just-typed translation be approved before it commits', () => {
     const block = {
       id: 'b1',

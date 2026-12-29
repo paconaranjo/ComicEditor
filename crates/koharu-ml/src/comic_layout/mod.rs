@@ -86,7 +86,8 @@ pub struct Region {
 
 pub struct ComicLayout {
     session: Mutex<ort::session::Session>,
-    provider: &'static str,
+    provider: Mutex<&'static str>,
+    path: std::path::PathBuf,
 }
 
 impl ComicLayout {
@@ -115,7 +116,8 @@ impl ComicLayout {
             crate::restore::session(path).context("couldn't load the western layout model")?;
         Ok(Self {
             session: Mutex::new(session),
-            provider,
+            provider: Mutex::new(provider),
+            path: path.to_path_buf(),
         })
     }
 
@@ -123,7 +125,7 @@ impl ComicLayout {
     /// Windows GPU, `CoreML` on macOS, `CPU` otherwise.
     #[must_use]
     pub fn provider(&self) -> &'static str {
-        self.provider
+        self.provider.lock().map_or("CPU", |provider| *provider)
     }
 
     /// The regions on `image`, best score first. The page is resized
@@ -150,9 +152,36 @@ impl ComicLayout {
                     (f32::from(pixel[channel]) / 255.0 - mean[channel]) / std[channel];
             }
         }
-        let tensor =
-            ort::value::Tensor::from_array(([1usize, 3, side, side], input.into_boxed_slice()))
-                .map_err(|error| anyhow::anyhow!("{error}"))?;
+        match self.run(&input, image.width(), image.height()) {
+            Ok(regions) => Ok(regions),
+            Err(error) if self.provider() != "CPU" => {
+                eprintln!(
+                    "western layout: {} failed ({error:#}); running on CPU",
+                    self.provider()
+                );
+                let cpu = crate::restore::cpu_session(&self.path)
+                    .context("couldn't load the western layout model on CPU")?;
+                *self
+                    .session
+                    .lock()
+                    .map_err(|_| anyhow::anyhow!("western layout session lock poisoned"))? = cpu;
+                *self
+                    .provider
+                    .lock()
+                    .map_err(|_| anyhow::anyhow!("western layout provider lock poisoned"))? = "CPU";
+                self.run(&input, image.width(), image.height())
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    fn run(&self, input: &[f32], width: u32, height: u32) -> Result<Vec<Region>> {
+        let side = RESOLUTION as usize;
+        let tensor = ort::value::Tensor::from_array((
+            [1usize, 3, side, side],
+            input.to_vec().into_boxed_slice(),
+        ))
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
         let mut session = self
             .session
             .lock()
@@ -176,14 +205,7 @@ impl ComicLayout {
                 && **masks_shape == [1, QUERIES as i64, MASK as i64, MASK as i64],
             "unexpected western layout output shapes {boxes_shape:?} {labels_shape:?} {masks_shape:?}"
         );
-        Ok(regions(
-            boxes,
-            labels,
-            masks,
-            image.width(),
-            image.height(),
-            THRESHOLD,
-        ))
+        Ok(regions(boxes, labels, masks, width, height, THRESHOLD))
     }
 }
 
