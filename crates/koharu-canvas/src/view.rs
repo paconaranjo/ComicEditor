@@ -402,8 +402,20 @@ mod tests {
         view.set_placement(camera);
         let placed = view.placement().expect("a placement");
         assert_eq!(
-            (placed.zoom, placed.x, placed.y, placed.about_x, placed.about_y),
-            (camera.zoom, camera.x, camera.y, camera.about_x, camera.about_y)
+            (
+                placed.zoom,
+                placed.x,
+                placed.y,
+                placed.about_x,
+                placed.about_y
+            ),
+            (
+                camera.zoom,
+                camera.x,
+                camera.y,
+                camera.about_x,
+                camera.about_y
+            )
         );
         // The turn is kept in radians, so it comes back within rounding.
         assert!((placed.turn - camera.turn).abs() < 1e-12);
