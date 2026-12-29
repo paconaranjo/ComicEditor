@@ -10,6 +10,7 @@ pub(crate) mod select;
 pub(crate) mod text;
 pub(crate) mod transform;
 pub(crate) mod wand;
+pub(crate) mod zoom;
 
 use std::f64::consts::PI;
 

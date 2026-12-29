@@ -5,7 +5,7 @@ use std::{io::Cursor, sync::Arc};
 
 use image::ImageFormat;
 use koharu_canvas::{
-    Brush, Colors, Grid, Rect, RubyEdit, Stamp, Story, Tool, Vec2, VectorAction, Wand,
+    Brush, Camera, Colors, Grid, Rect, RubyEdit, Stamp, Story, Tool, Vec2, VectorAction, Wand,
 };
 use koharu_scene::{CharStyle, LayerId};
 use serde::Deserialize;
@@ -127,6 +127,16 @@ pub fn fit(app: State<'_, Arc<App>>) {
 #[specta::specta]
 pub fn set_zoom(app: State<'_, Arc<App>>, zoom: f64) {
     app.screen.zoom_to(zoom);
+}
+
+/// Sets the camera from an absolute placement in CSS pixels, as the
+/// reader's zoom and pan will: `zoom` CSS pixels to a page pixel, the page
+/// point `p` at `p * zoom + (x, y)`, turned `turn` degrees about the
+/// canvas's middle.
+#[tauri::command]
+#[specta::specta]
+pub fn set_camera(app: State<'_, Arc<App>>, camera: Camera) {
+    app.screen.set_camera(camera);
 }
 
 /// Puts the view upright, as Photoshop's Reset View and a double click on its

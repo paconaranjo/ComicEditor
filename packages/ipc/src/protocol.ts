@@ -1763,6 +1763,8 @@ export type Tool =
   | 'pan'
   /**  Photoshop's Rotate View: turns the view, not the page. */
   | 'rotate'
+  /** Photoshop's Zoom: a click steps in, Alt-click steps out, and a drag frames the area to fill the view. */
+  | 'zoom'
 
 /**  One transfer's whole state. */
 export type Transfer = {
@@ -2170,6 +2172,11 @@ export const commands = {
   /** Zooms about the canvas's centre, `zoom` CSS pixels to a page pixel, as the status bar's slider sets it. */
   setZoom: (zoom: number) =>
     runner('set_zoom', (options) => invoke<null>('set_zoom', { zoom }, options)),
+  /**
+   *  Sets the camera from an absolute placement in CSS pixels, as the reader's zoom and pan will: `zoom` CSS pixels to a page pixel, the page point `p` at `p * zoom + (x, y)`, turned `turn` degrees about the canvas's middle.
+   */
+  setCamera: (camera: Camera) =>
+    runner('set_camera', (options) => invoke<null>('set_camera', { camera }, options)),
   /** Puts the view upright, as Photoshop's Reset View and a double click on its Rotate View tool do. */
   resetView: () => runner('reset_view', (options) => invoke<null>('reset_view', {}, options)),
   /** The selection the Layers panel made. */

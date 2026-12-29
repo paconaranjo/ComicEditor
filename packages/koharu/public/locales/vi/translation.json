@@ -1149,7 +1149,9 @@
     "select": "Chọn",
     "text": "Văn bản",
     "tolerance": "Dung sai",
-    "toleranceValue": "Dung sai: {{tolerance}}"
+    "toleranceValue": "Dung sai: {{tolerance}}",
+    "zoom": "Zoom",
+    "zoomPercent": "Zoom: {{percent}}%"
   },
   "window": {
     "close": "Đóng",

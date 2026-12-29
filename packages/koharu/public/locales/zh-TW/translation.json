@@ -1149,7 +1149,9 @@
     "select": "選取",
     "text": "文字",
     "tolerance": "容許度",
-    "toleranceValue": "容許度：{{tolerance}}"
+    "toleranceValue": "容許度：{{tolerance}}",
+    "zoom": "Zoom",
+    "zoomPercent": "Zoom: {{percent}}%"
   },
   "window": {
     "close": "關閉",

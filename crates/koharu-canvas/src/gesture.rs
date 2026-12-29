@@ -23,6 +23,7 @@ use crate::{
         select::Marquee,
         text::Draft,
         transform::Transform,
+        zoom::Zoom,
     },
     view::{Sample, View},
 };
@@ -99,6 +100,7 @@ pub(crate) enum Gesture {
     Reshape(Reshape),
     Pick(Pick),
     Mark(Mark),
+    Zoom(Zoom),
 }
 
 impl Gesture {
@@ -114,6 +116,7 @@ impl Gesture {
             Self::Reshape(reshape) => reshape.moved(samples),
             Self::Pick(pick) => pick.moved(samples),
             Self::Mark(mark) => mark.moved(samples),
+            Self::Zoom(zoom) => zoom.moved(samples),
         }
         Vec::new()
     }
@@ -147,6 +150,7 @@ impl Gesture {
             Self::Pick(pick) => Ok(pick.finish(cx.view)),
             // The canvas joins a mark to its area itself.
             Self::Mark(_) => Ok(Vec::new()),
+            Self::Zoom(zoom) => Ok(zoom.finish(cx)),
         }
     }
 
@@ -160,6 +164,7 @@ impl Gesture {
             Self::Reshape(reshape) => reshape.preview(overlay),
             Self::Pick(pick) => pick.preview(overlay),
             Self::Mark(mark) => mark.preview(overlay),
+            Self::Zoom(zoom) => zoom.preview(cx, overlay),
         }
         Ok(())
     }
@@ -175,6 +180,7 @@ impl Gesture {
             Self::Reshape(reshape) => Some(reshape.cursor()),
             Self::Pick(_) => Some(CursorIcon::Default),
             Self::Block(_) | Self::Mark(_) => Some(CursorIcon::Crosshair),
+            Self::Zoom(_) => Some(CursorIcon::ZoomIn),
         }
     }
 
@@ -210,6 +216,7 @@ impl Gesture {
             Self::Reshape(reshape) => GestureLook::Pointer(reshape.current()),
             Self::Pick(pick) => GestureLook::Rect(pick.rect()),
             Self::Mark(mark) => mark.look(),
+            Self::Zoom(zoom) => zoom.look(),
         }
     }
 

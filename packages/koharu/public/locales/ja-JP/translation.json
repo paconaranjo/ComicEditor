@@ -1149,7 +1149,9 @@
     "select": "選択",
     "text": "テキスト",
     "tolerance": "許容値",
-    "toleranceValue": "許容値: {{tolerance}}"
+    "toleranceValue": "許容値: {{tolerance}}",
+    "zoom": "Zoom",
+    "zoomPercent": "Zoom: {{percent}}%"
   },
   "window": {
     "close": "閉じる",

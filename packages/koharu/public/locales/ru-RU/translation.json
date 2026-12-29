@@ -1149,7 +1149,9 @@
     "select": "Выбор",
     "text": "Текст",
     "tolerance": "Допуск",
-    "toleranceValue": "Допуск: {{tolerance}}"
+    "toleranceValue": "Допуск: {{tolerance}}",
+    "zoom": "Zoom",
+    "zoomPercent": "Zoom: {{percent}}%"
   },
   "window": {
     "close": "Закрыть",
