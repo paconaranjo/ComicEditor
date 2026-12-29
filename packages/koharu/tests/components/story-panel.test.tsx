@@ -131,7 +131,7 @@ describe('StoryPanel', () => {
     )
   })
 
-  it('lets a just-typed translation be approved before it commits', () => {
+  it('lets a just-typed translation be approved before it commits', async () => {
     const block = {
       id: 'b1',
       name: 'b1',
@@ -151,6 +151,18 @@ describe('StoryPanel', () => {
     )
 
     const approve = screen.getByRole('button', { name: 'Approve' })
+    for (const name of [
+      'Approve',
+      'Mark doubtful',
+      'Keep as alternative',
+      'Cross-check the translation',
+    ]) {
+      const action = screen.getByRole('button', { name })
+      expect(action).toHaveTextContent('')
+      expect(action.querySelector('svg')).not.toBeNull()
+    }
+    fireEvent.focus(approve)
+    expect(await screen.findByText('Approve')).toBeInTheDocument()
     expect(approve).toBeDisabled()
     fireEvent.change(screen.getByPlaceholderText('Write the translation…'), {
       target: { value: 'Hola' },

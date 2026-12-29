@@ -4,21 +4,32 @@ import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
 import { defaultRangeExtractor, observeElementRect, useVirtualizer } from '@tanstack/react-virtual'
 import {
   BookOpen,
+  BookmarkPlus,
   Brain,
   Check,
+  CircleHelp,
   ChevronDown,
   Eraser,
   Eye,
   Languages,
-  Plus,
+  LoaderCircle,
   ScanEye,
+  Scale,
   ScanText,
   Search,
   Trash2,
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CommitTextarea } from '@/components/controls/CommitTextarea'
@@ -1318,46 +1329,35 @@ function StoryText({
               </Button>
             </div>
           ))}
-          <div className='mt-1.5 hidden flex-wrap items-center gap-1 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'>
-            <Button
-              type='button'
-              variant='ghost'
-              size='xs'
+          <div className='mt-1.5 hidden flex-wrap items-center gap-0.5 group-focus-within:flex group-hover:flex group-data-[selected=true]:flex'>
+            <BlockAction
+              label={t(layer.approved ? 'story.review.approved' : 'story.review.approve')}
+              pressed={Boolean(layer.approved)}
+              disabled={locked || !translation.trim()}
               className={cn(
-                'h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-foreground',
                 layer.approved &&
                   'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 hover:text-emerald-700 dark:text-emerald-300 dark:hover:text-emerald-300',
               )}
-              aria-pressed={Boolean(layer.approved)}
-              disabled={locked || !translation.trim()}
               onClick={() => send(setApproved, layer.id, !layer.approved)}
             >
-              <Check className='size-3' />
-              {t(layer.approved ? 'story.review.approved' : 'story.review.approve')}
-            </Button>
-            <Button
-              type='button'
-              variant='ghost'
-              size='xs'
+              <Check className='size-3.5' />
+            </BlockAction>
+            <BlockAction
+              label={t(
+                layer.doubtful ? 'story.review.unmarkDoubtful' : 'story.review.markDoubtful',
+              )}
+              pressed={Boolean(layer.doubtful)}
+              disabled={locked}
               className={cn(
-                'h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-foreground',
                 layer.doubtful &&
                   'bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 hover:text-amber-700 dark:text-amber-300 dark:hover:text-amber-300',
               )}
-              aria-pressed={Boolean(layer.doubtful)}
-              disabled={locked}
-              title={t(
-                layer.doubtful ? 'story.review.unmarkDoubtful' : 'story.review.markDoubtful',
-              )}
               onClick={() => send(setDoubtful, layer.id, !layer.doubtful)}
             >
-              {t('story.status.doubtful')}
-            </Button>
-            <Button
-              type='button'
-              variant='ghost'
-              size='xs'
-              className='h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-primary'
+              <CircleHelp className='size-3.5' />
+            </BlockAction>
+            <BlockAction
+              label={t('story.review.keepAlternative')}
               disabled={
                 locked || !translation.trim() || (layer.alternatives ?? []).includes(translation)
               }
@@ -1365,23 +1365,15 @@ function StoryText({
                 send(setAlternatives, layer.id, [...(layer.alternatives ?? []), translation])
               }
             >
-              <Plus className='size-3' />
-              {t('story.review.keepAlternative')}
-            </Button>
-            <Button
-              type='button'
-              variant='ghost'
-              size='xs'
-              className='h-6 rounded-full px-2 text-[10px] font-medium text-muted-foreground hover:text-primary'
-              aria-label={t(
-                contrastField === 'source'
-                  ? 'story.contrast.buttonSource'
-                  : 'story.contrast.buttonTranslation',
-              )}
-              title={t(
-                contrastField === 'source'
-                  ? 'story.contrast.buttonSource'
-                  : 'story.contrast.buttonTranslation',
+              <BookmarkPlus className='size-3.5' />
+            </BlockAction>
+            <BlockAction
+              label={t(
+                contrastRun.isPending
+                  ? 'story.contrast.checking'
+                  : contrastField === 'source'
+                    ? 'story.contrast.buttonSource'
+                    : 'story.contrast.buttonTranslation',
               )}
               disabled={locked || contrastRun.isPending}
               onClick={() =>
@@ -1391,8 +1383,12 @@ function StoryText({
                 })
               }
             >
-              {t(contrastRun.isPending ? 'story.contrast.checking' : 'story.contrast.button')}
-            </Button>
+              {contrastRun.isPending ? (
+                <LoaderCircle className='size-3.5 animate-spin' />
+              ) : (
+                <Scale className='size-3.5' />
+              )}
+            </BlockAction>
             {issues
               .filter((issue) => !hiddenLabels.includes(`issue.${issue}`))
               .map((issue) => (
@@ -1421,6 +1417,49 @@ function StoryText({
         />
       )}
     </div>
+  )
+}
+
+/** A block review action as one quiet icon; its name lives in the tooltip
+ * and accessible label instead of taking room beside the text. */
+function BlockAction({
+  label,
+  pressed,
+  disabled,
+  className,
+  onClick,
+  children,
+}: {
+  label: string
+  pressed?: boolean
+  disabled?: boolean
+  className?: string
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-xs'
+            aria-label={label}
+            aria-pressed={pressed}
+            disabled={disabled}
+            className={cn(
+              'size-6 rounded-full text-muted-foreground hover:bg-primary/10 hover:text-foreground',
+              className,
+            )}
+            onClick={onClick}
+          />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side='top'>{label}</TooltipContent>
+    </Tooltip>
   )
 }
 
