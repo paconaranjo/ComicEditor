@@ -81,6 +81,7 @@ pub(super) fn style(content: &RichText, styled: &Styled) -> Vec<Ruby> {
                 chinese: styled.chinese,
                 vietnamese: false,
                 frame: Frame::Point,
+                warp: None,
                 ruby: Vec::new(),
                 marks: Vec::new(),
             };

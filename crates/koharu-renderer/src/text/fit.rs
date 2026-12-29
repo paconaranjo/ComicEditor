@@ -1037,6 +1037,7 @@ mod tests {
                 chinese: false,
                 vietnamese: false,
                 frame,
+                warp: None,
                 ruby: Vec::new(),
                 marks: Vec::new(),
             },
@@ -1171,6 +1172,7 @@ mod tests {
             chinese: false,
             vietnamese: false,
             frame: frame.clone(),
+            warp: None,
             ruby: Vec::new(),
             marks: Vec::new(),
         };
@@ -1207,6 +1209,7 @@ mod tests {
             chinese: false,
             vietnamese: false,
             frame: frame.clone(),
+            warp: None,
             ruby: Vec::new(),
             marks: Vec::new(),
         };
@@ -1254,6 +1257,7 @@ mod tests {
             chinese: true,
             vietnamese: false,
             frame: frame.clone(),
+            warp: None,
             ruby: Vec::new(),
             marks: Vec::new(),
         };

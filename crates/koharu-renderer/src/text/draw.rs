@@ -26,14 +26,16 @@ pub(crate) fn draw(
     map: Projection,
     strokes: bool,
 ) -> Result<()> {
-    // A perspective's outlines draw already mapped to output pixels, filled
-    // nonzero as glyphs are, flattened to `tolerance` in the text's units.
-    let tolerance = match map.affine() {
-        Some(transform) => {
+    // A perspective's or a curve's outlines draw already mapped to output
+    // pixels, filled nonzero as glyphs are, flattened to `tolerance` in
+    // the text's units. A curve deforms the outlines first, then the
+    // projection maps them, as Photoshop bends before it transforms.
+    let tolerance = match (map.affine(), &layout.envelope) {
+        (Some(transform), None) => {
             drawing.scene.set_transform(transform);
             None
         }
-        None => {
+        _ => {
             drawing.scene.set_transform(Affine::IDENTITY);
             drawing.scene.set_fill_rule(Fill::NonZero);
             Some(tolerance(layout, map))
@@ -76,7 +78,8 @@ pub(crate) fn draw(
                 // 0.5's `glyph.rs`).
                 None => drawing.glyphs(font, run.size, glyphs.turn(), stroke, &glyphs.glyphs),
                 Some(tolerance) => {
-                    let (fills, strokes) = projected(glyphs, run.size, stroke, map, tolerance);
+                    let (fills, strokes) =
+                        projected(glyphs, run.size, stroke, layout, map, tolerance);
                     for shape in [fills, strokes].iter().filter(|shape| !shape.is_empty()) {
                         drawing.scene.fill_path(shape);
                     }
@@ -129,12 +132,25 @@ fn projected(
     glyphs: &GlyphRun,
     size: f32,
     stroke: Option<Stroke>,
+    layout: &TextLayout,
     map: Projection,
     tolerance: f64,
 ) -> (BezPath, BezPath) {
     let grow = stroke.as_ref().map_or(0.0, |stroke| stroke.width / 2.0);
     let (mut fills, mut strokes) = (BezPath::new(), BezPath::new());
+    // A path on the curve, then through the projection.
+    let bend = |path: &BezPath| {
+        let path = match &layout.envelope {
+            Some(envelope) => envelope.map_path(path, tolerance),
+            None => path.clone(),
+        };
+        map.map_path(&path, tolerance).unwrap_or_default()
+    };
     for Placed { flipped, at, ink } in placed(glyphs, size) {
+        let ink = match &layout.envelope {
+            Some(envelope) => envelope.map_rect(ink),
+            None => ink,
+        };
         if map.map_rect(ink.inflate(grow, grow)).is_none() {
             continue;
         }
@@ -142,9 +158,9 @@ fn projected(
         // or a lean narrows or leans its stroke too.
         if let Some(stroke) = &stroke {
             let stroked = kurbo::stroke(flipped.iter(), stroke, &StrokeOpts::default(), tolerance);
-            strokes.extend(map.map_path(&(at * stroked), tolerance).unwrap_or_default());
+            strokes.extend(bend(&(at * stroked)));
         }
-        fills.extend(map.map_path(&(at * flipped), tolerance).unwrap_or_default());
+        fills.extend(bend(&(at * flipped)));
     }
     (fills, strokes)
 }
@@ -182,7 +198,13 @@ pub(crate) fn bounds(layout: &TextLayout, map: Projection) -> Option<Rect> {
         .flat_map(|(glyphs, run)| {
             let grow = f64::from(glyphs.font.growth(run.size))
                 + run.stroke.map_or(0.0, |(_, width)| f64::from(width));
-            placed(glyphs, run.size).map(move |placed| placed.ink.inflate(grow, grow))
+            placed(glyphs, run.size).map(move |placed| {
+                let ink = match &layout.envelope {
+                    Some(envelope) => envelope.map_rect(placed.ink),
+                    None => placed.ink,
+                };
+                ink.inflate(grow, grow)
+            })
         })
         .filter_map(|ink| map.map_rect(ink))
         .reduce(|a, b| a.union(b))
@@ -400,6 +422,73 @@ mod tests {
                 "{name}: {apart} of {inked} pixels apart"
             );
         }
+        Ok(())
+    }
+    #[test]
+    fn a_warped_text_arches_its_ink_and_bounds() -> Result<()> {
+        let mut library = Library::new();
+        let font = ["Arial", "DejaVu Sans", "Helvetica"]
+            .into_iter()
+            .find_map(|family| library.family(family).ok())
+            .expect("an installed sans-serif");
+        let laid = |warp| -> Result<TextLayout> {
+            let text = Text {
+                content: "BOOM".into(),
+                style: TextStyle {
+                    chars: CharStyle {
+                        size: Some(40.0),
+                        ..CharStyle::default()
+                    },
+                    ..TextStyle::default()
+                },
+                warp,
+                ..Text::default()
+            };
+            Ok(crate::text::layout(&text, |_, _| Ok(vec![font.clone()]))?.expect("a layout"))
+        };
+        let warp = koharu_scene::Warp {
+            style: koharu_scene::WarpStyle::Arc,
+            bend: koharu_scene::Bend::try_from(100.0).expect("in range"),
+        };
+        let (straight, arched) = (laid(None)?, laid(Some(warp))?);
+        assert_eq!(arched.resolved.warp, Some(warp));
+        assert!(
+            arched.bounds.y0 < straight.bounds.y0,
+            "{:?} vs {:?}",
+            arched.bounds,
+            straight.bounds
+        );
+        assert!(arched.bounds.height() > straight.bounds.height());
+        assert!(arched.resolved.lines[0].y0 < straight.resolved.lines[0].y0);
+        let Ok(gpu) = Gpu::get() else {
+            eprintln!("skipped drawing without a GPU");
+            return Ok(());
+        };
+        // Drawn in the straight text's box, the arched ink reaches above
+        // where the straight ink starts: the middle rose.
+        let top = |layout: &TextLayout| -> Result<u32> {
+            let margin = 64.0;
+            let size = straight.bounds.size();
+            let mut drawing = gpu.drawing(
+                (size.width + margin * 2.0).ceil() as u16,
+                (size.height + margin * 2.0).ceil() as u16,
+            );
+            draw(
+                &mut drawing,
+                layout,
+                Affine::translate((margin - straight.bounds.x0, margin - straight.bounds.y0))
+                    .into(),
+                false,
+            )?;
+            let image = drawing.read()?;
+            Ok(image
+                .enumerate_pixels()
+                .filter(|(_, _, pixel)| pixel.0[3] > 128 && pixel.0[0] < 128)
+                .map(|(_, y, _)| y)
+                .min()
+                .expect("ink"))
+        };
+        assert!(top(&arched)? + 4 < top(&straight)?);
         Ok(())
     }
 }

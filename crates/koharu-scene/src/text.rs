@@ -498,6 +498,50 @@ pub(crate) fn und() -> LanguageIdentifier {
     LanguageIdentifier::UNKNOWN
 }
 
+/// How a text's envelope bends, as Photoshop's Warp Text names its styles:
+/// `arc` arches the block and `wave` waves it, the letters deforming with
+/// the envelope. The other warp styles aren't offered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WarpStyle {
+    Arc,
+    Wave,
+}
+
+/// A warp's bend, from -100 to 100, as Photoshop's Warp Text sets it:
+/// positive arches horizontal text up, negative down, and 0 is straight.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Type, JsonSchema)]
+#[serde(try_from = "f64", into = "f64")]
+#[specta(transparent)]
+pub struct Bend(f64);
+
+impl TryFrom<f64> for Bend {
+    type Error = String;
+
+    fn try_from(bend: f64) -> Result<Self, String> {
+        if (-100.0..=100.0).contains(&bend) {
+            Ok(Self(bend))
+        } else {
+            Err(format!("a bend of {bend} isn't between -100 and 100"))
+        }
+    }
+}
+
+impl From<Bend> for f64 {
+    fn from(bend: Bend) -> Self {
+        bend.0
+    }
+}
+
+/// A text bent on a curve: geometry of the whole text, not character or
+/// paragraph style, so a style profile never imposes it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Type, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Warp {
+    pub style: WarpStyle,
+    pub bend: Bend,
+}
+
 /// Styled text in a frame. `content` is set when its layer is added; after
 /// that only the text ops change it, except a block's source, whose wording
 /// a patch writes, as OCR does.
@@ -519,6 +563,14 @@ pub struct Text {
     pub language: LanguageIdentifier,
     #[serde(default)]
     pub transform: Projection,
+    /// Its curve, when it has one; absent is straight, as every text was
+    /// before curves, so an old project opens and saves unchanged.
+    // Agents never set it, the editor does, so their schema leaves it out:
+    // the tools' descriptions and schemas share a small context budget, and
+    // its two documented values inlined wherever a text appears crowd it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    pub warp: Option<Warp>,
 }
 
 impl Text {
@@ -558,6 +610,7 @@ impl Default for Text {
             direction: Direction::default(),
             language: und(),
             transform: Projection::default(),
+            warp: None,
         }
     }
 }
@@ -626,4 +679,42 @@ fn merged(spans: impl IntoIterator<Item = Span>) -> RichText {
         }
     }
     RichText(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_warp_round_trips_and_a_straight_text_writes_no_warp() {
+        let warped: Text = serde_json::from_value(serde_json::json!({
+            "content": "¡BOOM!",
+            "warp": {"style": "wave", "bend": -50.0}
+        }))
+        .expect("a warped text");
+        assert_eq!(
+            warped.warp,
+            Some(Warp {
+                style: WarpStyle::Wave,
+                bend: Bend::try_from(-50.0).expect("in range"),
+            })
+        );
+        // The translation starts with its source's curve, as with its frame.
+        assert_eq!(warped.blank().warp, warped.warp);
+        let straight = serde_json::to_value(Text::default()).expect("a text");
+        assert!(straight.get("warp").is_none(), "{straight}");
+    }
+
+    #[test]
+    fn a_bend_out_of_range_is_rejected_not_clamped() {
+        for bend in [-100.1, 100.1, f64::NAN, f64::INFINITY] {
+            assert!(Bend::try_from(bend).is_err(), "{bend}");
+        }
+        assert!(
+            serde_json::from_value::<Text>(serde_json::json!({
+                "warp": {"style": "arc", "bend": 101.0}
+            }))
+            .is_err()
+        );
+    }
 }

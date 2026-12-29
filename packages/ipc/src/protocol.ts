@@ -1698,7 +1698,31 @@ export type Text = {
   /**  A BCP 47 tag; `und` when undetermined. */
   language?: string
   transform?: Projection
+  /**
+   *  Its curve, when it has one; absent is straight, as every text was
+   *  before curves, so an old project opens and saves unchanged.
+   */
+  warp?: Warp | null
 }
+
+/**
+ *  A warp's bend, from -100 to 100, as Photoshop's Warp Text sets it:
+ *  positive arches horizontal text up, negative down, and 0 is straight.
+ */
+export type Bend = number
+
+/**
+ *  A text bent on a curve: geometry of the whole text, not character or
+ *  paragraph style, so a style profile never imposes it.
+ */
+export type Warp = { style: WarpStyle; bend: Bend }
+
+/**
+ *  How a text's envelope bends, as Photoshop's Warp Text names its styles:
+ *  `arc` arches the block and `wave` waves it, the letters deforming with
+ *  the envelope. The other warp styles aren't offered.
+ */
+export type WarpStyle = 'arc' | 'wave'
 
 /**  A text's character and paragraph values. */
 export type TextStyle = {

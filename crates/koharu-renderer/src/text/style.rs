@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use anyhow::Result;
 use hypher::Lang;
-use koharu_scene::{Align, CharStyle, Color, Direction, Emphasis, Frame, Orientation, Text};
+use koharu_scene::{Align, CharStyle, Color, Direction, Emphasis, Frame, Orientation, Text, Warp};
 
 use super::{
     emphasis::Mark,
@@ -33,6 +33,8 @@ pub(super) struct Styled {
     pub vietnamese: bool,
     /// Where the text sets, in its own coordinates.
     pub frame: Frame,
+    /// Its curve, when it has one.
+    pub warp: Option<Warp>,
     /// In text order.
     pub ruby: Vec<Ruby>,
     /// The emphasis marks its spans set, in span order.
@@ -114,6 +116,7 @@ impl Styled {
             chinese: text.language.language.as_str() == "zh",
             vietnamese: text.language.language.as_str() == "vi",
             frame: text.frame.clone(),
+            warp: text.warp,
             ruby: Vec::new(),
             marks: Vec::new(),
         };
