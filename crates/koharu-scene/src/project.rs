@@ -58,6 +58,28 @@ pub struct Meta {
     /// translation of this project applies itself, each in its own box.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub corrections: Vec<crate::CorrectionRule>,
+    /// The other edition this project transfers from, linked where it
+    /// lives rather than copied in, so the project holds only its page
+    /// names and how they pair. Absent until one is chosen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<Reference>,
+}
+
+/// A linked reference edition: where it is, a fingerprint of what was
+/// there when it was chosen, and its pages' names in order. The pairing
+/// is the project's pages in order against these, shifted by `offset`
+/// (a reference with an extra cover pairs at 1). `enabled` is the
+/// transfer stage's switch, off until alignment exists to turn it on.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct Reference {
+    pub source: String,
+    pub fingerprint: String,
+    pub pages: Vec<String>,
+    #[serde(default)]
+    pub offset: i32,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub enabled: bool,
 }
 
 /// One translation-memory entry: `source` was translated as `target` in
@@ -467,5 +489,37 @@ impl Project {
             self.index.remove(&id);
         }
         layer
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn meta_without_reference_stays_as_it_was() {
+        let meta = Meta::default();
+        let json = serde_json::to_string(&meta).unwrap();
+        assert!(!json.contains("reference"));
+        let back: Meta = serde_json::from_str("{}").unwrap();
+        assert_eq!(back, meta);
+    }
+
+    #[test]
+    fn reference_round_trips_disabled() {
+        let meta = Meta {
+            reference: Some(Reference {
+                source: "/editions/official.cbz".to_owned(),
+                fingerprint: "3:1024:1700000000".to_owned(),
+                pages: vec!["cover".to_owned(), "001".to_owned()],
+                offset: 1,
+                enabled: false,
+            }),
+            ..Meta::default()
+        };
+        let json = serde_json::to_string(&meta).unwrap();
+        assert!(!json.contains("enabled"));
+        let back: Meta = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, meta);
     }
 }

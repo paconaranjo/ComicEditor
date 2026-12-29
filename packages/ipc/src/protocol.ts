@@ -897,6 +897,31 @@ export type Meta = {
    *  translation of this project applies itself, each in its own box.
    */
   corrections?: CorrectionRule[]
+  /**
+   *  Hand-added ahead of regeneration: the linked reference edition the
+   *  transfer stage pairs against. Absent until one is chosen.
+   */
+  reference?: Reference | null
+}
+
+/**
+ *  Hand-added ahead of regeneration: a linked reference edition — where
+ *  it lives, a fingerprint of what was there, its pages' names in order,
+ *  the pairing shift, and the transfer stage's switch, off by default.
+ */
+export type Reference = {
+  source: string
+  fingerprint: string
+  pages: string[]
+  offset?: number
+  enabled?: boolean
+}
+
+/**  Hand-added ahead of regeneration: a picked reference edition. */
+export type ReferenceSource = {
+  path: string
+  fingerprint: string
+  pages: string[]
 }
 
 /**  A model the translator or the agent can use, as rig's catalog describes it. */
@@ -2042,6 +2067,11 @@ export const commands = {
   /** Adds pages after the project's last: from picked or dropped files and folders, in name order, numbers by value, and an archive's or a PDF's own pages in theirs; or from the clipboard's image. Gives back the first page added, if any. */
   import: (source: ImportSource) =>
     runner('import', (options) => invoke<PageId | null>('import', { source }, options)),
+  /** Hand-added ahead of regeneration: picks a reference edition and answers its page names, importing nothing. */
+  pickReference: (folder: boolean) =>
+    runner('pick_reference', (options) =>
+      invoke<ReferenceSource | null>('pick_reference', { folder }, options),
+    ),
   /** Picks where the open project's pages go, and writes them there: `pages` alone, or every page when it's `None`, in the project's order. A picked folder already holding files of the kind the export writes is answered, with nothing written, as Lightroom's export asks before replacing one; given back as `destination`, the export writes into it. */
   export: (pages: PageId[] | null, format: ExportFormat, destination: string | null) =>
     runner('export', (options) =>

@@ -230,6 +230,7 @@
       "set_corrections": "Editar correcciones",
       "set_glossary": "Editar glosario",
       "set_locked": "Bloquear o desbloquear",
+      "set_reference": "Editar referencia",
       "set_source_text": "Editar texto original",
       "set_style": "Cambiar estilo de texto",
       "set_text": "Editar texto",
@@ -520,6 +521,25 @@
     "previous": "Página anterior",
     "read": "Leer",
     "rtl": "De derecha a izquierda"
+  },
+  "reference": {
+    "title": "Referencia",
+    "transfer": "Traspasar",
+    "disabled": "Desactivada",
+    "none": "Sin referencia",
+    "empty": "Elige la otra edición desde la que traspasar textos o color. Sus páginas se emparejan con las de este proyecto por orden.",
+    "pickFile": "Archivo…",
+    "pickFolder": "Carpeta…",
+    "linked": "La referencia queda enlazada donde está; el proyecto solo guarda su ruta y los nombres de sus páginas.",
+    "summary": "{{paired}} de {{total}} páginas emparejadas · {{unpaired}} de la referencia sin pareja",
+    "offset": "Desplazamiento",
+    "offsetLess": "Desplazar el emparejado atrás",
+    "offsetMore": "Desplazar el emparejado adelante",
+    "offsetHint": "Desplaza cuando una edición trae portada o créditos de más.",
+    "remove": "Quitar referencia",
+    "workPage": "Página {{number}}",
+    "noPair": "Sin pareja",
+    "stageOff": "La etapa Traspasar queda desactivada hasta confirmar la alineación."
   },
   "reasoning": {
     "high": "Alto",

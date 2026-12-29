@@ -19,7 +19,7 @@ import { ModelPicker } from '@/components/controls/ModelPicker'
 import { OutputPicker } from '@/components/controls/OutputPicker'
 import { RestoreChain } from '@/components/controls/RestoreChain'
 import { modelName, vendorOf } from '@/lib/models'
-import { send, useModels, usePreferences, useSavePreferences } from '@/lib/queries'
+import { send, useModels, usePreferences, useProject, useSavePreferences } from '@/lib/queries'
 import { pipelineStages, useKoharuStore, type PipelineScope } from '@/lib/store'
 import { languageName } from '@/lib/translation'
 import {
@@ -105,6 +105,9 @@ function RuntimeSelector({
   const saveOutput = useSavePreferences()
   const saveRestore = useSavePreferences()
   const setSettingsOpen = useKoharuStore((state) => state.setSettingsOpen)
+  const setReferenceOpen = useKoharuStore((state) => state.setReferenceOpen)
+  const showPanel = useKoharuStore((state) => state.showPanel)
+  const hasReference = useProject().data?.meta.reference != null
   const translator = preferences?.pipeline.translator ?? null
   const model = translator?.model || null
   const choices = availableModels(model, models.data ?? [])
@@ -215,6 +218,15 @@ function RuntimeSelector({
               onClick={() => setView('restore')}
             />
             <SelectorRow
+              label={t('reference.transfer')}
+              value={hasReference ? t('reference.disabled') : t('reference.none')}
+              onClick={() => {
+                setOpen(false)
+                setReferenceOpen(true)
+                showPanel('reference')
+              }}
+            />
+            <SelectorRow
               label={t('inference.output')}
               value={outputLabel}
               onClick={() => setView('output')}
@@ -302,6 +314,14 @@ function RuntimeSelector({
                   onSelect={toggleStage}
                 />
               ))}
+              <SelectorOption
+                value='transfer'
+                label={t('reference.transfer')}
+                detail={t('reference.stageOff')}
+                selected={false}
+                disabled
+                onSelect={() => undefined}
+              />
             </div>
           </MenuPanel>
         )}

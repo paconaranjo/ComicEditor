@@ -230,6 +230,7 @@
       "set_corrections": "編輯修正",
       "set_glossary": "編輯詞彙表",
       "set_locked": "鎖定或解鎖",
+      "set_reference": "Edit reference",
       "set_source_text": "編輯原文",
       "set_style": "變更文字樣式",
       "set_text": "編輯文字",
@@ -520,6 +521,25 @@
     "previous": "上一頁",
     "read": "閱讀",
     "rtl": "由右至左"
+  },
+  "reference": {
+    "title": "Reference",
+    "transfer": "Transfer",
+    "disabled": "Off",
+    "none": "No reference",
+    "empty": "Choose the other edition to transfer texts or color from. Its pages pair with this project's by order.",
+    "pickFile": "File…",
+    "pickFolder": "Folder…",
+    "linked": "The reference stays linked where it lives; the project holds only its path and page names.",
+    "summary": "{{paired}} of {{total}} pages paired · {{unpaired}} reference pages unpaired",
+    "offset": "Shift",
+    "offsetLess": "Shift pairing back",
+    "offsetMore": "Shift pairing forward",
+    "offsetHint": "Shift when one edition carries an extra cover or credits page.",
+    "remove": "Remove reference",
+    "workPage": "Page {{number}}",
+    "noPair": "No pair",
+    "stageOff": "The transfer stage stays off until alignment is confirmed."
   },
   "reasoning": {
     "high": "高",

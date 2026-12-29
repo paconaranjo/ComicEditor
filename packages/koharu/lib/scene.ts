@@ -5,7 +5,6 @@ import {
   type Change,
   type CharStyle,
   type CorrectionRule,
-  type Edit,
   type Face,
   type GlossaryTerm,
   type Kernel,
@@ -15,6 +14,7 @@ import {
   type Op,
   type PageId,
   type PathFit,
+  type Reference,
   type Role,
   type TextStyle,
   type Value,
@@ -269,6 +269,12 @@ export function replaceTexts(
  * translation apply themselves. */
 export function setCorrections(corrections: CorrectionRule[]): Promise<Change> {
   return edit('set_corrections', [{ op: 'update_meta', patch: { corrections } }])
+}
+
+/** Sets or clears this project's linked reference edition, which the
+ * transfer stage pairs its pages against. */
+export function setReference(reference: Reference | null): Promise<Change> {
+  return edit('set_reference', [{ op: 'update_meta', patch: { reference } }])
 }
 
 /** Marks a block's translation approved, or takes the approval back. */
