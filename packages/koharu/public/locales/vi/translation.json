@@ -226,6 +226,7 @@
       "resize": "Đổi kích thước",
       "restore": "Restore",
       "rotate": "Xoay",
+      "warp_text": "Curved text",
       "search_replace": "Tìm và thay",
       "set_corrections": "Sửa các sửa chữa",
       "set_glossary": "Sửa bảng thuật ngữ",
@@ -350,6 +351,14 @@
       "angle": "Angle",
       "fine": "Fine rotation",
       "reset": "Reset to 0°"
+    },
+    "curve": {
+      "title": "Curved text",
+      "style": "Curve style",
+      "arc": "Arc",
+      "wave": "Wave",
+      "amount": "Amount",
+      "straight": "Straight"
     },
     "vectors": {
       "addNode": "Add node",

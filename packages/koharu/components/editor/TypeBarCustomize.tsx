@@ -17,6 +17,7 @@ import {
   Spline,
   Sparkles,
   Type,
+  Waves,
   WrapText,
   X,
   type LucideIcon,
@@ -52,6 +53,7 @@ export const typeBarToolNameKey = {
   balloonVectors: 'inspector.vectors.balloon',
   nodes: 'inspector.vectors.nodes',
   fineRotation: 'inspector.rotation.fine',
+  curvedText: 'inspector.curve.title',
   opacity: 'inspector.opacity',
   contrast: 'story.contrast.button',
 } as const satisfies Record<TypeBarTool, string>
@@ -68,6 +70,7 @@ const toolIcons: Record<TypeBarTool, LucideIcon> = {
   balloonVectors: MessageCircleDashed,
   nodes: Spline,
   fineRotation: RotateCw,
+  curvedText: Waves,
   opacity: Blend,
   contrast: Scale,
 }

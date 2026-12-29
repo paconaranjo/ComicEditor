@@ -226,6 +226,7 @@
       "resize": "サイズ変更",
       "restore": "Restore",
       "rotate": "回転",
+      "warp_text": "Curved text",
       "search_replace": "検索と置換",
       "set_corrections": "修正を編集",
       "set_glossary": "用語集を編集",
@@ -350,6 +351,14 @@
       "angle": "Angle",
       "fine": "Fine rotation",
       "reset": "Reset to 0°"
+    },
+    "curve": {
+      "title": "Curved text",
+      "style": "Curve style",
+      "arc": "Arc",
+      "wave": "Wave",
+      "amount": "Amount",
+      "straight": "Straight"
     },
     "vectors": {
       "addNode": "Add node",

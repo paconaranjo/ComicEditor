@@ -226,6 +226,7 @@
       "resize": "調整大小",
       "restore": "Restore",
       "rotate": "旋轉",
+      "warp_text": "Curved text",
       "search_replace": "尋找與取代",
       "set_corrections": "編輯修正",
       "set_glossary": "編輯詞彙表",
@@ -350,6 +351,14 @@
       "angle": "Angle",
       "fine": "Fine rotation",
       "reset": "Reset to 0°"
+    },
+    "curve": {
+      "title": "Curved text",
+      "style": "Curve style",
+      "arc": "Arc",
+      "wave": "Wave",
+      "amount": "Amount",
+      "straight": "Straight"
     },
     "vectors": {
       "addNode": "Add node",
