@@ -226,6 +226,7 @@
       "resize": "Redimensionner",
       "restore": "Restore",
       "rotate": "Faire pivoter",
+      "warp_text": "Texte en courbe",
       "search_replace": "Rechercher et remplacer",
       "set_corrections": "Modifier les corrections",
       "set_glossary": "Modifier le glossaire",
@@ -350,6 +351,14 @@
       "angle": "Angle",
       "fine": "Rotation fine",
       "reset": "Réinitialiser à 0°"
+    },
+    "curve": {
+      "title": "Texte en courbe",
+      "style": "Style de courbe",
+      "arc": "Arc",
+      "wave": "Vague",
+      "amount": "Quantité",
+      "straight": "Droit"
     },
     "vectors": {
       "addNode": "Ajouter un nœud",

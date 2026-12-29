@@ -37,9 +37,15 @@ describe('type bar profiles', () => {
     expect(typeBarFactory.specialized).toContain('balloonVectors')
     expect(typeBarFactory.specialized).toContain('nodes')
     expect(typeBarFactory.specialized).toContain('fineRotation')
+    expect(typeBarFactory.specialized).toContain('curvedText')
     expect(
       sanitizeTypeBarGroups({ specialized: ['balloonVectors', 'nodes', 'opacity', 'contrast'] })
         .specialized,
+    ).toEqual(typeBarFactory.specialized)
+    expect(
+      sanitizeTypeBarGroups({
+        specialized: ['balloonVectors', 'nodes', 'fineRotation', 'opacity', 'contrast'],
+      }).specialized,
     ).toEqual(typeBarFactory.specialized)
   })
 

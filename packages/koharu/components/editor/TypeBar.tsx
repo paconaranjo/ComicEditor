@@ -26,6 +26,7 @@ import {
   TypeOutline,
   UnfoldHorizontal,
   UnfoldVertical,
+  Waves,
 } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -63,6 +64,7 @@ import { readPage, send, useFonts, usePage, usePreferences, useProject } from '@
 import { savedPart } from '@/lib/savedStyles'
 import {
   previewRotation,
+  previewWarp,
   previewStyle,
   rotateLayers,
   setCase,
@@ -72,6 +74,7 @@ import {
   setStyle,
   setText,
   setVisibility,
+  setWarp,
   updateLettering,
   updateStyle,
 } from '@/lib/scene'
@@ -96,6 +99,14 @@ import {
   type TypeBarTool,
 } from '@/lib/typeBar'
 import {
+  WARP_BEND_MAX,
+  WARP_BEND_MIN,
+  WARP_BEND_STEP,
+  sameWarp,
+  warpBend,
+  warpValue,
+} from '@/lib/warp'
+import {
   commands,
   type Align,
   type Bounds,
@@ -112,6 +123,8 @@ import {
   type Role,
   type Text,
   type TextStyle,
+  type Warp,
+  type WarpStyle,
 } from '@koharu/ipc/protocol'
 import {
   DropdownMenu,
@@ -251,10 +264,14 @@ export function TypeBar() {
   const [held, setHeld] = useState<Bounds | null>(null)
   const [rotationOpen, setRotationOpen] = useState(false)
   const [rotationDraft, setRotationDraft] = useState<number | null>(null)
+  const [warpOpen, setWarpOpen] = useState(false)
+  const [warpDraft, setWarpDraft] = useState<{ style: WarpStyle; bend: number } | null>(null)
   useEffect(() => {
     setHeld(null)
     setRotationOpen(false)
     setRotationDraft(null)
+    setWarpOpen(false)
+    setWarpDraft(null)
   }, [selectedIds])
   /** Shows what `change` would make of `patch`. */
   const show = (patch: TextStyle) => {
@@ -357,6 +374,31 @@ export function TypeBar() {
   }
   const cancelAngle = () => {
     setRotationDraft(null)
+    void preview(null)
+  }
+  // Curved text bends the one selected text's envelope, as Photoshop's
+  // Warp Text does; a locked text takes no bend, and typing has no layer
+  // to bend yet.
+  const currentWarp: Warp | null = single ? (letteringOf(single.layer)?.warp ?? null) : null
+  const warpDisabled = !single || isLockedLayer(single) || Boolean(typing)
+  const shownWarp = warpDraft ?? {
+    style: currentWarp?.style ?? ('arc' as WarpStyle),
+    bend: currentWarp?.bend ?? 0,
+  }
+  const previewBend = (style: WarpStyle, bend: number) => {
+    const next = { style, bend: warpBend(bend) }
+    setWarpDraft(next)
+    if (!warpDisabled && single) void previewWarp([single.layer], warpValue(next.style, next.bend))
+  }
+  const commitWarp = (style: WarpStyle, bend: number) => {
+    if (warpDisabled || !single) return
+    const next = warpValue(style, bend)
+    setWarpDraft(null)
+    if (!sameWarp(next, currentWarp)) send(setWarp, [single.layer], next)
+    else void preview(null)
+  }
+  const cancelWarp = () => {
+    setWarpDraft(null)
     void preview(null)
   }
   const contrastRun = useMutation({
@@ -714,6 +756,30 @@ export function TypeBar() {
             <RotateCw className='size-3.5' />
           </TooltipTrigger>
           <TooltipContent>{t('inspector.rotation.fine')}</TooltipContent>
+        </Tooltip>
+      </>
+    ),
+    curvedText: (
+      <>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Toggle
+                size='sm'
+                aria-label={t('inspector.curve.title')}
+                className={toggle}
+                disabled={warpDisabled}
+                pressed={warpOpen}
+                onPressedChange={(pressed) => {
+                  setWarpOpen(pressed)
+                  if (!pressed) cancelWarp()
+                }}
+              />
+            }
+          >
+            <Waves className='size-3.5' />
+          </TooltipTrigger>
+          <TooltipContent>{t('inspector.curve.title')}</TooltipContent>
         </Tooltip>
       </>
     ),
@@ -1209,6 +1275,74 @@ export function TypeBar() {
             onClick={() => commitAngle(0)}
           >
             0°
+          </button>
+        </div>
+      )}
+      {warpOpen && !warpDisabled && (
+        <div className='flex items-center gap-1 border-t border-border/60 pt-1.5 text-[11px]'>
+          <span className='shrink-0 text-muted-foreground'>{t('inspector.curve.title')}</span>
+          <div
+            role='group'
+            aria-label={t('inspector.curve.style')}
+            className='flex shrink-0 gap-px rounded-md border border-input bg-background p-px'
+          >
+            {(['arc', 'wave'] as const).map((style) => (
+              <button
+                key={style}
+                type='button'
+                aria-pressed={shownWarp.style === style}
+                className={cn(
+                  'h-5 rounded-[calc(var(--radius-md)-2px)] px-1.5 text-muted-foreground hover:text-foreground',
+                  shownWarp.style === style &&
+                    'bg-primary text-primary-foreground hover:text-primary-foreground',
+                )}
+                onClick={() =>
+                  shownWarp.bend === 0
+                    ? setWarpDraft({ style, bend: 0 })
+                    : commitWarp(style, shownWarp.bend)
+                }
+              >
+                {t(`inspector.curve.${style}`)}
+              </button>
+            ))}
+          </div>
+          <input
+            type='range'
+            aria-label={t('inspector.curve.amount')}
+            min={WARP_BEND_MIN}
+            max={WARP_BEND_MAX}
+            step={WARP_BEND_STEP}
+            value={shownWarp.bend}
+            className='min-w-0 grow'
+            onChange={(event) => previewBend(shownWarp.style, Number(event.target.value))}
+            onPointerUp={() => commitWarp(shownWarp.style, shownWarp.bend)}
+            onKeyUp={(event) => {
+              if (event.key === 'Escape') cancelWarp()
+              else commitWarp(shownWarp.style, shownWarp.bend)
+            }}
+          />
+          <input
+            type='number'
+            aria-label={t('inspector.curve.amount')}
+            min={WARP_BEND_MIN}
+            max={WARP_BEND_MAX}
+            step={WARP_BEND_STEP}
+            value={shownWarp.bend}
+            className='h-5 w-14 shrink-0 rounded border border-input bg-background px-1 text-right'
+            onChange={(event) => previewBend(shownWarp.style, Number(event.target.value))}
+            onBlur={() => commitWarp(shownWarp.style, shownWarp.bend)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') commitWarp(shownWarp.style, shownWarp.bend)
+              if (event.key === 'Escape') cancelWarp()
+            }}
+          />
+          <button
+            type='button'
+            aria-label={t('inspector.curve.straight')}
+            className='h-5 shrink-0 rounded px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+            onClick={() => commitWarp(shownWarp.style, 0)}
+          >
+            {t('inspector.curve.straight')}
           </button>
         </div>
       )}

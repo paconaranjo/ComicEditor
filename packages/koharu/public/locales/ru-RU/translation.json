@@ -226,6 +226,7 @@
       "resize": "Изменение размера",
       "restore": "Restore",
       "rotate": "Поворот",
+      "warp_text": "Curved text",
       "search_replace": "Найти и заменить",
       "set_corrections": "Изменить исправления",
       "set_glossary": "Изменить глоссарий",
@@ -350,6 +351,14 @@
       "angle": "Angle",
       "fine": "Fine rotation",
       "reset": "Reset to 0°"
+    },
+    "curve": {
+      "title": "Curved text",
+      "style": "Curve style",
+      "arc": "Arc",
+      "wave": "Wave",
+      "amount": "Amount",
+      "straight": "Straight"
     },
     "vectors": {
       "addNode": "Add node",

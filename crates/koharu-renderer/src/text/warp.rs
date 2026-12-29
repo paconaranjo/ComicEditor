@@ -52,34 +52,68 @@ impl Envelope {
             return point;
         }
         let u = (along / length).clamp(0.0, 1.0);
-        let (shift, stretch) = match self.warp.style {
+        let (shift, stretch) = self.bend(u, depth);
+        let across = depth / 2.0 + (across - depth / 2.0) * stretch + shift;
+        match self.vertical {
+            false => Point::new(point.x, self.bounds.y0 + across),
+            true => Point::new(self.bounds.x0 + across, point.y),
+        }
+    }
+
+    /// How far across, and how stretched, the envelope is at `u` along it.
+    fn bend(&self, u: f64, depth: f64) -> (f64, f64) {
+        let bend = f64::from(self.warp.bend) / 100.0;
+        let up = match self.vertical {
+            false => -1.0,
+            true => 1.0,
+        };
+        match self.warp.style {
             // A bell: nothing at the ends, most in the middle, where the
             // letters also stretch across the line. Positive bends up in
             // horizontal text, so across shrinks; a vertical column arches
             // the other way, to the right.
             WarpStyle::Arc => {
                 let bell = 1.0 - (2.0 * u - 1.0).powi(2);
-                let up = match self.vertical {
-                    false => -1.0,
-                    true => 1.0,
-                };
                 (
                     up * bend * depth * 0.5 * bell,
                     1.0 + bend.abs() * 0.5 * bell,
                 )
             }
-            WarpStyle::Wave => {
-                let up = match self.vertical {
-                    false => -1.0,
-                    true => 1.0,
-                };
-                (
-                    up * bend * depth * 0.35 * (std::f64::consts::TAU * u).sin(),
-                    1.0,
-                )
-            }
+            WarpStyle::Wave => (
+                up * bend * depth * 0.35 * (std::f64::consts::TAU * u).sin(),
+                1.0,
+            ),
+        }
+    }
+
+    /// Where `point`, on the curve, stood before it bent: the inverse of
+    /// `map`, for a press or caret on curved text. The envelope never moves
+    /// a point along the line, so `u` reads straight off it and only the
+    /// across place undoes its shift and stretch.
+    pub(crate) fn inverse(&self, point: Point) -> Point {
+        if f64::from(self.warp.bend) == 0.0 {
+            return point;
+        }
+        let (along, across, length, depth) = match self.vertical {
+            false => (
+                point.x - self.bounds.x0,
+                point.y - self.bounds.y0,
+                self.bounds.width(),
+                self.bounds.height(),
+            ),
+            true => (
+                point.y - self.bounds.y0,
+                point.x - self.bounds.x0,
+                self.bounds.height(),
+                self.bounds.width(),
+            ),
         };
-        let across = depth / 2.0 + (across - depth / 2.0) * stretch + shift;
+        if length <= 0.0 || depth <= 0.0 {
+            return point;
+        }
+        let u = (along / length).clamp(0.0, 1.0);
+        let (shift, stretch) = self.bend(u, depth);
+        let across = depth / 2.0 + (across - depth / 2.0 - shift) / stretch;
         match self.vertical {
             false => Point::new(point.x, self.bounds.y0 + across),
             true => Point::new(self.bounds.x0 + across, point.y),
@@ -179,6 +213,38 @@ mod tests {
         );
         assert_eq!(arc.map(Point::new(20.0, 0.0)), Point::new(20.0, 0.0));
         assert_eq!(arc.map(Point::new(20.0, 100.0)), Point::new(40.0, 100.0));
+    }
+
+    #[test]
+    fn the_inverse_undoes_the_curve() {
+        for style in [WarpStyle::Arc, WarpStyle::Wave] {
+            for bend in [-100.0, -50.0, 50.0, 100.0] {
+                let envelope = envelope(style, bend, false);
+                for point in [
+                    Point::new(0.0, 20.0),
+                    Point::new(50.0, 0.0),
+                    Point::new(100.0, 40.0),
+                    Point::new(175.0, 10.0),
+                ] {
+                    let back = envelope.inverse(envelope.map(point));
+                    assert!(
+                        (back.x - point.x).abs() < 1e-9 && (back.y - point.y).abs() < 1e-9,
+                        "{style:?} {bend} {point:?} -> {back:?}"
+                    );
+                }
+            }
+        }
+        let vertical = Envelope::new(
+            Warp {
+                style: WarpStyle::Wave,
+                bend: Bend::try_from(75.0).expect("in range"),
+            },
+            Rect::new(0.0, 0.0, 40.0, 200.0),
+            true,
+        );
+        let point = Point::new(10.0, 50.0);
+        let back = vertical.inverse(vertical.map(point));
+        assert!((back.x - point.x).abs() < 1e-9 && (back.y - point.y).abs() < 1e-9);
     }
 
     #[test]

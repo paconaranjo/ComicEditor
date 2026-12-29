@@ -19,6 +19,7 @@ import {
   type Role,
   type TextStyle,
   type Value,
+  type Warp,
 } from '@koharu/ipc/protocol'
 
 import { recaseSpans, type TextCase } from './case'
@@ -233,6 +234,29 @@ export function previewRotation(layers: LayerId[], by: Projection): Promise<void
     label: 'rotate',
     ops: layers.map((layer) => ({ op: 'transform_layer', layer, transform: by })),
   })
+}
+
+/** The ops setting each layer's curve, or straightening it with `null`:
+ * a text's own warp, and a block's translation's, which is what it draws. */
+function warped(layers: Layer[], warp: Warp | null): Op[] {
+  return layers
+    .filter((layer) => isTextLayer(layer) || isBlockLayer(layer))
+    .map((layer): Op => {
+      const patch: Value = isBlockLayer(layer)
+        ? { translation: { warp: warp && { ...warp } } }
+        : { warp: warp && { ...warp } }
+      return { op: 'update_layer', layer: layer.id, patch }
+    })
+}
+
+/** Bends each layer's text on a curve, or straightens it, in one undo step. */
+export function setWarp(layers: Layer[], warp: Warp | null): Promise<Change> {
+  return edit('warp_text', warped(layers, warp))
+}
+
+/** Shows the page as `setWarp` would leave it, while the bend is chosen. */
+export function previewWarp(layers: Layer[], warp: Warp | null): Promise<void> {
+  return preview({ label: 'warp_text', ops: warped(layers, warp) })
 }
 
 export function deletePages(pages: PageId[]): Promise<Change> {

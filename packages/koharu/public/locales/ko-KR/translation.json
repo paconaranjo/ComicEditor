@@ -226,6 +226,7 @@
       "resize": "크기 조정",
       "restore": "Restore",
       "rotate": "회전",
+      "warp_text": "Curved text",
       "search_replace": "찾기와 바꾸기",
       "set_corrections": "수정 편집",
       "set_glossary": "용어집 편집",
@@ -350,6 +351,14 @@
       "angle": "Angle",
       "fine": "Fine rotation",
       "reset": "Reset to 0°"
+    },
+    "curve": {
+      "title": "Curved text",
+      "style": "Curve style",
+      "arc": "Arc",
+      "wave": "Wave",
+      "amount": "Amount",
+      "straight": "Straight"
     },
     "vectors": {
       "addNode": "Add node",

@@ -260,10 +260,15 @@ impl Lettering {
         let line = &self.layout.lines[self.line(offset)];
         let along = f64::from(line.along(offset));
         let to_text = logical(self.vertical).inverse();
-        Line::new(
+        let caret = Line::new(
             to_text * Point::new(along, f64::from(line.top)),
             to_text * Point::new(along, f64::from(line.top + line.pitch)),
-        )
+        );
+        // On curved text the caret bends with its letters.
+        match &self.layout.envelope {
+            Some(envelope) => Line::new(envelope.map(caret.p0), envelope.map(caret.p1)),
+            None => caret,
+        }
     }
 
     /// The offset a press at `point` puts the caret at: on the line whose box
@@ -273,6 +278,11 @@ impl Lettering {
         if self.empty {
             return 0;
         }
+        // A press lands on the curve; undo it before looking the cluster up.
+        let point = match &self.layout.envelope {
+            Some(envelope) => envelope.inverse(point),
+            None => point,
+        };
         let point = logical(self.vertical) * point;
         let lines = &self.layout.lines;
         let line = lines
@@ -314,13 +324,19 @@ impl Lettering {
                 }
             }
             rects.extend(runs.into_iter().map(|(from, to)| {
-                physical(
+                let rect = physical(
                     self.vertical,
                     f64::from(from),
                     f64::from(line.top),
                     f64::from(to),
                     f64::from(line.top + line.pitch),
-                )
+                );
+                // The highlight covers the bent letters, not where they
+                // would stand straight.
+                match &self.layout.envelope {
+                    Some(envelope) => envelope.map_rect(rect),
+                    None => rect,
+                }
             }));
         }
         rects
