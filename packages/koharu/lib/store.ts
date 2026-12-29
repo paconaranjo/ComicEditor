@@ -99,9 +99,7 @@ export function stageSelectionDiagnostic(
 ): { saved: string[]; sanitized: Stage[] } {
   return {
     saved: Array.isArray(saved)
-      ? saved.map((stage) =>
-          pipelineStages.includes(stage as Stage) ? String(stage) : 'unknown',
-        )
+      ? saved.map((stage) => (pipelineStages.includes(stage as Stage) ? String(stage) : 'unknown'))
       : ['unknown'],
     sanitized: [...sanitized],
   }
