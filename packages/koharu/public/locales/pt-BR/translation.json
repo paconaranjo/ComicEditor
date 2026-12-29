@@ -230,6 +230,7 @@
       "set_corrections": "Editar correções",
       "set_glossary": "Editar glossário",
       "set_locked": "Bloquear ou desbloquear",
+      "set_reference": "Edit reference",
       "set_source_text": "Editar texto original",
       "set_style": "Alterar estilo do texto",
       "set_text": "Editar texto",
@@ -525,6 +526,25 @@
     "previous": "Página anterior",
     "read": "Ler",
     "rtl": "Da direita para a esquerda"
+  },
+  "reference": {
+    "title": "Reference",
+    "transfer": "Transfer",
+    "disabled": "Off",
+    "none": "No reference",
+    "empty": "Choose the other edition to transfer texts or color from. Its pages pair with this project's by order.",
+    "pickFile": "File…",
+    "pickFolder": "Folder…",
+    "linked": "The reference stays linked where it lives; the project holds only its path and page names.",
+    "summary": "{{paired}} of {{total}} pages paired · {{unpaired}} reference pages unpaired",
+    "offset": "Shift",
+    "offsetLess": "Shift pairing back",
+    "offsetMore": "Shift pairing forward",
+    "offsetHint": "Shift when one edition carries an extra cover or credits page.",
+    "remove": "Remove reference",
+    "workPage": "Page {{number}}",
+    "noPair": "No pair",
+    "stageOff": "The transfer stage stays off until alignment is confirmed."
   },
   "reasoning": {
     "high": "Alto",

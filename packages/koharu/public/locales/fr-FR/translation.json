@@ -230,6 +230,7 @@
       "set_corrections": "Modifier les corrections",
       "set_glossary": "Modifier le glossaire",
       "set_locked": "Verrouiller ou déverrouiller",
+      "set_reference": "Modifier la référence",
       "set_source_text": "Modifier le texte source",
       "set_style": "Modifier le style du texte",
       "set_text": "Modifier le texte",
@@ -525,6 +526,25 @@
     "previous": "Page précédente",
     "read": "Lire",
     "rtl": "De droite à gauche"
+  },
+  "reference": {
+    "title": "Référence",
+    "transfer": "Transférer",
+    "disabled": "Désactivée",
+    "none": "Sans référence",
+    "empty": "Choisissez l'autre édition depuis laquelle transférer les textes ou la couleur. Ses pages s'apparient à celles de ce projet dans l'ordre.",
+    "pickFile": "Fichier…",
+    "pickFolder": "Dossier…",
+    "linked": "La référence reste liée où elle se trouve ; le projet ne garde que son chemin et les noms de ses pages.",
+    "summary": "{{paired}} pages appariées sur {{total}} · {{unpaired}} pages de référence sans paire",
+    "offset": "Décalage",
+    "offsetLess": "Reculer l'appariement",
+    "offsetMore": "Avancer l'appariement",
+    "offsetHint": "Décalez quand une édition a une couverture ou des crédits en plus.",
+    "remove": "Retirer la référence",
+    "workPage": "Page {{number}}",
+    "noPair": "Sans paire",
+    "stageOff": "L'étape Transférer reste désactivée jusqu'à la confirmation de l'alignement."
   },
   "reasoning": {
     "high": "Élevé",

@@ -53,7 +53,7 @@ export interface Camera {
 }
 
 /** The right pane's tabs. */
-export type Panel = 'layers' | 'story' | 'agent'
+export type Panel = 'layers' | 'story' | 'agent' | 'reference'
 export type PipelineScope = 'selected-pages' | 'project'
 
 /** A restoration waiting on its before/after preview: the two pictures as
@@ -170,6 +170,9 @@ interface KoharuStore {
   typeBarProfile: TypeBarProfile | null
   /** Whether the main window reads the open project, not edits it. */
   reading: boolean
+  /** Whether the Reference tab shows: opened from Stages → Transfer, or
+   * kept by a project that already holds a reference. Never persisted. */
+  referenceOpen: boolean
   /** How far an extension's chapter loading into the open project went. */
   loading: Loading | null
   selectPages: (pages: PageId[]) => void
@@ -194,6 +197,7 @@ interface KoharuStore {
   setTypeBarGroups: (groups: TypeBarGroups) => void
   setTypeBarProfile: (profile: TypeBarProfile | null) => void
   setReading: (reading: boolean) => void
+  setReferenceOpen: (open: boolean) => void
   selectLayers: (layers: LayerId[]) => void
   setTool: (tool: CanvasTool) => void
   setBrush: (brush: CanvasBrush) => void
@@ -247,6 +251,7 @@ export const useKoharuStore = create<KoharuStore>()(
       typeBarGroups: sanitizeTypeBarGroups(null),
       typeBarProfile: null,
       reading: false,
+      referenceOpen: false,
       loading: null,
       selectPages: (selectedPages) => set({ selectedPages: [...new Set(selectedPages)] }),
       showPanel: (panel) => set({ panel, storyHover: null }),
@@ -272,6 +277,7 @@ export const useKoharuStore = create<KoharuStore>()(
         set({ typeBarGroups: sanitizeTypeBarGroups(typeBarGroups) }),
       setTypeBarProfile: (typeBarProfile) => set({ typeBarProfile }),
       setReading: (reading) => set({ reading }),
+      setReferenceOpen: (referenceOpen) => set({ referenceOpen }),
       selectLayers: (selectedLayers) => set({ selectedLayers: [...new Set(selectedLayers)] }),
       setTool: (tool) => set({ tool }),
       setBrush: (brush) => set({ brush }),

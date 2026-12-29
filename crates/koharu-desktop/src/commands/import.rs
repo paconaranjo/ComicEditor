@@ -43,7 +43,7 @@ use rars::ArchiveReader;
 use rayon::prelude::*;
 use rig_core::tool::{Tool, ToolContext, ToolExecutionError};
 use schemars::JsonSchema;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use specta::Type;
 use tauri::{State, Window};
@@ -209,6 +209,163 @@ fn reader(path: &Path) -> Option<Reader> {
         }),
         _ => None,
     }
+}
+
+/// A reference edition as picked: where it lives, a fingerprint of what
+/// was there, and its pages' names in order. Nothing is read into the
+/// project; the reference stays linked where it is.
+#[derive(Clone, Debug, Serialize, Type)]
+pub struct ReferenceSource {
+    pub path: String,
+    pub fingerprint: String,
+    pub pages: Vec<String>,
+}
+
+/// Picks a reference edition — one file (an archive, a PDF, or an image)
+/// or a folder of images — and answers its page names in order, without
+/// importing anything. Nothing when the pick was canceled.
+#[tauri::command]
+#[specta::specta]
+pub async fn pick_reference(
+    window: Window<CefRuntime>,
+    folder: bool,
+) -> Result<Option<ReferenceSource>> {
+    let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
+    let picked = if folder {
+        dialog.pick_folder().await.map(|f| f.path().to_owned())
+    } else {
+        let extensions = EXTENSIONS.map(|e| match cfg!(target_os = "linux") {
+            true => String::from_iter(e.chars().map(|c| format!("[{c}{}]", c.to_uppercase()))),
+            false => e.to_owned(),
+        });
+        dialog
+            .add_filter("Pages", &extensions)
+            .pick_file()
+            .await
+            .map(|f| f.path().to_owned())
+    };
+    let Some(path) = picked else {
+        return Ok(None);
+    };
+    Ok(Some(
+        tokio::task::spawn_blocking(move || describe_reference(&path)).await??,
+    ))
+}
+
+/// The page names of the reference at `path`, in order, and a fingerprint
+/// of its size and newest change, so a reference that moved or changed
+/// can be told from the one that was picked.
+fn describe_reference(path: &Path) -> anyhow::Result<ReferenceSource> {
+    let fingerprint = |count: usize, bytes: u64, newest: u64| format!("{count}:{bytes}:{newest}");
+    let stamp = |path: &Path| -> (u64, u64) {
+        let Ok(meta) = fs_err::metadata(path) else {
+            return (0, 0);
+        };
+        let newest = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_secs());
+        (meta.len(), newest)
+    };
+    let (pages, bytes, newest) = if path.is_dir() {
+        let mut files: Vec<PathBuf> = fs_err::read_dir(path)?
+            .filter_map(|entry| Some(entry.ok()?.path()))
+            .filter(|file| file.is_file() && raster(file))
+            .collect();
+        alphanumeric_sort::sort_path_slice(&mut files);
+        let (mut bytes, mut newest) = (0u64, 0u64);
+        for file in &files {
+            let (len, at) = stamp(file);
+            bytes += len;
+            newest = newest.max(at);
+        }
+        let names = files
+            .iter()
+            .map(|file| stem(file).unwrap_or_default())
+            .collect();
+        (names, bytes, newest)
+    } else {
+        let (bytes, newest) = stamp(path);
+        let names = match path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(str::to_ascii_lowercase)
+            .as_deref()
+        {
+            Some("zip" | "cbz") => {
+                let mut archive = zip::ZipArchive::new(File::open(path)?)
+                    .with_context(|| format!("failed to read the archive {}", path.display()))?;
+                let mut names = Vec::new();
+                for index in 0..archive.len() {
+                    let member = archive.by_index(index)?;
+                    let name = member.name().map(|n| n.into_owned()).unwrap_or_default();
+                    if !member.is_dir() && raster(Path::new(&name)) && !METADATA.is_match(&name) {
+                        names.push(name);
+                    }
+                }
+                alphanumeric_sort::sort_slice_by_str_key(&mut names, |name| name);
+                names
+                    .iter()
+                    .map(|name| {
+                        stem(Path::new(
+                            name.rsplit(['/', '\\']).next().unwrap_or_default(),
+                        ))
+                        .unwrap_or_default()
+                    })
+                    .collect()
+            }
+            Some("rar" | "cbr") => {
+                let archive = ArchiveReader::read_path(path)
+                    .with_context(|| format!("failed to open the archive {}", path.display()))?;
+                let names = Rc::new(RefCell::new(Vec::new()));
+                let found = Rc::clone(&names);
+                archive.extract_to(None, |entry| {
+                    let name = entry.name_lossy();
+                    if !entry.is_directory && raster(Path::new(&name)) && !METADATA.is_match(&name)
+                    {
+                        found.borrow_mut().push(name);
+                    }
+                    Ok(Box::new(io::sink()))
+                })?;
+                let mut names = names.take();
+                alphanumeric_sort::sort_slice_by_str_key(&mut names, |name| name);
+                names
+                    .iter()
+                    .map(|name| {
+                        stem(Path::new(
+                            name.rsplit(['/', '\\']).next().unwrap_or_default(),
+                        ))
+                        .unwrap_or_default()
+                    })
+                    .collect()
+            }
+            Some("pdf") => {
+                let pdf = Pdf::new(read_limited(path, MAX_FILE_BYTES)?).map_err(|error| {
+                    anyhow::anyhow!("failed to parse {}: {error:?}", path.display())
+                })?;
+                let file = stem(path).unwrap_or_default();
+                let digits = pdf.pages().len().to_string().len().max(3);
+                (1..=pdf.pages().len())
+                    .map(|page| format!("{file}-{page:0digits$}"))
+                    .collect()
+            }
+            _ if raster(path) => vec![stem(path).unwrap_or_default()],
+            _ => bail!("{} isn't an image, an archive, or a PDF", path.display()),
+        };
+        (names, bytes, newest)
+    };
+    if pages.is_empty() {
+        bail!("{} holds no pages", path.display());
+    }
+    if pages.len() > MAX_PAGES {
+        bail!("{} holds over {MAX_PAGES} pages", path.display());
+    }
+    Ok(ReferenceSource {
+        fingerprint: fingerprint(pages.len(), bytes, newest),
+        path: path.to_string_lossy().into_owned(),
+        pages,
+    })
 }
 
 /// Adds pages after the project's last: from picked or dropped files and
