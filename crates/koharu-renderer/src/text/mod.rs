@@ -6,7 +6,7 @@
 use std::ops::Range;
 
 use anyhow::Result;
-use koharu_scene::{Align, CharStyle, Color, Text};
+use koharu_scene::{Align, CharStyle, Color, Text, Warp};
 use kurbo::Rect;
 
 use self::{room::Room, shape::ShapedText, style::Styled};
@@ -25,7 +25,9 @@ mod room;
 mod ruby;
 mod shape;
 mod style;
+mod warp;
 
+pub(crate) use self::warp::Envelope;
 pub(crate) use self::{
     arrange::TextLayout,
     breaks::preload_dictionary,
@@ -86,6 +88,8 @@ pub struct ResolvedText {
     /// The characters no font of their span has, drawn as its first font's
     /// missing glyph, in code point order.
     pub uncovered: Vec<char>,
+    /// Its curve, when it has one; `lines` are already bent by it.
+    pub warp: Option<Warp>,
 }
 
 /// `text` laid out, each span set in the chain `fonts` gives for its

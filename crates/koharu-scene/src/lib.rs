@@ -34,6 +34,9 @@ pub use project::{
 };
 pub use query::{Answer, PageSummary, ProjectAnswer, Query};
 pub use session::{EXTENSION, Session};
-pub use text::{CharStyle, Emphasis, Face, Kernel, Orientation, RichText, Span, Text, TextStyle};
+pub use text::{
+    Bend, CharStyle, Emphasis, Face, Kernel, Orientation, RichText, Span, Text, TextStyle, Warp,
+    WarpStyle,
+};
 pub use tiles::{Tile, Tiles};
 pub use values::*;

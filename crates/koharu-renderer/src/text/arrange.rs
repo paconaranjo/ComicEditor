@@ -11,7 +11,7 @@ use kurbo::{Affine, Rect, Vec2};
 use unicode_bidi::{BidiInfo, Level};
 
 use super::{
-    ResolvedText, TextRun,
+    Envelope, ResolvedText, TextRun,
     breaks::{Break, Segment, TAB, next_stop},
     emphasis::{self, ShapedMark},
     fit::{Placed, PlacedLine},
@@ -34,8 +34,12 @@ pub(crate) struct TextLayout {
     /// Where each line's characters lie, for typing into it.
     pub lines: Vec<LineMap>,
     pub resolved: ResolvedText,
-    /// What the text covers, its strokes included, in its own coordinates.
+    /// What the text covers, its strokes included, in its own coordinates,
+    /// bent by its curve when it has one.
     pub bounds: Rect,
+    /// Its curve's envelope over the box it composed in, when it has one:
+    /// glyph outlines deform through it before the projection.
+    pub envelope: Option<Envelope>,
 }
 
 /// The font and positioned glyphs of one of a layout's runs.
@@ -192,6 +196,14 @@ pub(super) fn arrange(
         })
         .fold(0.0, f32::max);
     let utf16 = |at: &usize| utf16(&styled.text, *at);
+    let composed = bounds.unwrap_or(placed.frame);
+    let envelope = styled
+        .warp
+        .map(|warp| Envelope::new(warp, composed, styled.vertical));
+    let bent = |rect: Rect| match &envelope {
+        Some(envelope) => envelope.map_rect(rect),
+        None => rect,
+    };
     Ok(TextLayout {
         runs,
         lines,
@@ -203,7 +215,7 @@ pub(super) fn arrange(
             scale,
             lines: line_boxes
                 .into_iter()
-                .map(|line| line.inflate(f64::from(grown), f64::from(grown)))
+                .map(|line| bent(line.inflate(f64::from(grown), f64::from(grown))))
                 .collect(),
             hyphens: hyphens.iter().map(utf16).collect(),
             overflowed: placed.overflowed,
@@ -212,10 +224,10 @@ pub(super) fn arrange(
             rtl: shaped.rtl_at(0),
             line_height: styled.line_height,
             uncovered: uncovered(shaped),
+            warp: styled.warp,
         },
-        bounds: bounds
-            .unwrap_or(placed.frame)
-            .inflate(f64::from(grown), f64::from(grown)),
+        bounds: bent(composed.inflate(f64::from(grown), f64::from(grown))),
+        envelope,
     })
 }
 
