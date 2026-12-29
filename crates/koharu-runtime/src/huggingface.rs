@@ -11,8 +11,8 @@ use backon::Retryable;
 use hf_hub::{
     HFClient, HFError, RepoType, RepoTypeAny,
     progress::{DownloadEvent, ProgressEvent, ProgressHandler},
-    repository::RepoTreeEntry,
 };
+use serde::{Deserialize, Serialize};
 use sha1::Digest as _;
 use sha2::Digest as _;
 use tokio::sync::OnceCell;
@@ -130,70 +130,55 @@ impl Repository {
     /// a download matching them is the file the pin names, whoever served
     /// the bytes.
     async fn expected(&self, name: &str) -> Result<Expected> {
-        let (owner, repository) = hf_hub::split_id(self.id);
-        let repository = client().await?.repository(self.kind, owner, repository);
-        let entries = repository
-            .get_paths_info()
-            .paths(vec![name.to_owned()])
-            .revision(self.commit)
-            .send()
-            .await
-            .with_context(|| format!("couldn't ask the Hub what {name} is at {}", self.commit))?;
-        let (oid, size, lfs) = entries
-            .into_iter()
-            .find_map(|entry| match entry {
-                RepoTreeEntry::File {
-                    oid,
-                    size,
-                    path,
-                    lfs,
-                    ..
-                } if path == name => Some((oid, size, lfs)),
-                _ => None,
-            })
-            .with_context(|| format!("{name} is not in {} at {}", self.id, self.commit))?;
-        match lfs {
-            // An LFS file's content hash is its SHA-256. paths-info names
-            // it `oid`, which hf-hub does not read into `sha256`, so it
-            // arrives empty; the resolve HEAD's ETag is that same SHA-256.
-            Some(lfs) => {
-                let sha256 = match lfs.sha256 {
-                    Some(sha256) => sha256,
-                    None => {
-                        let metadata = repository
-                            .get_file_metadata()
-                            .filepath(name.to_owned())
-                            .revision(self.commit)
-                            .send()
-                            .await
-                            .with_context(|| {
-                                format!("couldn't ask the Hub what {name} is at {}", self.commit)
-                            })?;
-                        ensure!(
-                            metadata.commit_hash == self.commit,
-                            "the Hub resolved {name} at {}, not {}",
-                            metadata.commit_hash,
-                            self.commit
-                        );
-                        ensure!(
-                            is_sha256(&metadata.etag),
-                            "the Hub gave no SHA-256 for an LFS file"
-                        );
-                        metadata.etag.to_ascii_lowercase()
-                    }
-                };
-                Ok(Expected {
-                    size: lfs.size.unwrap_or(size),
-                    hash: Hash::Sha256(sha256),
-                })
+        // Ask paths-info directly: hf-hub drops the LFS SHA-256 it
+        // names `oid`, and its file metadata follows the resolve
+        // redirect to the CDN, where `X-Repo-Commit` is gone. The
+        // pinned commit is in this URL, so the hashes it returns are
+        // the ones that commit names.
+        let endpoint =
+            std::env::var("HF_ENDPOINT").unwrap_or_else(|_| "https://huggingface.co".to_owned());
+        let url = format!(
+            "{}/api/{}/{}/paths-info/{}",
+            endpoint.trim_end_matches('/'),
+            self.kind.plural(),
+            self.id,
+            self.commit
+        );
+        let entries = (|| async {
+            let mut request = transfer::client()
+                .await?
+                .post(&url)
+                .json(&PathsInfoRequest { paths: [name] });
+            if let Ok(token) = std::env::var("HF_TOKEN")
+                && !token.is_empty()
+            {
+                request = request.bearer_auth(token);
             }
-            // A file in git itself is named by its blob id, the SHA-1
-            // of its git framing.
-            None => Ok(Expected {
-                size,
-                hash: Hash::GitBlob(oid),
-            }),
-        }
+            Ok::<_, anyhow::Error>(
+                request
+                    .send()
+                    .await?
+                    .error_for_status()?
+                    .json::<Vec<PathInfo>>()
+                    .await?,
+            )
+        })
+        .retry(BACKOFF)
+        .when(|error| {
+            error
+                .downcast_ref::<reqwest::Error>()
+                .is_some_and(|error| error.is_connect() || error.is_timeout())
+        })
+        .notify(|error, delay| {
+            tracing::warn!(?delay, "retrying asking the Hub what {name} is: {error:#}")
+        })
+        .await
+        .with_context(|| format!("couldn't ask the Hub what {name} is at {}", self.commit))?;
+        let entry = entries
+            .into_iter()
+            .find(|entry| entry.kind == "file" && entry.path == name)
+            .with_context(|| format!("{name} is not in {} at {}", self.id, self.commit))?;
+        checked(entry)
     }
 
     fn path(&self, name: &str) -> PathBuf {
@@ -204,6 +189,63 @@ impl Repository {
             .join("snapshots")
             .join(self.commit)
             .join(name)
+    }
+}
+
+/// The paths-info request for one file.
+#[derive(Serialize)]
+struct PathsInfoRequest<'a> {
+    paths: [&'a str; 1],
+}
+
+/// One paths-info entry, as the Hub writes it.
+#[derive(Deserialize)]
+struct PathInfo {
+    #[serde(rename = "type")]
+    kind: String,
+    oid: String,
+    size: u64,
+    path: String,
+    lfs: Option<LfsInfo>,
+}
+
+/// An LFS file's paths-info record: `oid` is its SHA-256.
+#[derive(Deserialize)]
+struct LfsInfo {
+    oid: String,
+    size: Option<u64>,
+}
+
+/// What a paths-info entry says a file is, once its hash is the
+/// shape the pinned commit's file must have.
+fn checked(entry: PathInfo) -> Result<Expected> {
+    match entry.lfs {
+        Some(lfs) => {
+            ensure!(
+                is_sha256(&lfs.oid),
+                "the Hub gave no SHA-256 for an LFS file"
+            );
+            ensure!(
+                lfs.size.is_none_or(|size| size == entry.size),
+                "the Hub gave two sizes for an LFS file"
+            );
+            Ok(Expected {
+                size: entry.size,
+                hash: Hash::Sha256(lfs.oid.to_ascii_lowercase()),
+            })
+        }
+        // A file in git itself is named by its blob id, the SHA-1
+        // of its git framing.
+        None => {
+            ensure!(
+                entry.oid.len() == 40 && entry.oid.bytes().all(|byte| byte.is_ascii_hexdigit()),
+                "the Hub gave no git blob id for a file"
+            );
+            Ok(Expected {
+                size: entry.size,
+                hash: Hash::GitBlob(entry.oid.to_ascii_lowercase()),
+            })
+        }
     }
 }
 
@@ -381,5 +423,38 @@ mod tests {
         assert!(is_sha256(&"a".repeat(64)));
         assert!(!is_sha256(&"a".repeat(40)));
         assert!(!is_sha256(&"g".repeat(64)));
+    }
+
+    #[test]
+    fn paths_info_lfs_oid_is_the_sha256() {
+        let entry = PathInfo {
+            kind: "file".to_owned(),
+            oid: "657a0f08fc1e1b9807b5b493e4e79e3b9a537994".to_owned(),
+            size: 155_853_620,
+            path: "onnx/model.onnx".to_owned(),
+            lfs: Some(LfsInfo {
+                oid: "21ac8daa8e7873ae7a11e136c2092f276f2f4a247cea99528bd0cd616a42ec1a".to_owned(),
+                size: Some(155_853_620),
+            }),
+        };
+        let expected = checked(entry).unwrap();
+        assert_eq!(expected.size, 155_853_620);
+        assert!(matches!(
+            expected.hash,
+            Hash::Sha256(hash)
+                if hash == "21ac8daa8e7873ae7a11e136c2092f276f2f4a247cea99528bd0cd616a42ec1a"
+        ));
+
+        let xet_hash = PathInfo {
+            kind: "file".to_owned(),
+            oid: "657a0f08fc1e1b9807b5b493e4e79e3b9a537994".to_owned(),
+            size: 7,
+            path: "weights.bin".to_owned(),
+            lfs: Some(LfsInfo {
+                oid: "not-a-sha256".to_owned(),
+                size: Some(7),
+            }),
+        };
+        assert!(checked(xet_hash).is_err());
     }
 }
