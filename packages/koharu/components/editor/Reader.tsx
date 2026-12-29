@@ -201,6 +201,9 @@ export function Reader() {
   const setReaderFullscreen = useKoharuStore((state) => state.setReaderFullscreen)
   const enteredFullscreen = useRef(false)
   const fullscreenRef = useRef(false)
+  // The presentation is on although the window never entered fullscreen: a
+  // resize that is not a native fullscreen change must not turn it off.
+  const presentationOnly = useRef(false)
   const applyFullscreen = useCallback(
     (value: boolean) => {
       fullscreenRef.current = value
@@ -221,11 +224,15 @@ export function Reader() {
           // A native F11 the page never sees still resizes the window; follow it, and
           // remember that Leer owns the presentation so leaving Leer leaves it too.
           if (actual && !fullscreenRef.current) enteredFullscreen.current = true
+          if (actual) presentationOnly.current = false
+          if (!actual && presentationOnly.current) return
           if (!actual) enteredFullscreen.current = false
           applyFullscreen(actual)
         })
         .catch(() => {
-          if (!disposed) applyFullscreen(Boolean(document.fullscreenElement))
+          if (!disposed && !presentationOnly.current) {
+            applyFullscreen(Boolean(document.fullscreenElement))
+          }
         })
     }
     synchronize()
@@ -290,6 +297,7 @@ export function Reader() {
     // Esc/the button bring it back. Only claim the presentation, never a native state
     // the window did not reach.
     enteredFullscreen.current = next
+    presentationOnly.current = next && !done
     applyFullscreen(next)
     if (!done && !next) {
       // Exiting a presentation the window never entered needs no native call; the
