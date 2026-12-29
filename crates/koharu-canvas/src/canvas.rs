@@ -7,7 +7,7 @@ use std::{
     cell::RefCell,
     collections::{HashMap, hash_map::Entry},
     sync::Arc,
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use anyhow::Context as _;
@@ -50,6 +50,9 @@ const TYPING_SLACK: f64 = 4.0;
 /// How far past `TYPING_SLACK`, in device-independent pixels, a press moves
 /// the text being typed, as Photoshop's Type tool does just outside its text.
 const TYPING_MOVE: f64 = 8.0;
+
+/// How soon a failed draw of the same look is tried again.
+const DRAW_RETRY: Duration = Duration::from_secs(2);
 
 /// A page shown beside the canvas's own in a two-page spread, as a book's
 /// facing pages are, on its `side`. A spread is only read: while one shows,
@@ -116,6 +119,10 @@ pub struct Canvas {
     /// What the last draw showed: a draw that would show the same does
     /// nothing.
     drawn: Option<Look>,
+    /// What the last failed draw tried to show, and when: the same look is
+    /// not retried until `DRAW_RETRY` passes, so a GPU out of memory is not
+    /// asked again every presented frame, allocating and logging each time.
+    failed: Option<(Look, Instant)>,
 }
 
 /// What a draw shows: everything it reads, compared in one place.
@@ -191,6 +198,7 @@ impl Canvas {
             generation: 0,
             target: None,
             drawn: None,
+            failed: None,
         }
     }
 
@@ -1219,19 +1227,47 @@ impl Canvas {
         if sized && self.drawn.as_ref() == Some(&look) {
             return Ok(None);
         }
-        let gpu = Gpu::get()?;
-        let mut drawing = gpu.drawing(width as u16, height as u16);
-        self.base(&mut drawing);
-        self.page(&mut drawing)?;
-        self.overlay(&mut drawing)?;
-        let target = match self.target.take() {
-            Some(target) if sized => target,
-            _ => Target::new(&gpu, width, height)?,
-        };
-        let target = self.target.insert(target);
-        drawing.render(&target.view)?;
-        self.drawn = Some(look);
-        Ok(Some(&target.texture))
+        if let Some((failed, at)) = &self.failed
+            && *failed == look
+            && at.elapsed() < DRAW_RETRY
+        {
+            return Ok(None);
+        }
+        let drawn = (|| -> anyhow::Result<()> {
+            // The scene is sized in u16; a viewport past that (a scale
+            // applied twice, say) must fail here, not truncate into a
+            // target the scene does not match.
+            let (scene_width, scene_height) = (
+                u16::try_from(width).map_err(|_| anyhow::anyhow!("canvas {width} wide"))?,
+                u16::try_from(height).map_err(|_| anyhow::anyhow!("canvas {height} tall"))?,
+            );
+            let gpu = Gpu::get()?;
+            let mut drawing = gpu.drawing(scene_width, scene_height);
+            self.base(&mut drawing);
+            self.page(&mut drawing)?;
+            self.overlay(&mut drawing)?;
+            let target = match self.target.take() {
+                Some(target) if sized => target,
+                _ => Target::new(&gpu, width, height)?,
+            };
+            let target = self.target.insert(target);
+            drawing.render(&target.view)
+        })();
+        match drawn {
+            Ok(()) => {
+                self.failed = None;
+                self.drawn = Some(look);
+                Ok(self.target.as_ref().map(|target| &target.texture))
+            }
+            Err(error) => {
+                // No stale or half-rendered texture stays for the window to
+                // sample, and its VRAM goes back before the retry.
+                self.target = None;
+                self.drawn = None;
+                self.failed = Some((look, Instant::now()));
+                Err(error)
+            }
+        }
     }
 
     /// Whether the brush's ring follows the pointer: with a brush tool, and

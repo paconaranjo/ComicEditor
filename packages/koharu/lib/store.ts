@@ -191,6 +191,8 @@ interface KoharuStore {
   typeBarProfile: TypeBarProfile | null
   /** Whether the main window reads the open project, not edits it. */
   reading: boolean
+  /** Whether Leer is in its fullscreen presentation, with the app chrome hidden. Never persisted. */
+  readerFullscreen: boolean
   /** Whether the Reference tab shows: opened from Stages → Transfer, or
    * kept by a project that already holds a reference. Never persisted. */
   referenceOpen: boolean
@@ -220,6 +222,7 @@ interface KoharuStore {
   setTypeBarGroups: (groups: TypeBarGroups) => void
   setTypeBarProfile: (profile: TypeBarProfile | null) => void
   setReading: (reading: boolean) => void
+  setReaderFullscreen: (fullscreen: boolean) => void
   setReferenceOpen: (open: boolean) => void
   selectLayers: (layers: LayerId[]) => void
   setTool: (tool: CanvasTool) => void
@@ -233,7 +236,7 @@ interface KoharuStore {
 
 export const useKoharuStore = create<KoharuStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       initialized: false,
       jobs: {},
       pageRuns: {},
@@ -276,6 +279,7 @@ export const useKoharuStore = create<KoharuStore>()(
       typeBarGroups: sanitizeTypeBarGroups(null),
       typeBarProfile: null,
       reading: false,
+      readerFullscreen: false,
       referenceOpen: false,
       loading: null,
       selectPages: (selectedPages) => set({ selectedPages: [...new Set(selectedPages)] }),
@@ -304,7 +308,9 @@ export const useKoharuStore = create<KoharuStore>()(
       setTypeBarGroups: (typeBarGroups) =>
         set({ typeBarGroups: sanitizeTypeBarGroups(typeBarGroups) }),
       setTypeBarProfile: (typeBarProfile) => set({ typeBarProfile }),
-      setReading: (reading) => set({ reading }),
+      setReading: (reading) =>
+        set({ reading, readerFullscreen: reading ? get().readerFullscreen : false }),
+      setReaderFullscreen: (readerFullscreen) => set({ readerFullscreen }),
       setReferenceOpen: (referenceOpen) => set({ referenceOpen }),
       selectLayers: (selectedLayers) => set({ selectedLayers: [...new Set(selectedLayers)] }),
       setTool: (tool) => set({ tool }),
