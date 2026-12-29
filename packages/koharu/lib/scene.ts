@@ -14,6 +14,7 @@ import {
   type Op,
   type PageId,
   type PathFit,
+  type Projection,
   type Reference,
   type Role,
   type TextStyle,
@@ -213,6 +214,25 @@ export function updateLettering(
       patch: isBlockLayer(layer) ? { translation: patch } : patch,
     })),
   )
+}
+
+/** Turns layers by the page-space map `by` in one undo step: the fine
+ * rotation control's confirmation, a text and, when linked, its balloon's
+ * outline together. */
+export function rotateLayers(layers: LayerId[], by: Projection): Promise<Change> {
+  return edit(
+    'rotate',
+    layers.map((layer) => ({ op: 'transform_layer', layer, transform: by })),
+  )
+}
+
+/** Shows the page as `rotateLayers` would leave it, while the angle is
+ * still being chosen. */
+export function previewRotation(layers: LayerId[], by: Projection): Promise<void> {
+  return preview({
+    label: 'rotate',
+    ops: layers.map((layer) => ({ op: 'transform_layer', layer, transform: by })),
+  })
 }
 
 export function deletePages(pages: PageId[]): Promise<Change> {

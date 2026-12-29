@@ -340,6 +340,11 @@
     "translation": "Traducción",
     "type": "Tipografía",
     "uppercase": "Mayúsculas",
+    "rotation": {
+      "angle": "Ángulo",
+      "fine": "Rotación fina",
+      "reset": "Restablecer a 0°"
+    },
     "vectors": {
       "addNode": "Añadir nodo",
       "balloon": "Vectores del globo",

@@ -340,6 +340,11 @@
     "translation": "译文",
     "type": "排版",
     "uppercase": "Uppercase",
+    "rotation": {
+      "angle": "Angle",
+      "fine": "Fine rotation",
+      "reset": "Reset to 0°"
+    },
     "vectors": {
       "addNode": "Add node",
       "balloon": "Balloon vectors",

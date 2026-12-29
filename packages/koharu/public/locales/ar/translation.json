@@ -340,6 +340,11 @@
     "translation": "الترجمة",
     "type": "النوع",
     "uppercase": "Uppercase",
+    "rotation": {
+      "angle": "Angle",
+      "fine": "Fine rotation",
+      "reset": "Reset to 0°"
+    },
     "vectors": {
       "addNode": "Add node",
       "balloon": "Balloon vectors",

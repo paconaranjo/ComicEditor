@@ -6,8 +6,8 @@
  * part of the project, and changing profile changes no saved text.
  *
  * Only tools that already work are in the catalog. The specialized
- * profile's curved text and fine rotation need a new engine and join the
- * catalog when it exists; a dead button is worse than a missing one. */
+ * profile's curved text needs a new engine and joins the catalog when
+ * it exists; a dead button is worse than a missing one. */
 export type TypeBarTool =
   | 'case'
   | 'fit'
@@ -19,6 +19,7 @@ export type TypeBarTool =
   | 'emphasis'
   | 'balloonVectors'
   | 'nodes'
+  | 'fineRotation'
   | 'opacity'
   | 'contrast'
 
@@ -31,18 +32,21 @@ export const typeBarProfiles: TypeBarProfile[] = ['western', 'oriental', 'specia
 export const typeBarCatalog: { profile: TypeBarProfile; tools: TypeBarTool[] }[] = [
   { profile: 'western', tools: ['case', 'fit', 'hyphenation', 'blockType'] },
   { profile: 'oriental', tools: ['direction', 'orientation', 'ruby', 'emphasis'] },
-  { profile: 'specialized', tools: ['balloonVectors', 'nodes', 'opacity', 'contrast'] },
+  {
+    profile: 'specialized',
+    tools: ['balloonVectors', 'nodes', 'fineRotation', 'opacity', 'contrast'],
+  },
 ]
 
 export const typeBarTools: TypeBarTool[] = typeBarCatalog.flatMap((group) => group.tools)
 
 /** Each profile's factory group, as the bar showed it before customizing:
  * western and oriental keep their four, specialized starts with its
- * four tools that already work. */
+ * five tools that already work. */
 export const typeBarFactory: Record<TypeBarProfile, TypeBarTool[]> = {
   western: ['case', 'fit', 'hyphenation', 'blockType'],
   oriental: ['direction', 'orientation', 'ruby', 'emphasis'],
-  specialized: ['balloonVectors', 'nodes', 'opacity', 'contrast'],
+  specialized: ['balloonVectors', 'nodes', 'fineRotation', 'opacity', 'contrast'],
 }
 
 export type TypeBarGroups = Record<TypeBarProfile, TypeBarTool[]>
@@ -60,14 +64,17 @@ export function sanitizeTypeBarGroups(
   const groups = {} as TypeBarGroups
   for (const profile of typeBarProfiles) {
     const tools = saved?.[profile]
-    // A specialized group saved before the vector tools existed, still at
-    // its old factory pair, takes the new factory group; a group the user
-    // actually customized stands as saved.
+    // A specialized group saved before the vector tools or fine rotation
+    // existed, still at an old factory group, takes the new factory group;
+    // a group the user actually customized stands as saved.
     const grown =
       profile === 'specialized' &&
-      tools?.length === 2 &&
-      tools[0] === 'opacity' &&
-      tools[1] === 'contrast'
+      ((tools?.length === 2 && tools[0] === 'opacity' && tools[1] === 'contrast') ||
+        (tools?.length === 4 &&
+          tools[0] === 'balloonVectors' &&
+          tools[1] === 'nodes' &&
+          tools[2] === 'opacity' &&
+          tools[3] === 'contrast'))
     groups[profile] = grown
       ? [...typeBarFactory[profile]]
       : tools === undefined
