@@ -400,12 +400,18 @@ mod tests {
             about_y: 150.0,
         };
         view.set_placement(camera);
-        assert_eq!(view.placement(), Some(camera));
+        let placed = view.placement().expect("a placement");
+        assert_eq!(
+            (placed.zoom, placed.x, placed.y, placed.about_x, placed.about_y),
+            (camera.zoom, camera.x, camera.y, camera.about_x, camera.about_y)
+        );
+        // The turn is kept in radians, so it comes back within rounding.
+        assert!((placed.turn - camera.turn).abs() < 1e-12);
         view.set_placement(Camera {
             zoom: f64::NAN,
             ..camera
         });
-        assert_eq!(view.placement(), Some(camera));
+        assert_eq!(view.placement(), Some(placed));
     }
 
     #[test]
