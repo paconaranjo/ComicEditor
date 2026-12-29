@@ -70,6 +70,7 @@ impl Draft {
             direction: Default::default(),
             language: LanguageIdentifier::UNKNOWN,
             transform: Affine::translate(origin.to_vec2()).into(),
+            warp: None,
         }
     }
 
