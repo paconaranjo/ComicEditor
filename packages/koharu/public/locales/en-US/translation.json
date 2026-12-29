@@ -505,6 +505,13 @@
     "recognize": "Read the text inside each region.",
     "translate": "Convert source text to the target language."
   },
+  "phaseShortDescription": {
+    "restore": "Clean and upscale.",
+    "detect": "Locate text.",
+    "inpaint": "Rebuild artwork.",
+    "recognize": "Read each region.",
+    "translate": "Translate text."
+  },
   "psd": {
     "background": "Background",
     "cleanup": "Cleanup",
@@ -550,7 +557,8 @@
     "remove": "Remove reference",
     "workPage": "Page {{number}}",
     "noPair": "No pair",
-    "stageOff": "The transfer stage stays off until alignment is confirmed."
+    "stageOff": "The transfer stage stays off until alignment is confirmed.",
+    "stageShort": "Off until aligned."
   },
   "reasoning": {
     "high": "High",

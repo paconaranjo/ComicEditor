@@ -505,6 +505,13 @@
     "recognize": "Lê o texto dentro de cada região.",
     "translate": "Converte o texto original para o idioma de destino."
   },
+  "phaseShortDescription": {
+    "restore": "Limpa e amplia.",
+    "detect": "Localiza o texto.",
+    "inpaint": "Reconstrói a arte.",
+    "recognize": "Lê cada região.",
+    "translate": "Traduz o texto."
+  },
   "psd": {
     "background": "Plano de fundo",
     "cleanup": "Limpeza",
@@ -550,7 +557,8 @@
     "remove": "Remove reference",
     "workPage": "Page {{number}}",
     "noPair": "No pair",
-    "stageOff": "The transfer stage stays off until alignment is confirmed."
+    "stageOff": "The transfer stage stays off until alignment is confirmed.",
+    "stageShort": "Desativado até alinhar."
   },
   "reasoning": {
     "high": "Alto",

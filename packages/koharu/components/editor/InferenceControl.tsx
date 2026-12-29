@@ -41,6 +41,7 @@ import {
 } from '@koharu/ui/components/alert-dialog'
 import { Button } from '@koharu/ui/components/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@koharu/ui/components/popover'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 import { cn } from '@koharu/ui/lib/utils'
 
 type SelectorView = 'root' | 'model' | 'scope' | 'stages' | 'restore' | 'output'
@@ -362,13 +363,14 @@ function RuntimeSelector({
 
         {view === 'stages' && (
           <MenuPanel title={t('inference.pipelineStages')} onBack={() => setView('root')}>
-            <div className='grid max-h-[70vh] min-w-0 gap-0.5 overflow-y-auto pr-1'>
+            <div className='grid max-h-[70vh] min-w-0 gap-0.5 overflow-x-hidden overflow-y-auto pr-1'>
               {pipelineStages.map((stage) => (
                 <SelectorOption
                   key={stage}
                   value={stage}
                   label={t(`phase.${stage}`)}
-                  detail={t(`phaseDescription.${stage}`)}
+                  detail={t(`phaseShortDescription.${stage}`)}
+                  tooltip={t(`phaseDescription.${stage}`)}
                   selected={stages.includes(stage)}
                   onSelect={toggleStage}
                 />
@@ -376,7 +378,8 @@ function RuntimeSelector({
               <SelectorOption
                 value='transfer'
                 label={t('reference.transfer')}
-                detail={t('reference.stageOff')}
+                detail={t('reference.stageShort')}
+                tooltip={t('reference.stageOff')}
                 selected={false}
                 disabled
                 onSelect={() => undefined}
@@ -447,6 +450,7 @@ function SelectorOption<Value extends string>({
   value,
   label,
   detail,
+  tooltip,
   selected,
   disabled = false,
   onSelect,
@@ -454,25 +458,33 @@ function SelectorOption<Value extends string>({
   value: Value
   label: string
   detail: string
+  tooltip?: string
   selected: boolean
   disabled?: boolean
   onSelect: (value: Value) => void
 }) {
-  return (
+  const option = (
     <Button
       type='button'
       variant='ghost'
+      aria-label={tooltip ? `${label}. ${tooltip}` : undefined}
       aria-pressed={selected}
-      disabled={disabled}
+      aria-disabled={disabled || undefined}
+      disabled={disabled && !tooltip}
       className={cn(
-        'h-auto min-h-9 justify-start gap-2 rounded-lg px-2 py-1 text-left font-normal hover:bg-primary/10',
+        'h-auto min-h-9 w-full max-w-full min-w-0 justify-start gap-2 rounded-lg px-2 py-1 text-left font-normal whitespace-normal hover:bg-primary/10',
         selected && 'bg-primary/10 text-foreground',
+        disabled && tooltip && 'cursor-not-allowed opacity-50 hover:bg-transparent',
       )}
-      onClick={() => onSelect(value)}
+      onClick={() => {
+        if (!disabled) onSelect(value)
+      }}
     >
       <span className='min-w-0 flex-1'>
-        <span className='block text-[11px]'>{label}</span>
-        <span className='block text-[9px] text-muted-foreground'>{detail}</span>
+        <span className='block text-[11px] leading-tight break-words'>{label}</span>
+        <span className='block text-[9px] leading-tight break-words text-muted-foreground'>
+          {detail}
+        </span>
       </span>
       <span
         aria-hidden='true'
@@ -484,6 +496,15 @@ function SelectorOption<Value extends string>({
         <Check className='size-3.5' />
       </span>
     </Button>
+  )
+  if (!tooltip) return option
+  return (
+    <Tooltip>
+      <TooltipTrigger render={option} />
+      <TooltipContent side='right' align='start' className='max-w-56 text-left leading-snug'>
+        {tooltip}
+      </TooltipContent>
+    </Tooltip>
   )
 }
 

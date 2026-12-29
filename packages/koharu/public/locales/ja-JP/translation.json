@@ -505,6 +505,13 @@
     "recognize": "各領域内の原文を読み取ります。",
     "translate": "原文を対象言語に翻訳します。"
   },
+  "phaseShortDescription": {
+    "restore": "クリーニングと拡大。",
+    "detect": "テキストを検出。",
+    "inpaint": "絵を復元。",
+    "recognize": "各領域を読む。",
+    "translate": "テキストを翻訳。"
+  },
   "psd": {
     "background": "背景",
     "cleanup": "クリーンアップ",
@@ -550,7 +557,8 @@
     "remove": "Remove reference",
     "workPage": "Page {{number}}",
     "noPair": "No pair",
-    "stageOff": "The transfer stage stays off until alignment is confirmed."
+    "stageOff": "The transfer stage stays off until alignment is confirmed.",
+    "stageShort": "位置合わせまで無効。"
   },
   "reasoning": {
     "high": "高",

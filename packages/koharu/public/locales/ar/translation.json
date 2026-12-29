@@ -505,6 +505,13 @@
     "recognize": "قراءة النص داخل كل منطقة.",
     "translate": "تحويل النص المصدر إلى اللغة المستهدفة."
   },
+  "phaseShortDescription": {
+    "restore": "تنظيف وتكبير.",
+    "detect": "تحديد النص.",
+    "inpaint": "إعادة بناء الرسم.",
+    "recognize": "قراءة كل منطقة.",
+    "translate": "ترجمة النص."
+  },
   "psd": {
     "background": "الخلفية",
     "cleanup": "تنظيف",
@@ -550,7 +557,8 @@
     "remove": "Remove reference",
     "workPage": "Page {{number}}",
     "noPair": "No pair",
-    "stageOff": "The transfer stage stays off until alignment is confirmed."
+    "stageOff": "The transfer stage stays off until alignment is confirmed.",
+    "stageShort": "معطلة حتى المحاذاة."
   },
   "reasoning": {
     "high": "عالٍ",

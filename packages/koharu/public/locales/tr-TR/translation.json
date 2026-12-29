@@ -505,6 +505,13 @@
     "recognize": "Her bölgenin içindeki metni okur.",
     "translate": "Kaynak metni hedef dile çevirir."
   },
+  "phaseShortDescription": {
+    "restore": "Temizler ve büyütür.",
+    "detect": "Metni bulur.",
+    "inpaint": "Çizimi yeniden oluşturur.",
+    "recognize": "Her bölgeyi okur.",
+    "translate": "Metni çevirir."
+  },
   "psd": {
     "background": "Arka plan",
     "cleanup": "Temizleme",
@@ -550,7 +557,8 @@
     "remove": "Remove reference",
     "workPage": "Page {{number}}",
     "noPair": "No pair",
-    "stageOff": "The transfer stage stays off until alignment is confirmed."
+    "stageOff": "The transfer stage stays off until alignment is confirmed.",
+    "stageShort": "Hizalamaya kadar kapalı."
   },
   "reasoning": {
     "high": "Yüksek",

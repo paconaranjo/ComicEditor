@@ -505,6 +505,13 @@
     "recognize": "Считывает текст внутри каждой области.",
     "translate": "Переводит исходный текст на целевой язык."
   },
+  "phaseShortDescription": {
+    "restore": "Очистка и масштаб.",
+    "detect": "Находит текст.",
+    "inpaint": "Восстанавливает рисунок.",
+    "recognize": "Читает каждую область.",
+    "translate": "Переводит текст."
+  },
   "psd": {
     "background": "Фон",
     "cleanup": "Очистка",
@@ -550,7 +557,8 @@
     "remove": "Remove reference",
     "workPage": "Page {{number}}",
     "noPair": "No pair",
-    "stageOff": "The transfer stage stays off until alignment is confirmed."
+    "stageOff": "The transfer stage stays off until alignment is confirmed.",
+    "stageShort": "Отключено до выравнивания."
   },
   "reasoning": {
     "high": "Высокий",

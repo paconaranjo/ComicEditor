@@ -505,6 +505,13 @@
     "recognize": "讀取每個區域中的文字。",
     "translate": "將原文翻譯為目標語言。"
   },
+  "phaseShortDescription": {
+    "restore": "清理並放大。",
+    "detect": "找出文字。",
+    "inpaint": "重建畫面。",
+    "recognize": "讀取每個區域。",
+    "translate": "翻譯文字。"
+  },
   "psd": {
     "background": "背景",
     "cleanup": "清理",
@@ -550,7 +557,8 @@
     "remove": "Remove reference",
     "workPage": "Page {{number}}",
     "noPair": "No pair",
-    "stageOff": "The transfer stage stays off until alignment is confirmed."
+    "stageOff": "The transfer stage stays off until alignment is confirmed.",
+    "stageShort": "對齊前關閉。"
   },
   "reasoning": {
     "high": "高",

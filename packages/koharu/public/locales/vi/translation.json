@@ -505,6 +505,13 @@
     "recognize": "Đọc chữ trong từng vùng đã phát hiện.",
     "translate": "Dịch văn bản gốc sang ngôn ngữ đích."
   },
+  "phaseShortDescription": {
+    "restore": "Làm sạch và phóng to.",
+    "detect": "Tìm vùng chữ.",
+    "inpaint": "Phục hồi tranh.",
+    "recognize": "Đọc từng vùng.",
+    "translate": "Dịch văn bản."
+  },
   "psd": {
     "background": "Nền",
     "cleanup": "Nền đã xóa chữ",
@@ -550,7 +557,8 @@
     "remove": "Remove reference",
     "workPage": "Page {{number}}",
     "noPair": "No pair",
-    "stageOff": "The transfer stage stays off until alignment is confirmed."
+    "stageOff": "The transfer stage stays off until alignment is confirmed.",
+    "stageShort": "Tắt đến khi căn chỉnh."
   },
   "reasoning": {
     "high": "Cao",

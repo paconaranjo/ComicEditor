@@ -505,6 +505,13 @@
     "recognize": "Lee el texto dentro de cada región.",
     "translate": "Convierte el texto original al idioma de destino."
   },
+  "phaseShortDescription": {
+    "restore": "Limpia y escala.",
+    "detect": "Localiza el texto.",
+    "inpaint": "Reconstruye el dibujo.",
+    "recognize": "Lee cada región.",
+    "translate": "Traduce el texto."
+  },
   "psd": {
     "background": "Fondo",
     "cleanup": "Limpieza",
@@ -550,7 +557,8 @@
     "remove": "Quitar referencia",
     "workPage": "Página {{number}}",
     "noPair": "Sin pareja",
-    "stageOff": "La etapa Traspasar queda desactivada hasta confirmar la alineación."
+    "stageOff": "La etapa Traspasar queda desactivada hasta confirmar la alineación.",
+    "stageShort": "Desactivada hasta alinear."
   },
   "reasoning": {
     "high": "Alto",
