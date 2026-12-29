@@ -5,6 +5,7 @@ import {
   receiveDownload,
   receivePipeline,
   sanitizeProcessingStages,
+  stageSelectionDiagnostic,
   useKoharuStore,
 } from '@/lib/store'
 
@@ -64,6 +65,19 @@ describe('editor state', () => {
     ])
     useKoharuStore.getState().setProcessingStages([])
     expect(useKoharuStore.getState().processingStages).toContain('recognize')
+  })
+
+  it('logs stage names only, never unknown saved values', () => {
+    expect(
+      stageSelectionDiagnostic(['recognize', 'private-value', 42], ['detect', 'recognize']),
+    ).toEqual({
+      saved: ['recognize', 'unknown', 'unknown'],
+      sanitized: ['detect', 'recognize'],
+    })
+    expect(stageSelectionDiagnostic(undefined, ['recognize'])).toEqual({
+      saved: ['unknown'],
+      sanitized: ['recognize'],
+    })
   })
 
   it('defaults paint brush color to pure white (#FFFFFF)', () => {

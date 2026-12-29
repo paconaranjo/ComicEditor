@@ -1945,6 +1945,11 @@ export const commands = {
   /** Runs `stages` on `target`; each run's events go out as `pipeline`. */
   runPipeline: (target: Target, stages: Stage[]) =>
     runner('run_pipeline', (options) => invoke<RunId>('run_pipeline', { target, stages }, options)),
+  /** Hand-added ahead of regeneration: writes a stage selection to the native session log. */
+  logStageSelection: (source: string, saved: string[], sanitized: Stage[]) =>
+    runner('log_stage_selection', (options) =>
+      invoke<null>('log_stage_selection', { source, saved, sanitized }, options),
+    ),
   /** Stops every run, running and queued; what they finished stays. */
   stopPipeline: () =>
     runner('stop_pipeline', (options) => invoke<null>('stop_pipeline', {}, options)),

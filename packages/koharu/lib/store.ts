@@ -7,21 +7,22 @@ import type { LabelId } from '@/lib/labels'
 import { toggleLabel } from '@/lib/labels'
 import type { Keys } from '@/lib/shortcuts'
 import { sanitizeTypeBarGroups, type TypeBarGroups, type TypeBarProfile } from '@/lib/typeBar'
-import type {
-  Bounds,
-  Grid,
-  LayerId,
-  Loading,
-  PageId,
-  PipelineEvent,
-  RunId,
-  Size,
-  Stage,
-  Stamp,
-  Tool,
-  Transfer,
-  Typed,
-  Wand,
+import {
+  commands,
+  type Bounds,
+  type Grid,
+  type LayerId,
+  type Loading,
+  type PageId,
+  type PipelineEvent,
+  type RunId,
+  type Size,
+  type Stage,
+  type Stamp,
+  type Tool,
+  type Transfer,
+  type Typed,
+  type Wand,
 } from '@koharu/ipc/protocol'
 
 export type CanvasTool = Tool
@@ -88,6 +89,36 @@ export function sanitizeProcessingStages(stages: unknown): Stage[] {
     ? pipelineStages.filter((stage) => stages.includes(stage))
     : []
   return chosen.length > 0 ? chosen : [...defaultProcessingStages]
+}
+
+/** What the session log may say of a stage selection: known stage names
+ * only, with anything else counted as `unknown`, never copied. */
+export function stageSelectionDiagnostic(
+  saved: unknown,
+  sanitized: Stage[],
+): { saved: string[]; sanitized: Stage[] } {
+  return {
+    saved: Array.isArray(saved)
+      ? saved.map((stage) =>
+          pipelineStages.includes(stage as Stage) ? String(stage) : 'unknown',
+        )
+      : ['unknown'],
+    sanitized: [...sanitized],
+  }
+}
+
+/** Sends the selection to the native session log, so choosing stages is
+ * visible beside the run that uses them. A log line is never worth
+ * breaking the choice over. */
+function logStageSelection(source: 'saved' | 'changed', saved: unknown, sanitized: Stage[]): void {
+  const diagnostic = stageSelectionDiagnostic(saved, sanitized)
+  try {
+    void commands
+      .logStageSelection(source, diagnostic.saved, diagnostic.sanitized)
+      .catch(() => undefined)
+  } catch {
+    // Outside the desktop shell there is no session log to write to.
+  }
 }
 
 /** A pipeline run as the activity center shows it, from the pipeline's events. */
@@ -286,8 +317,11 @@ export const useKoharuStore = create<KoharuStore>()(
       showPanel: (panel) => set({ panel, storyHover: null }),
       setStoryHover: (storyHover) => set({ storyHover }),
       setProcessingScope: (processingScope) => set({ processingScope }),
-      setProcessingStages: (processingStages) =>
-        set({ processingStages: sanitizeProcessingStages(processingStages) }),
+      setProcessingStages: (processingStages) => {
+        const sanitized = sanitizeProcessingStages(processingStages)
+        logStageSelection('changed', processingStages, sanitized)
+        set({ processingStages: sanitized })
+      },
       setRestorePreview: (restorePreview) => set({ restorePreview }),
       setSettingsOpen: (settingsOpen, settingsTab = 'appearance') =>
         set({ settingsOpen, settingsTab }),
@@ -381,10 +415,12 @@ export const useKoharuStore = create<KoharuStore>()(
       }),
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<KoharuStore>
+        const processingStages = sanitizeProcessingStages(saved.processingStages)
+        logStageSelection('saved', saved.processingStages, processingStages)
         return {
           ...current,
           ...saved,
-          processingStages: sanitizeProcessingStages(saved.processingStages),
+          processingStages,
           typeBarGroups: sanitizeTypeBarGroups(saved.typeBarGroups),
         }
       },

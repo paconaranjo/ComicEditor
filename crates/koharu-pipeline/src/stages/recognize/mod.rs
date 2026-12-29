@@ -7,6 +7,8 @@
 mod clean;
 mod model;
 
+use std::sync::{Arc, Mutex};
+
 use image::{DynamicImage, GrayImage, Luma, Rgb, RgbImage};
 use koharu_scene::{CorrectionField, LayerId, Rect, TextCase, apply_corrections, recase};
 use serde::{Deserialize, Serialize};
@@ -56,7 +58,16 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
             // One page that cannot be cropped does not stop the rest.
             match crops(&member) {
                 Ok(Some(crops)) => read.push((member, crops)),
-                Ok(None) => {}
+                Ok(None) => {
+                    tracing::info!(
+                        run = member.run.0,
+                        page = member.page_number(),
+                        run_page = member.index + 1,
+                        blocks = member.block_count(),
+                        crops = 0,
+                        "ocr: página sin recortes para leer"
+                    );
+                }
                 Err(error) => {
                     tracing::warn!(%error, "no se pudo preparar una página para el OCR; se sigue con las demás");
                     failed.get_or_insert(error);
@@ -159,7 +170,25 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
     let mut failed = None;
     let mut applied_any = false;
     for (member, texts) in members.iter().zip(texts) {
-        let Some(texts) = texts else { continue };
+        let Some(texts) = texts else {
+            tracing::info!(
+                run = member.run.0,
+                page = member.page_number(),
+                run_page = member.index + 1,
+                blocks = member.block_count(),
+                readings = 0,
+                written = 0,
+                empty = 0,
+                "ocr: página saltada sin lecturas"
+            );
+            continue;
+        };
+        let readings = texts.len();
+        // Counts only, filled by the write below and logged once it
+        // lands: readings written, of those empty, and readings left
+        // unwritten because the block went or was edited meanwhile.
+        let counts = Arc::new(Mutex::new((0_usize, 0_usize, 0_usize, 0_usize)));
+        let written_counts = Arc::clone(&counts);
         let name = name.clone();
         let applied = member
             .apply(Stage::Recognize, move |session| {
@@ -167,11 +196,13 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
                 let mut ops = Vec::new();
                 for ((block, before), reading) in texts {
                     let Some(found) = writable(&project, block) else {
+                        written_counts.lock().unwrap().2 += 1;
                         continue;
                     };
                     // An edit made while the model worked wins over the
                     // reading, as in translation.
                     if found.source.content.text() != before {
+                        written_counts.lock().unwrap().3 += 1;
                         tracing::warn!(
                             "un bloque se editó mientras se reconocía el texto; se conserva tu edición y no se aplica el OCR de ese bloque"
                         );
@@ -199,6 +230,13 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
                     // doubtful for review; a sure one clears a mark an
                     // earlier doubtful reading left. A recognizer with
                     // no confidence leaves the mark as it stands.
+                    {
+                        let mut counts = written_counts.lock().unwrap();
+                        counts.0 += 1;
+                        if text.trim().is_empty() {
+                            counts.1 += 1;
+                        }
+                    }
                     let mut patch = json!({"source": {"content": text, "language": language}});
                     if let Some(confidence) = reading.confidence {
                         patch["doubtful"] = json!(confidence < DOUBTFUL_BELOW);
@@ -238,7 +276,22 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
             .await;
         // A page that cannot take its readings does not stop the rest.
         match applied {
-            Ok(()) => applied_any = true,
+            Ok(()) => {
+                applied_any = true;
+                let (written, empty, skipped, edited) = *counts.lock().unwrap();
+                tracing::info!(
+                    run = member.run.0,
+                    page = member.page_number(),
+                    run_page = member.index + 1,
+                    blocks = member.block_count(),
+                    readings,
+                    written,
+                    empty,
+                    skipped,
+                    edited,
+                    "ocr: lecturas escritas en página"
+                );
+            }
             Err(error) => {
                 tracing::warn!(%error, "no se pudo aplicar el OCR de una página; se sigue con las demás");
                 failed.get_or_insert(error);
@@ -294,6 +347,16 @@ pub(crate) async fn contrast(task: &Task, config: &PipelineConfig) -> anyhow::Re
 /// source's frame; `None` when there's none.
 fn crops(member: &Member) -> anyhow::Result<Option<Vec<Crop>>> {
     let Some((project, scan)) = member.scan()? else {
+        tracing::info!(
+            run = member.run.0,
+            page = member.page_number(),
+            run_page = member.index + 1,
+            blocks = member.block_count(),
+            eligible = 0,
+            crops = 0,
+            scan = false,
+            "ocr: recortes preparados"
+        );
         return Ok(None);
     };
     let (width, height) = (scan.width(), scan.height());
@@ -310,8 +373,9 @@ fn crops(member: &Member) -> anyhow::Result<Option<Vec<Crop>>> {
             })
             .collect()
     };
-    let crops: Vec<Crop> = member
-        .blocks(&project)
+    let eligible = member.blocks(&project);
+    let eligible_count = eligible.len();
+    let crops: Vec<Crop> = eligible
         .into_iter()
         .filter_map(|(id, block)| {
             let rect = Rect::covering(block.source.bounds()?, width, height)?;
@@ -326,6 +390,16 @@ fn crops(member: &Member) -> anyhow::Result<Option<Vec<Crop>>> {
             ))
         })
         .collect();
+    tracing::info!(
+        run = member.run.0,
+        page = member.page_number(),
+        run_page = member.index + 1,
+        blocks = member.block_count(),
+        eligible = eligible_count,
+        crops = crops.len(),
+        scan = true,
+        "ocr: recortes preparados"
+    );
     Ok((!crops.is_empty()).then_some(crops))
 }
 
