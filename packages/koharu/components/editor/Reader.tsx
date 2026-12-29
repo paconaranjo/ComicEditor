@@ -254,9 +254,15 @@ export function Reader() {
       setReaderFullscreen(false)
       if (enteredFullscreen.current) {
         enteredFullscreen.current = false
+        // The native request can resolve without changing the window while
+        // HTML fullscreen is the one actually holding it; leave both, so
+        // exiting Leer never leaves the editor in fullscreen.
         void getCurrentWindow()
           .setFullscreen(false)
-          .catch(() => document.exitFullscreen().catch(() => undefined))
+          .catch(() => undefined)
+        if (document.fullscreenElement) {
+          void document.exitFullscreen().catch(() => undefined)
+        }
       }
     }
   }, [applyFullscreen, setReaderFullscreen])
@@ -349,7 +355,11 @@ export function Reader() {
         <div
           className={cn(
             'flex items-center gap-2 rounded-full border border-border/60 bg-[var(--surface-panel)]/90 px-3 py-1 text-[10px] text-muted-foreground shadow-sm backdrop-blur',
-            'pointer-events-auto',
+            // Hidden controls must not swallow page-turn clicks; they take
+            // the pointer only while shown or keyboard-focused.
+            indicating
+              ? 'pointer-events-auto'
+              : 'pointer-events-none focus-within:pointer-events-auto',
           )}
         >
           <span className='tabular-nums'>

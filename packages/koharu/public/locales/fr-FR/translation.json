@@ -273,7 +273,13 @@
     "stop": "Arrêter",
     "stopProcessing": "Arrêter le traitement",
     "transcribeVolume": "Transcribe volume",
-    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation",
+    "ocrWithoutDetectionTitle": "OCR sans Détection ?",
+    "ocrWithoutDetectionDescription": "{{count}} pages n’ont pas encore de blocs de texte. L’OCR ne lit que les blocs existants, il se terminerait donc sans lire ces pages.",
+    "ocrWithoutDetectionDescription_one": "{{count}} page n’a pas encore de blocs de texte. L’OCR ne lit que les blocs existants, il se terminerait donc sans lire cette page.",
+    "ocrWithoutDetectionDescription_other": "{{count}} pages n’ont pas encore de blocs de texte. L’OCR ne lit que les blocs existants, il se terminerait donc sans lire ces pages.",
+    "ocrWithoutDetectionRunAnyway": "Lancer l’OCR seul",
+    "ocrWithoutDetectionAddDetection": "Ajouter Détection et lancer"
   },
   "inspector": {
     "alignBottom": "Aligner en bas",

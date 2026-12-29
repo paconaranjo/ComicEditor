@@ -30,4 +30,62 @@ describe('InferenceControl stages', () => {
     fireEvent.click(ocr)
     expect(useKoharuStore.getState().processingStages).toContain('recognize')
   })
+
+  it('asks before OCR without Detection over pages with no blocks', async () => {
+    queryClient.setQueryData(preferencesKey, {
+      pipeline: { translator: { model: null, target: 'es' }, restorer: {} },
+    })
+    queryClient.setQueryData(modelsKey, [])
+    queryClient.setQueryData(projectKey, {
+      name: 'Book',
+      page: 'p1',
+      pages: [
+        { id: 'p1', size: { width: 100, height: 100 }, background: null, texts: 0, translated: 0 },
+        { id: 'p2', size: { width: 100, height: 100 }, background: null, texts: 2, translated: 0 },
+      ],
+      history: { steps: [], current: 0 },
+      meta: {},
+      revisions: {},
+    })
+    useKoharuStore.setState({ processingScope: 'project', processingStages: ['recognize'] })
+    const onRun = vi.fn()
+    render(
+      <QueryClientProvider client={queryClient}>
+        <InferenceControl disabled={false} onRun={onRun} />
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Run processing' }))
+    expect(await screen.findByText('OCR without Detection?')).toBeInTheDocument()
+    expect(onRun).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Run OCR only' }))
+    expect(onRun).toHaveBeenCalledWith('project', ['recognize'])
+  })
+
+  it('can add Detection from the OCR warning', async () => {
+    queryClient.setQueryData(preferencesKey, {
+      pipeline: { translator: { model: null, target: 'es' }, restorer: {} },
+    })
+    queryClient.setQueryData(modelsKey, [])
+    queryClient.setQueryData(projectKey, {
+      name: 'Book',
+      page: 'p1',
+      pages: [
+        { id: 'p1', size: { width: 100, height: 100 }, background: null, texts: 0, translated: 0 },
+      ],
+      history: { steps: [], current: 0 },
+      meta: {},
+      revisions: {},
+    })
+    useKoharuStore.setState({ processingScope: 'project', processingStages: ['recognize'] })
+    const onRun = vi.fn()
+    render(
+      <QueryClientProvider client={queryClient}>
+        <InferenceControl disabled={false} onRun={onRun} />
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Run processing' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Detection and run' }))
+    expect(onRun).toHaveBeenCalledWith('project', ['detect', 'recognize'])
+    expect(useKoharuStore.getState().processingStages).toEqual(['detect', 'recognize'])
+  })
 })

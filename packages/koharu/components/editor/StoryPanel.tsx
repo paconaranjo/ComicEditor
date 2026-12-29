@@ -85,6 +85,24 @@ export function StoryPanel() {
   const [reviewing, setReviewing] = useState<LayerId | null>(null)
   const [collapsed, setCollapsed] = useState<ReadonlySet<PageId>>(new Set())
   const focusedIndex = pages.findIndex((page) => page.id === focused)
+  // While a status filter is on, every page's visible count is read so a
+  // page the filter empties estimates at zero even while it is off-screen;
+  // otherwise its last measured height would reserve a phantom gap.
+  const filteredCounts = useQueries({
+    queries: pages.map((page) => ({ ...pageStoryQuery(page.id), enabled: filter !== null })),
+    combine: (results) =>
+      results.map((result) => {
+        if (!filter || !result.data) return null
+        return result.data.story.filter((id) => {
+          const placed = findLayer(result.data.page.layers, id)
+          return (
+            placed &&
+            isBlockLayer(placed.layer) &&
+            blockStatus(placed.layer, isLockedLayer(placed)) === filter
+          )
+        }).length
+      }),
+  })
   const virtualizer = useVirtualizer({
     count: pages.length,
     getScrollElement: () => list.current,
@@ -92,7 +110,15 @@ export function StoryPanel() {
     // A heading and its no-text line, or roughly a block apiece before a
     // page's own height is measured: empty pages no longer reserve a
     // block-sized gap that later pages have to jump over.
-    estimateSize: (index) => 64 + (pages[index]?.texts ?? 0) * 124,
+    estimateSize: (index) => {
+      if (filter) {
+        const visible = filteredCounts[index]
+        if (visible === 0) return 0
+        if (visible !== null && visible !== undefined) return 64 + visible * 124
+        return 64
+      }
+      return 64 + (pages[index]?.texts ?? 0) * 124
+    },
     overscan: 2,
     rangeExtractor: (range) => {
       const indexes = defaultRangeExtractor(range)
@@ -106,6 +132,14 @@ export function StoryPanel() {
         callback({ width: rect.width || 280, height: rect.height || 600 }),
       ),
   })
+
+  // Changing the filter changes every page's height, including pages the
+  // virtual list has not mounted; drop the measured cache so off-screen
+  // pages fall back to the filtered estimate instead of their old height.
+  const filteredKey = filteredCounts.join(',')
+  useLayoutEffect(() => {
+    virtualizer.measure()
+  }, [filter, filteredKey, virtualizer])
 
   const shownIndex = pages.findIndex((page) => page.id === shown)
   useEffect(() => {

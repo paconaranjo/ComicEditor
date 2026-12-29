@@ -29,6 +29,16 @@ import {
   type Stage,
   type TranslatorConfig,
 } from '@koharu/ipc/protocol'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@koharu/ui/components/alert-dialog'
 import { Button } from '@koharu/ui/components/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@koharu/ui/components/popover'
 import { cn } from '@koharu/ui/lib/utils'
@@ -49,8 +59,32 @@ export function InferenceControl({
   const setStages = useKoharuStore((state) => state.setProcessingStages)
   const jobs = useKoharuStore((state) => state.jobs)
   const selectedPages = useKoharuStore((state) => state.selectedPages)
+  const project = useProject().data
+  const [confirmingOcrOnly, setConfirmingOcrOnly] = useState(false)
   const running = Object.values(jobs).find((job) => job.state === 'running') ?? null
   const unavailable = scope === 'selected-pages' && selectedPages.length === 0
+  // OCR only reads blocks Detection already created. Running it without
+  // Detection over pages that have no blocks yet would finish "done"
+  // having read nothing on those pages, so that run asks first.
+  const scopedPages =
+    scope === 'selected-pages'
+      ? (project?.pages.filter((page) => selectedPages.includes(page.id)) ?? [])
+      : (project?.pages ?? [])
+  const pagesWithoutBlocks = scopedPages.filter((page) => page.texts === 0).length
+  const ocrWithoutDetection =
+    stages.includes('recognize') && !stages.includes('detect') && pagesWithoutBlocks > 0
+  const run = () => {
+    if (ocrWithoutDetection) setConfirmingOcrOnly(true)
+    else onRun(scope, stages)
+  }
+  const runWithDetection = () => {
+    const withDetection = pipelineStages.filter(
+      (stage) => stage === 'detect' || stages.includes(stage),
+    )
+    setStages(withDetection)
+    setConfirmingOcrOnly(false)
+    onRun(scope, withDetection)
+  }
 
   return (
     <div className='flex items-center gap-1'>
@@ -72,11 +106,36 @@ export function InferenceControl({
         )}
         disabled={(disabled || unavailable) && !running}
         aria-label={running ? t('inference.stopProcessing') : t('inference.runProcessing')}
-        onClick={running ? () => send(commands.stopPipeline) : () => onRun(scope, stages)}
+        onClick={running ? () => send(commands.stopPipeline) : run}
       >
         {running ? <Square className='size-3 fill-current' /> : <Play className='size-3' />}
         <span>{running ? t('inference.stop') : t('inference.run')}</span>
       </Button>
+      <AlertDialog open={confirmingOcrOnly} onOpenChange={setConfirmingOcrOnly}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('inference.ocrWithoutDetectionTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('inference.ocrWithoutDetectionDescription', { count: pagesWithoutBlocks })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant='outline'
+              onClick={() => {
+                setConfirmingOcrOnly(false)
+                onRun(scope, stages)
+              }}
+            >
+              {t('inference.ocrWithoutDetectionRunAnyway')}
+            </AlertDialogAction>
+            <AlertDialogAction onClick={runWithDetection}>
+              {t('inference.ocrWithoutDetectionAddDetection')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

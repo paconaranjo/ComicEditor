@@ -55,4 +55,59 @@ describe('Reader fullscreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exit fullscreen' }))
     await waitFor(() => expect(useKoharuStore.getState().readerFullscreen).toBe(false))
   })
+
+  it('leaves HTML fullscreen on unmount when the native request was a no-op', async () => {
+    const project: ProjectView = {
+      name: 'Book',
+      page: 'p1',
+      pages: [summary('p1'), summary('p2')],
+      history: { steps: [], current: 0 },
+      meta: {},
+      revisions: {},
+    }
+    queryClient.setQueryData(projectKey, project)
+    queryClient.setQueryData(preferencesKey, { pipeline: { detector: {} } })
+    vi.spyOn(commands, 'show').mockResolvedValue(undefined as never)
+    vi.spyOn(commands, 'fit').mockResolvedValue(undefined as never)
+    vi.spyOn(commands, 'setViewport').mockResolvedValue(undefined as never)
+    const window = getCurrentWindow() as unknown as {
+      isFullscreen: ReturnType<typeof vi.fn>
+      setFullscreen: ReturnType<typeof vi.fn>
+    }
+    window.isFullscreen.mockResolvedValue(false)
+    window.setFullscreen.mockResolvedValue(undefined)
+    let fullscreenElement: Element | null = null
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => fullscreenElement,
+    })
+    const exitFullscreen = vi.fn(async () => {
+      fullscreenElement = null
+    })
+    Object.defineProperty(document, 'exitFullscreen', {
+      configurable: true,
+      value: exitFullscreen,
+    })
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {
+      configurable: true,
+      value: vi.fn(async () => {
+        fullscreenElement = document.documentElement
+      }),
+    })
+
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <Reader />
+      </QueryClientProvider>,
+    )
+    // Hidden controls do not intercept page-turn clicks.
+    const fullscreenButton = screen.getByRole('button', { name: 'Fullscreen' })
+    expect(fullscreenButton.parentElement).toHaveClass('pointer-events-none')
+    fireEvent.click(fullscreenButton)
+    await waitFor(() => expect(useKoharuStore.getState().readerFullscreen).toBe(true))
+    expect(fullscreenElement).toBe(document.documentElement)
+
+    view.unmount()
+    expect(exitFullscreen).toHaveBeenCalled()
+  })
 })

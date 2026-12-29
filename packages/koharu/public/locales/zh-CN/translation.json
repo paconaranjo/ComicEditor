@@ -273,7 +273,13 @@
     "stop": "停止",
     "stopProcessing": "停止处理",
     "transcribeVolume": "Transcribe volume",
-    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation"
+    "transcribeVolumeDetail": "Whole project: Detect + OCR, no translation",
+    "ocrWithoutDetectionTitle": "OCR without Detection?",
+    "ocrWithoutDetectionDescription": "{{count}} pages have no text blocks yet. OCR only reads existing blocks, so it would finish without reading those pages.",
+    "ocrWithoutDetectionDescription_one": "{{count}} page has no text blocks yet. OCR only reads existing blocks, so it would finish without reading that page.",
+    "ocrWithoutDetectionDescription_other": "{{count}} pages have no text blocks yet. OCR only reads existing blocks, so it would finish without reading those pages.",
+    "ocrWithoutDetectionRunAnyway": "Run OCR only",
+    "ocrWithoutDetectionAddDetection": "Add Detection and run"
   },
   "inspector": {
     "alignBottom": "底端对齐",

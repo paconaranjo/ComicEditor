@@ -248,4 +248,43 @@ describe('StoryPanel', () => {
       ),
     )
   })
+
+  it('drops filtered-out page heights from the virtual list', async () => {
+    const block = {
+      id: 'b1',
+      name: 'b1',
+      kind: 'block',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blend: 'normal',
+      attributes: {},
+      source: { content: [{ insert: 'Hello' }] },
+      translation: { content: [] },
+    } as unknown as Layer
+    const ids = ['p1', 'p2', 'p3']
+    queryClient.setQueryData(projectKey, {
+      ...project(ids),
+      pages: ids.map((id) => ({ ...summary(id), texts: 5 })),
+    })
+    for (const id of ids) {
+      queryClient.setQueryData([...pagesKey, id], {
+        page: { id, size: { width: 100, height: 100 }, background: null, layers: [block] },
+        story: ['b1'],
+      })
+    }
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <StoryPanel />
+      </QueryClientProvider>,
+    )
+    const total = () =>
+      [...view.container.querySelectorAll<HTMLElement>('div[style]')]
+        .map((element) => element.style.height)
+        .filter((height) => height.endsWith('px'))
+        .map((height) => Number.parseFloat(height))
+    expect(Math.max(...total())).toBeGreaterThan(1000)
+    fireEvent.doubleClick(screen.getByRole('button', { name: /^Approved/ }))
+    await waitFor(() => expect(Math.max(...total())).toBe(0))
+  })
 })
