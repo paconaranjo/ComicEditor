@@ -14,12 +14,12 @@ import {
   type Op,
   type PageId,
   type PathFit,
-  type Projection,
   type Reference,
   type Role,
   type TextStyle,
   type Value,
 } from '@koharu/ipc/protocol'
+import type { Projection } from '@koharu/ipc/protocol'
 
 import { recaseSpans, type TextCase } from './case'
 import {
