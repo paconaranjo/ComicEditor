@@ -55,6 +55,9 @@ export interface Camera {
 /** The right pane's tabs. */
 export type Panel = 'layers' | 'story' | 'agent' | 'reference'
 export type PipelineScope = 'selected-pages' | 'project'
+/** Where the tool rail sits, as Photoshop's Tools panel: floating over the canvas as it
+ * always has, or docked to either side so no page lies under it. */
+export type ToolBarPlacement = 'floating' | 'left' | 'right'
 
 /** A restoration waiting on its before/after preview: the two pictures as
  * object URLs, and what Apply and Discard each do next. Never persisted. */
@@ -141,6 +144,9 @@ interface KoharuStore {
   original: boolean
   /** Whether the canvas shows its rulers, as Photoshop's View → Rulers. */
   rulers: boolean
+  /** The tool rail's place and, docked, its columns; a view preference of this profile. */
+  toolBarPlacement: ToolBarPlacement
+  toolBarColumns: 1 | 2
   /** The grid over the page, and whether a drag snaps to it. */
   grid: Grid
   canvasColor: CanvasColor
@@ -184,6 +190,8 @@ interface KoharuStore {
   setSettingsOpen: (open: boolean, tab?: string) => void
   setOriginal: (original: boolean) => void
   setRulers: (rulers: boolean) => void
+  setToolBarPlacement: (placement: ToolBarPlacement) => void
+  setToolBarColumns: (columns: 1 | 2) => void
   setGrid: (grid: Partial<Grid>) => void
   setCanvasColor: (color: CanvasColor) => void
   setCustomCanvasColor: (color: string) => void
@@ -239,6 +247,8 @@ export const useKoharuStore = create<KoharuStore>()(
       settingsTab: 'appearance',
       original: false,
       rulers: false,
+      toolBarPlacement: 'floating',
+      toolBarColumns: 1,
       grid: { shown: false, snap: true, every: 100, subdivisions: 4 },
       canvasColor: 'default',
       customCanvasColor: '#808080',
@@ -263,6 +273,8 @@ export const useKoharuStore = create<KoharuStore>()(
         set({ settingsOpen, settingsTab }),
       setOriginal: (original) => set({ original }),
       setRulers: (rulers) => set({ rulers }),
+      setToolBarPlacement: (toolBarPlacement) => set({ toolBarPlacement }),
+      setToolBarColumns: (toolBarColumns) => set({ toolBarColumns }),
       setGrid: (grid) => set((state) => ({ grid: { ...state.grid, ...grid } })),
       setCanvasColor: (canvasColor) => set({ canvasColor }),
       setCustomCanvasColor: (customCanvasColor) => set({ customCanvasColor }),
@@ -309,6 +321,8 @@ export const useKoharuStore = create<KoharuStore>()(
         stamp,
         vectorLink,
         rulers,
+        toolBarPlacement,
+        toolBarColumns,
         grid,
         canvasColor,
         customCanvasColor,
@@ -328,6 +342,8 @@ export const useKoharuStore = create<KoharuStore>()(
         stamp,
         vectorLink,
         rulers,
+        toolBarPlacement,
+        toolBarColumns,
         grid,
         canvasColor,
         customCanvasColor,
