@@ -2,6 +2,7 @@
 
 import {
   Brush,
+  ChevronsLeftRight,
   createLucideIcon,
   Eraser,
   Hand,
@@ -24,10 +25,24 @@ import { useTranslation } from 'react-i18next'
 import { ColorWell } from '@/components/controls/ColorWell'
 import { send, usePage } from '@/lib/queries'
 import { useKeyboard, useShortcut } from '@/lib/shortcuts'
-import { maxBrushDiameter, MIN_BRUSH_DIAMETER, useKoharuStore, type CanvasTool } from '@/lib/store'
+import {
+  maxBrushDiameter,
+  MIN_BRUSH_DIAMETER,
+  useKoharuStore,
+  type CanvasTool,
+  type ToolBarPlacement,
+} from '@/lib/store'
 import { commands } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import { Checkbox } from '@koharu/ui/components/checkbox'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@koharu/ui/components/dropdown-menu'
 import {
   NumberField,
   NumberFieldDecrement,
@@ -100,16 +115,37 @@ export function ToolBar() {
   const keyboard = useKeyboard()
   // Clear of the canvas's rulers, 16 pixels along its top and left, while they show.
   const rulers = useKoharuStore((state) => state.rulers)
+  const placement = useKoharuStore((state) => state.toolBarPlacement)
+  const columns = useKoharuStore((state) => state.toolBarColumns)
+  const docked = placement !== 'floating'
+  const side = placement === 'right' ? 'left' : 'right'
 
   return (
     <aside
-      className={`absolute z-20 flex w-11 flex-col rounded-2xl border border-border bg-[var(--surface-floating)] p-1 shadow-[var(--shadow-toolrail)] ${rulers ? 'top-7 left-7' : 'top-3 left-3'}`}
+      data-placement={placement}
+      data-columns={docked ? columns : 1}
+      className={
+        docked
+          ? `relative z-20 flex h-full shrink-0 flex-col overflow-y-auto border-border bg-[var(--surface-floating)] p-1 ${columns === 2 ? 'w-[5.5rem]' : 'w-11'} ${placement === 'left' ? 'border-r' : 'border-l'}`
+          : `absolute z-20 flex w-11 flex-col rounded-2xl border border-border bg-[var(--surface-floating)] p-1 shadow-[var(--shadow-toolrail)] ${rulers ? 'top-7 left-7' : 'top-3 left-3'}`
+      }
     >
-      <div className='flex flex-col items-center py-0.5'>
+      <ToolBarPlaceMenu side={side} />
+      <div
+        className={
+          docked && columns === 2
+            ? 'grid grid-cols-2 justify-items-center py-0.5'
+            : 'flex flex-col items-center py-0.5'
+        }
+      >
         {tools.map(([tool, Icon]) => (
           <div key={tool} className='contents'>
             {/* The view's tools apart from the page's. */}
-            {tool === 'pan' && <span className='my-1 h-px w-5 bg-border' />}
+            {tool === 'pan' && (
+              <span
+                className={`my-1 h-px bg-border ${docked && columns === 2 ? 'col-span-2 w-full' : 'w-5'}`}
+              />
+            )}
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -129,7 +165,7 @@ export function ToolBar() {
               >
                 <Icon className='size-4' />
               </TooltipTrigger>
-              <TooltipContent side='right'>
+              <TooltipContent side={side}>
                 {t(`tools.${tool}`)}
                 <span className='ml-2 opacity-60'>{keyboard.label(tool)}</span>
               </TooltipContent>
@@ -139,9 +175,11 @@ export function ToolBar() {
       </div>
 
       {/* The active tool's options, as Photoshop's options bar has them. */}
-      <div className='flex flex-col items-center gap-1 border-t border-border/80 py-1.5'>
+      <div
+        className={`mt-auto flex items-center justify-center gap-1 border-t border-border/80 py-1.5 ${docked && columns === 2 ? 'flex-row flex-wrap' : 'flex-col'}`}
+      >
         {active === 'magic_wand' ? (
-          <WandOptions />
+          <WandOptions side={side} />
         ) : (
           <>
             {/* The clone stamp copies its colours from the page. */}
@@ -149,14 +187,77 @@ export function ToolBar() {
               <ColorWell value={brush.color} onChange={(color) => setBrush({ ...brush, color })} />
             )}
             <BrushSize
+              side={side}
               value={brush.diameter}
               onChange={(diameter) => setBrush({ ...brush, diameter })}
             />
-            {active === 'clone_stamp' && <Aligned />}
+            {active === 'clone_stamp' && <Aligned side={side} />}
           </>
         )}
       </div>
     </aside>
+  )
+}
+
+/** The rail's place, as Photoshop's Tools panel docks: floating by default, or fixed to
+ * either side in one or two columns. A double click on the grip switches the columns
+ * while docked, as Photoshop's double arrow does. */
+function ToolBarPlaceMenu({ side }: { side: 'left' | 'right' }) {
+  const { t } = useTranslation()
+  const placement = useKoharuStore((state) => state.toolBarPlacement)
+  const columns = useKoharuStore((state) => state.toolBarColumns)
+  const setPlacement = useKoharuStore((state) => state.setToolBarPlacement)
+  const setColumns = useKoharuStore((state) => state.setToolBarColumns)
+  const docked = placement !== 'floating'
+
+  return (
+    <DropdownMenu>
+      <Tooltip>
+        <DropdownMenuTrigger
+          render={
+            <TooltipTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon'
+                  aria-label={t('tools.place')}
+                  className='h-6 w-full text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground'
+                  onDoubleClick={() => docked && setColumns(columns === 1 ? 2 : 1)}
+                />
+              }
+            >
+              <ChevronsLeftRight className='size-4' />
+            </TooltipTrigger>
+          }
+        />
+        <TooltipContent side={side}>{t('tools.place')}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent side={side} align='start' className='w-48'>
+        <DropdownMenuRadioGroup
+          value={placement}
+          onValueChange={(next) => setPlacement(next as ToolBarPlacement)}
+        >
+          {(['floating', 'left', 'right'] as const).map((value) => (
+            <DropdownMenuRadioItem key={value} value={value} className='text-[11px]'>
+              {t(`tools.place_${value}`)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuRadioGroup
+          value={String(columns)}
+          onValueChange={(next) => setColumns(next === '2' ? 2 : 1)}
+        >
+          <DropdownMenuRadioItem value='1' disabled={!docked} className='text-[11px]'>
+            {t('tools.columns_one')}
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value='2' disabled={!docked} className='text-[11px]'>
+            {t('tools.columns_two')}
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -170,7 +271,15 @@ const brushSteps = [
   [300, 50],
 ] as const
 
-function BrushSize({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+function BrushSize({
+  side,
+  value,
+  onChange,
+}: {
+  side: 'left' | 'right'
+  value: number
+  onChange: (value: number) => void
+}) {
   const { t } = useTranslation()
   const roundedValue = Math.round(value)
   const page = usePage().data
@@ -211,11 +320,11 @@ function BrushSize({ value, onChange }: { value: number; onChange: (value: numbe
             </TooltipTrigger>
           }
         />
-        <TooltipContent side='right'>
+        <TooltipContent side={side}>
           {t('tools.brushSizeShort', { size: roundedValue })}
         </TooltipContent>
       </Tooltip>
-      <PopoverContent side='right' align='center' sideOffset={8} className='w-48'>
+      <PopoverContent side={side} align='center' sideOffset={8} className='w-48'>
         <div className='flex items-center justify-between gap-3'>
           <PopoverTitle className='text-[11px]'>{t('tools.brushSize')}</PopoverTitle>
           <NumberField
@@ -254,7 +363,7 @@ function BrushSize({ value, onChange }: { value: number; onChange: (value: numbe
 
 /** The magic wand's options, as Photoshop's: its Tolerance, which the button shows, and
  * Contiguous and Anti-alias. */
-function WandOptions() {
+function WandOptions({ side }: { side: 'left' | 'right' }) {
   const { t } = useTranslation()
   const wand = useKoharuStore((state) => state.wand)
   const setWand = useKoharuStore((state) => state.setWand)
@@ -281,11 +390,11 @@ function WandOptions() {
             </TooltipTrigger>
           }
         />
-        <TooltipContent side='right'>
+        <TooltipContent side={side}>
           {t('tools.toleranceValue', { tolerance: wand.tolerance })}
         </TooltipContent>
       </Tooltip>
-      <PopoverContent side='right' align='center' sideOffset={8} className='w-52'>
+      <PopoverContent side={side} align='center' sideOffset={8} className='w-52'>
         <div className='flex items-center justify-between gap-3'>
           <PopoverTitle className='text-[11px]'>{t('tools.tolerance')}</PopoverTitle>
           <NumberField
@@ -339,7 +448,7 @@ function WandOptions() {
 
 /** The clone stamp's Aligned, as Photoshop's: on, every stroke keeps the first one's offset from
  * the source; off, each starts again from it. */
-function Aligned() {
+function Aligned({ side }: { side: 'left' | 'right' }) {
   const { t } = useTranslation()
   const aligned = useKoharuStore((state) => state.stamp.aligned)
   const setStamp = useKoharuStore((state) => state.setStamp)
@@ -358,7 +467,7 @@ function Aligned() {
       >
         <Link className='size-4' />
       </TooltipTrigger>
-      <TooltipContent side='right'>{t('tools.aligned')}</TooltipContent>
+      <TooltipContent side={side}>{t('tools.aligned')}</TooltipContent>
     </Tooltip>
   )
 }

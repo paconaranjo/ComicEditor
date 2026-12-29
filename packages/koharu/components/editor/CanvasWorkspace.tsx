@@ -110,6 +110,7 @@ export function CanvasWorkspace() {
   // project's none until then.
   const empty = useProject().data?.page === null
   const tool = useKoharuStore((state) => state.tool)
+  const toolBarPlacement = useKoharuStore((state) => state.toolBarPlacement)
   const brush = useKoharuStore((state) => state.brush)
   const colorSampling = useColorSampling()
 
@@ -316,7 +317,7 @@ export function CanvasWorkspace() {
     <main className='relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-tl-2xl'>
       <CanvasCommandBar />
       <div className='relative flex min-h-0 min-w-0 flex-1'>
-        <ToolBar />
+        {toolBarPlacement !== 'right' && <ToolBar />}
         <div
           ref={surface}
           data-testid='canvas-viewport'
@@ -334,6 +335,7 @@ export function CanvasWorkspace() {
             </div>
           )}
         </div>
+        {toolBarPlacement === 'right' && <ToolBar />}
       </div>
       <StatusBar onZoomChange={(zoom) => send(commands.setZoom, zoom)} />
     </main>
