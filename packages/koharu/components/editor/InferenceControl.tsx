@@ -470,18 +470,18 @@ function SelectorOption<Value extends string>({
       )}
       onClick={() => onSelect(value)}
     >
-      <span
-        aria-hidden='true'
-        className={cn(
-          'grid size-4 shrink-0 place-items-center rounded border border-border text-primary-foreground',
-          selected && 'border-primary bg-primary',
-        )}
-      >
-        {selected && <Check className='size-3' />}
-      </span>
       <span className='min-w-0 flex-1'>
         <span className='block text-[11px]'>{label}</span>
         <span className='block text-[9px] text-muted-foreground'>{detail}</span>
+      </span>
+      <span
+        aria-hidden='true'
+        className={cn(
+          'grid size-4 shrink-0 place-items-center text-primary opacity-0 transition-opacity',
+          selected && 'opacity-100',
+        )}
+      >
+        <Check className='size-3.5' />
       </span>
     </Button>
   )
