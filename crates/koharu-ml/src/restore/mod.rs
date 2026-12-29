@@ -22,7 +22,7 @@ use std::sync::Mutex;
 
 use anyhow::{Context, Result, ensure};
 use image::{DynamicImage, Rgba, RgbaImage, imageops::FilterType};
-use koharu_runtime::{ReleaseArchive, Repository};
+use koharu_runtime::{Backend, Device, ReleaseArchive, Repository};
 use serde::{Deserialize, Serialize};
 
 /// One restoration model a chain can hold.
@@ -496,8 +496,39 @@ impl Restore {
 /// and registration is made to error instead of failing silently, so
 /// the provider named is the provider running.
 pub(crate) fn session(path: &std::path::Path) -> Result<(ort::session::Session, &'static str)> {
+    session_inner(path, true)
+}
+
+/// A session for a large detector on the device models already use.
+/// DirectML picks its own default adapter, so it is only trusted when
+/// that device is a discrete CUDA/ROCm GPU; an integrated or Vulkan
+/// device (an Intel UHD, for one) shares system memory, and the
+/// western layout model exhausted it there and then took the process
+/// down while falling back. Those run on CPU from the start. CoreML
+/// on Metal keeps the GPU path, unified memory included.
+pub(crate) fn session_on(
+    path: &std::path::Path,
+    device: &Device,
+) -> Result<(ort::session::Session, &'static str)> {
+    session_inner(path, gpu_session_allowed(device))
+}
+
+fn gpu_session_allowed(device: &Device) -> bool {
+    match device.backend {
+        Backend::Cuda { .. } | Backend::Rocm { .. } => !device.integrated,
+        Backend::Metal => true,
+        Backend::Cpu | Backend::Vulkan => false,
+    }
+}
+
+fn session_inner(
+    path: &std::path::Path,
+    gpu_allowed: bool,
+) -> Result<(ort::session::Session, &'static str)> {
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = gpu_allowed;
     #[cfg(any(windows, target_os = "macos"))]
-    {
+    if gpu_allowed {
         #[cfg(windows)]
         let (provider, name) = (
             ort::execution_providers::DirectMLExecutionProvider::default()
@@ -546,9 +577,22 @@ pub(crate) fn session(path: &std::path::Path) -> Result<(ort::session::Session, 
 
 /// A CPU-only session: the fallback when a GPU provider registers but
 /// fails while running (DirectML's fused convolution, for one), so the
-/// model still runs instead of the stage losing it.
+/// model still runs instead of the stage losing it. Sequential, with
+/// no memory pattern and no CPU arena: a fallback starts on a machine
+/// that just ran out of memory, so it must not reserve a second
+/// working set up front.
 pub(crate) fn cpu_session(path: &std::path::Path) -> Result<ort::session::Session> {
+    let cpu = ort::execution_providers::CPUExecutionProvider::default()
+        .with_arena_allocator(false)
+        .build()
+        .error_on_failure();
     ort::session::Session::builder()
+        .map_err(|error| anyhow::anyhow!("{error}"))?
+        .with_parallel_execution(false)
+        .map_err(|error| anyhow::anyhow!("{error}"))?
+        .with_memory_pattern(false)
+        .map_err(|error| anyhow::anyhow!("{error}"))?
+        .with_execution_providers([cpu])
         .map_err(|error| anyhow::anyhow!("{error}"))?
         .commit_from_file(path)
         .map_err(|error| anyhow::anyhow!("{error}"))
@@ -779,6 +823,33 @@ fn run_tile(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn large_detectors_skip_directml_on_shared_memory_devices() {
+        let device = |backend, integrated| Device {
+            name: "GPU0".to_owned(),
+            index: 0,
+            description: "GPU".to_owned(),
+            backend,
+            integrated,
+        };
+        // The laptop that crashed: Intel UHD through Vulkan.
+        assert!(!gpu_session_allowed(&device(Backend::Vulkan, false)));
+        assert!(!gpu_session_allowed(&device(Backend::Cpu, false)));
+        assert!(!gpu_session_allowed(&device(
+            Backend::Cuda {
+                compute_capability: 120
+            },
+            true
+        )));
+        assert!(gpu_session_allowed(&device(
+            Backend::Cuda {
+                compute_capability: 120
+            },
+            false
+        )));
+        assert!(gpu_session_allowed(&device(Backend::Metal, true)));
+    }
 
     #[test]
     fn tiles_cover_a_side_without_gaps() {
