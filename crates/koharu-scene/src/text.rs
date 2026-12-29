@@ -565,7 +565,11 @@ pub struct Text {
     pub transform: Projection,
     /// Its curve, when it has one; absent is straight, as every text was
     /// before curves, so an old project opens and saves unchanged.
+    // Agents never set it, the editor does, so their schema leaves it out:
+    // the tools' descriptions and schemas share a small context budget, and
+    // its two documented values inlined wherever a text appears crowd it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
     pub warp: Option<Warp>,
 }
 
