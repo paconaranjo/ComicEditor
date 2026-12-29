@@ -433,6 +433,7 @@ mod tests {
             chinese: false,
             vietnamese: false,
             frame: Frame::Point,
+            warp: None,
             ruby: Vec::new(),
             marks: Vec::new(),
         }
