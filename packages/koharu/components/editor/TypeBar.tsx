@@ -18,6 +18,7 @@ import {
   Pencil,
   Pilcrow,
   RefreshCw,
+  RotateCw,
   RemoveFormatting,
   Scale,
   Spline,
@@ -52,11 +53,22 @@ import {
   plainText,
   walkLayers,
 } from '@/lib/document'
+import {
+  FINE_ROTATION_MAX,
+  FINE_ROTATION_MIN,
+  FINE_ROTATION_STEP,
+  fineRotationAngle,
+  rotationAbout,
+  textAngle,
+  textCenter,
+} from '@/lib/fineRotation'
 import { preview } from '@/lib/preview'
 import { readPage, send, useFonts, usePage, usePreferences, useProject } from '@/lib/queries'
 import { savedPart } from '@/lib/savedStyles'
 import {
+  previewRotation,
   previewStyle,
+  rotateLayers,
   setCase,
   setFit,
   setRole,
@@ -240,7 +252,13 @@ export function TypeBar() {
   // Where the bar stands while the page shows a number being chosen, since the texts may grow under
   // it and take it from the pointer: until the pointer leaves it, or others are selected.
   const [held, setHeld] = useState<Bounds | null>(null)
-  useEffect(() => setHeld(null), [selectedIds])
+  const [rotationOpen, setRotationOpen] = useState(false)
+  const [rotationDraft, setRotationDraft] = useState<number | null>(null)
+  useEffect(() => {
+    setHeld(null)
+    setRotationOpen(false)
+    setRotationDraft(null)
+  }, [selectedIds])
   /** Shows what `change` would make of `patch`. */
   const show = (patch: TextStyle) => {
     setHeld((held) => held ?? selectionBounds)
@@ -312,6 +330,38 @@ export function TypeBar() {
     singleFrame != null &&
     typeof singleFrame === 'object' &&
     (singleFrame.path !== undefined || singleFrame.box?.fit !== 'grow')
+  // Fine rotation turns the one selected text about its frame's centre;
+  // linked to its balloon, the outline turns with it in the same step.
+  const currentAngle = single ? textAngle(letteringOf(single.layer)) : null
+  const rotationDisabled = vectorLocked || currentAngle === null
+  const rotationIds: LayerId[] = single
+    ? [
+        single.layer.id,
+        ...(vectorLink && balloonAncestor && !balloonAncestor.locked ? [balloonAncestor.id] : []),
+      ]
+    : []
+  const shownAngle = rotationDraft ?? (currentAngle === null ? 0 : fineRotationAngle(currentAngle))
+  const rotationBy = (target: number) =>
+    rotationAbout(
+      target - (currentAngle ?? 0),
+      textCenter(single ? letteringOf(single.layer) : null),
+    )
+  const previewAngle = (target: number) => {
+    const angle = fineRotationAngle(target)
+    setRotationDraft(angle)
+    if (!rotationDisabled) void previewRotation(rotationIds, rotationBy(angle))
+  }
+  const commitAngle = (target: number) => {
+    if (rotationDisabled || currentAngle === null) return
+    const angle = fineRotationAngle(target)
+    setRotationDraft(null)
+    if (Math.abs(angle - currentAngle) > 1e-9) send(rotateLayers, rotationIds, rotationBy(angle))
+    else void preview(null)
+  }
+  const cancelAngle = () => {
+    setRotationDraft(null)
+    void preview(null)
+  }
   const contrastRun = useMutation({
     mutationFn: (input: { page: PageId; layer: LayerId; field: 'source' | 'translation' }) =>
       commands.contrastBlock(input.page, input.layer, input.field),
@@ -643,6 +693,30 @@ export function TypeBar() {
             <Spline className='size-3.5' />
           </TooltipTrigger>
           <TooltipContent>{t('inspector.vectors.nodes')}</TooltipContent>
+        </Tooltip>
+      </>
+    ),
+    fineRotation: (
+      <>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Toggle
+                size='sm'
+                aria-label={t('inspector.rotation.fine')}
+                className={toggle}
+                disabled={rotationDisabled}
+                pressed={rotationOpen}
+                onPressedChange={(pressed) => {
+                  setRotationOpen(pressed)
+                  if (!pressed) cancelAngle()
+                }}
+              />
+            }
+          >
+            <RotateCw className='size-3.5' />
+          </TooltipTrigger>
+          <TooltipContent>{t('inspector.rotation.fine')}</TooltipContent>
         </Tooltip>
       </>
     ),
@@ -1046,6 +1120,66 @@ export function TypeBar() {
               <div className={cn(cell, 'w-14')}>{toolNodes[tool]}</div>
             </div>
           ))}
+        </div>
+      )}
+      {rotationOpen && !rotationDisabled && (
+        <div className='flex items-center gap-1 border-t border-border/60 pt-1.5 text-[11px]'>
+          <span className='shrink-0 text-muted-foreground'>{t('inspector.rotation.fine')}</span>
+          <button
+            type='button'
+            aria-label='-0.1°'
+            className='h-5 shrink-0 rounded px-1 text-muted-foreground hover:bg-muted hover:text-foreground'
+            onClick={() => commitAngle(shownAngle - FINE_ROTATION_STEP)}
+          >
+            −0.1°
+          </button>
+          <input
+            type='range'
+            aria-label={t('inspector.rotation.angle')}
+            min={FINE_ROTATION_MIN}
+            max={FINE_ROTATION_MAX}
+            step={FINE_ROTATION_STEP}
+            value={shownAngle}
+            className='min-w-0 grow'
+            onChange={(event) => previewAngle(Number(event.target.value))}
+            onPointerUp={() => commitAngle(shownAngle)}
+            onKeyUp={(event) => {
+              if (event.key === 'Escape') cancelAngle()
+              else commitAngle(shownAngle)
+            }}
+          />
+          <input
+            type='number'
+            aria-label={t('inspector.rotation.angle')}
+            min={FINE_ROTATION_MIN}
+            max={FINE_ROTATION_MAX}
+            step={FINE_ROTATION_STEP}
+            value={shownAngle.toFixed(1)}
+            className='h-5 w-14 shrink-0 rounded border border-input bg-background px-1 text-right'
+            onChange={(event) => previewAngle(Number(event.target.value))}
+            onBlur={() => commitAngle(shownAngle)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') commitAngle(shownAngle)
+              if (event.key === 'Escape') cancelAngle()
+            }}
+          />
+          <span className='shrink-0 text-muted-foreground'>°</span>
+          <button
+            type='button'
+            aria-label='+0.1°'
+            className='h-5 shrink-0 rounded px-1 text-muted-foreground hover:bg-muted hover:text-foreground'
+            onClick={() => commitAngle(shownAngle + FINE_ROTATION_STEP)}
+          >
+            +0.1°
+          </button>
+          <button
+            type='button'
+            aria-label={t('inspector.rotation.reset')}
+            className='h-5 shrink-0 rounded px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+            onClick={() => commitAngle(0)}
+          >
+            0°
+          </button>
         </div>
       )}
       {vectorTool && single && (tool !== 'balloon_vectors' || balloonAncestor) && (

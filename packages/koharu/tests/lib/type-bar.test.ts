@@ -36,6 +36,11 @@ describe('type bar profiles', () => {
     expect(sanitizeTypeBarGroups({ specialized: ['contrast'] }).specialized).toEqual(['contrast'])
     expect(typeBarFactory.specialized).toContain('balloonVectors')
     expect(typeBarFactory.specialized).toContain('nodes')
+    expect(typeBarFactory.specialized).toContain('fineRotation')
+    expect(
+      sanitizeTypeBarGroups({ specialized: ['balloonVectors', 'nodes', 'opacity', 'contrast'] })
+        .specialized,
+    ).toEqual(typeBarFactory.specialized)
   })
 
   it('mixes profiles without duplicating, reorders and resets one profile', () => {

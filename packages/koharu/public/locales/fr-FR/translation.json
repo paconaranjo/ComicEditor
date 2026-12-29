@@ -339,6 +339,11 @@
     "translation": "Traduction",
     "type": "Type",
     "uppercase": "Uppercase",
+    "rotation": {
+      "angle": "Angle",
+      "fine": "Rotation fine",
+      "reset": "Réinitialiser à 0°"
+    },
     "vectors": {
       "addNode": "Ajouter un nœud",
       "balloon": "Vecteurs de la bulle",

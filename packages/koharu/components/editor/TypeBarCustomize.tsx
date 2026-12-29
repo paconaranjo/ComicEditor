@@ -12,6 +12,7 @@ import {
   MessageCircleDashed,
   MessageSquare,
   RotateCcw,
+  RotateCw,
   Scale,
   Spline,
   Sparkles,
@@ -50,6 +51,7 @@ export const typeBarToolNameKey = {
   emphasis: 'inspector.emphasis',
   balloonVectors: 'inspector.vectors.balloon',
   nodes: 'inspector.vectors.nodes',
+  fineRotation: 'inspector.rotation.fine',
   opacity: 'inspector.opacity',
   contrast: 'story.contrast.button',
 } as const satisfies Record<TypeBarTool, string>
@@ -65,6 +67,7 @@ const toolIcons: Record<TypeBarTool, LucideIcon> = {
   emphasis: Sparkles,
   balloonVectors: MessageCircleDashed,
   nodes: Spline,
+  fineRotation: RotateCw,
   opacity: Blend,
   contrast: Scale,
 }

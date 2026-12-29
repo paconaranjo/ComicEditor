@@ -339,6 +339,11 @@
     "translation": "번역",
     "type": "타이포그래피",
     "uppercase": "Uppercase",
+    "rotation": {
+      "angle": "Angle",
+      "fine": "Fine rotation",
+      "reset": "Reset to 0°"
+    },
     "vectors": {
       "addNode": "Add node",
       "balloon": "Balloon vectors",
