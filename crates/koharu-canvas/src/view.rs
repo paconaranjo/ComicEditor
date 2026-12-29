@@ -380,10 +380,16 @@ mod tests {
         view.set_camera(TranslateScale::new(Vec2::new(100.0, 50.0), 1.0));
         // The page point (50, 50) shows at (150, 100); doubling centres it.
         let centred = view.zoom_centred(Point::new(150.0, 100.0), 2.0);
-        assert_eq!(centred, TranslateScale::new(Vec2::new(100.0, 50.0), 2.0));
+        assert_eq!(
+            (centred.translation, centred.scale),
+            (Vec2::new(100.0, 50.0), 2.0)
+        );
         // A 100x50 frame fills the 400x300 view at 4x, centred.
         let framed = view.framing(Rect::new(50.0, 50.0, 150.0, 100.0));
-        assert_eq!(framed, TranslateScale::new(Vec2::new(-200.0, -150.0), 4.0));
+        assert_eq!(
+            (framed.translation, framed.scale),
+            (Vec2::new(-200.0, -150.0), 4.0)
+        );
     }
 
     #[test]
