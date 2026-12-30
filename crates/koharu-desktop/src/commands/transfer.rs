@@ -18,7 +18,7 @@ use image::{
 };
 use koharu_scene::{
     Attributes, Blend, Block, Bounds, CharStyle, Content, Edit, Frame, Hash, Image, Layer, LayerId,
-    Mask, NewLayer, Op, PageId, Project, Projection, Raster, Ref, ReferenceAlignment,
+    Mask, NewLayer, Op, PageId, Project, Projection, Raster, Ref, Reference, ReferenceAlignment,
     ReferenceTransfer, RichText, Role, Span, Text, TextStyle, Transform, Uuid,
 };
 use serde::{Deserialize, Serialize};
@@ -168,6 +168,264 @@ pub async fn transfer_reference_texts(
     .await??)
 }
 
+/// One page of a batch, with the choices its reading produced: the
+/// interface reads each eligible page in order (progress and a safe
+/// cancel live there, before anything is applied), then the batch
+/// passes them all as one edit.
+#[derive(Clone, Debug, Deserialize, Type)]
+pub struct BatchPageChoice {
+    pub page: PageId,
+    pub index: usize,
+    pub choices: Vec<TransferChoice>,
+}
+
+/// What one page of a batch did.
+#[derive(Clone, Debug, Serialize, Type)]
+pub struct BatchPageReport {
+    pub page_number: usize,
+    pub reference: String,
+    pub report: TransferReport,
+}
+
+/// What a batch did, and how the whole pairing stood when it ran:
+/// green ready, amber to review, red excluded, and the pages with no
+/// pair, no confirmed alignment, or a transfer already passed.
+#[derive(Clone, Debug, Default, Serialize, Type)]
+pub struct BatchTransferReport {
+    pub pages: Vec<BatchPageReport>,
+    pub passed_pages: u32,
+    pub green: u32,
+    pub amber: u32,
+    pub red: u32,
+    pub unpaired: u32,
+    pub unaligned: u32,
+    pub already_passed: u32,
+    pub editable: u32,
+    pub pixels: u32,
+    pub both: u32,
+    pub skipped: u32,
+    pub locked: u32,
+    pub conflicts_kept: u32,
+    pub created: u32,
+    pub updated: u32,
+    pub patch_bytes: u64,
+    pub sharpness_warning: bool,
+    pub background_warnings: u32,
+}
+
+/// Passes the batch's pages in project order as one edit, so one undo
+/// takes the whole batch back and a failure anywhere applies nothing.
+/// Green pages (confidence at least 95) pass; amber (80–94) only when
+/// `include_amber` says they were reviewed; red, unpaired, unaligned,
+/// and already-passed pages are refused, whatever was asked. Locked
+/// blocks are never written and a differing translation is kept, as
+/// page by page.
+#[tauri::command]
+#[specta::specta]
+pub async fn transfer_reference_batch(
+    app: State<'_, Arc<App>>,
+    pages: Vec<BatchPageChoice>,
+    include_amber: bool,
+) -> Result<BatchTransferReport> {
+    let app = Arc::clone(&app);
+    Ok(tokio::task::spawn_blocking(move || {
+        ensure!(!pages.is_empty(), "no pages to pass in batch");
+        ensure!(pages.len() <= 2000, "too many pages to pass at once");
+        ensure!(
+            pages.iter().map(|page| page.choices.len()).sum::<usize>() <= 20_000,
+            "too many blocks to pass at once"
+        );
+        let reference = linked_reference(&app)?;
+        let project = {
+            let session = app.session()?;
+            let session = session.lock();
+            session.project()
+        };
+        let (edit, report) = build_batch(&project, &reference, &pages, include_amber, |index| {
+            reference_image(&app, index)
+        })?;
+        if let Some(edit) = edit {
+            app.edit(edit)?;
+        }
+        Ok::<_, anyhow::Error>(report)
+    })
+    .await??)
+}
+
+/// How one work page stands for the batch.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BatchState {
+    Green,
+    Amber,
+    Red,
+    Unpaired,
+    Unaligned,
+    Passed,
+}
+
+/// A work page's batch state, with its paired reference page's name
+/// and confirmed alignment where it has them.
+fn batch_state(
+    reference: &Reference,
+    position: usize,
+    page: PageId,
+) -> (BatchState, Option<(String, ReferenceAlignment)>) {
+    let index = position as i64 + i64::from(reference.offset);
+    let Some(name) = usize::try_from(index)
+        .ok()
+        .and_then(|index| reference.pages.get(index))
+    else {
+        return (BatchState::Unpaired, None);
+    };
+    if reference
+        .transfers
+        .iter()
+        .any(|transfer| transfer.page == page && &transfer.reference == name)
+    {
+        return (BatchState::Passed, None);
+    }
+    let Some(alignment) = reference
+        .alignments
+        .iter()
+        .find(|alignment| alignment.page == page && &alignment.reference == name)
+    else {
+        return (BatchState::Unaligned, None);
+    };
+    let state = if alignment.confidence >= 95.0 {
+        BatchState::Green
+    } else if alignment.confidence >= 80.0 {
+        BatchState::Amber
+    } else {
+        BatchState::Red
+    };
+    (state, Some((name.clone(), alignment.clone())))
+}
+
+/// The batch's one edit and its report; no edit when nothing passes.
+/// Each page passes through the same building the single-page command
+/// uses, against the project as it stands, so pages never see each
+/// other's blocks.
+fn build_batch(
+    project: &Project,
+    reference: &Reference,
+    requested: &[BatchPageChoice],
+    include_amber: bool,
+    image: impl Fn(usize) -> anyhow::Result<DynamicImage>,
+) -> anyhow::Result<(Option<Edit>, BatchTransferReport)> {
+    let positions: HashMap<PageId, usize> = project
+        .pages()
+        .enumerate()
+        .map(|(position, page)| (page.id, position))
+        .collect();
+    let mut report = BatchTransferReport::default();
+    for page in project.pages() {
+        match batch_state(reference, positions[&page.id], page.id).0 {
+            BatchState::Green => report.green += 1,
+            BatchState::Amber => report.amber += 1,
+            BatchState::Red => report.red += 1,
+            BatchState::Unpaired => report.unpaired += 1,
+            BatchState::Unaligned => report.unaligned += 1,
+            BatchState::Passed => report.already_passed += 1,
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut ordered: Vec<&BatchPageChoice> = requested.iter().collect();
+    for held in &ordered {
+        ensure!(seen.insert(held.page), "a page is in the batch twice");
+        let position = *positions.get(&held.page).context("the page is gone")?;
+        ensure!(
+            position as i64 + i64::from(reference.offset) == held.index as i64,
+            "the page doesn't pair with that reference page"
+        );
+        match batch_state(reference, position, held.page).0 {
+            BatchState::Green => {}
+            BatchState::Amber if include_amber => {}
+            BatchState::Amber => {
+                anyhow::bail!("amber pages pass only when included after review")
+            }
+            BatchState::Red => anyhow::bail!("red pages stay out of the batch"),
+            BatchState::Unpaired => anyhow::bail!("a page with no pair can't pass"),
+            BatchState::Unaligned => {
+                anyhow::bail!("confirm the alignment before passing texts")
+            }
+            BatchState::Passed => anyhow::bail!("the page already passed"),
+        }
+    }
+    ordered.sort_by_key(|held| positions[&held.page]);
+    let mut ops: Vec<Op> = Vec::new();
+    let mut passed: Vec<ReferenceTransfer> = Vec::new();
+    for held in ordered {
+        let position = positions[&held.page];
+        let (_, paired) = batch_state(reference, position, held.page);
+        let (name, alignment) = paired.context("confirm the alignment before passing texts")?;
+        let (page_ops, page_report) = build_page_ops(
+            project,
+            held.page,
+            &alignment,
+            &name,
+            &held.choices,
+            &image(held.index)?,
+        )?;
+        report.editable += page_report.editable;
+        report.pixels += page_report.pixels;
+        report.both += page_report.both;
+        report.skipped += page_report.skipped;
+        report.locked += page_report.locked;
+        report.conflicts_kept += page_report.conflicts_kept;
+        report.created += page_report.created;
+        report.updated += page_report.updated;
+        report.patch_bytes += page_report.patch_bytes;
+        report.sharpness_warning |= page_report.sharpness_warning;
+        report.background_warnings += page_report.background_warnings;
+        if page_report.editable + page_report.pixels + page_report.both > 0 {
+            report.passed_pages += 1;
+            passed.push(ReferenceTransfer {
+                page: held.page,
+                reference: name.clone(),
+                confidence: page_report.confidence,
+                editable: page_report.editable,
+                pixels: page_report.pixels,
+                both: page_report.both,
+                skipped: page_report.skipped,
+                locked: page_report.locked,
+                conflicts_kept: page_report.conflicts_kept,
+                patch_bytes: page_report.patch_bytes,
+            });
+            ops.extend(page_ops);
+        }
+        report.pages.push(BatchPageReport {
+            page_number: position + 1,
+            reference: name,
+            report: page_report,
+        });
+    }
+    if passed.is_empty() {
+        return Ok((None, report));
+    }
+    // The stage is on once texts pass, and every passed page's report
+    // is kept with the reference, in the same undo step as the batch.
+    let mut reference = project
+        .meta()
+        .reference
+        .clone()
+        .context("the project has no reference")?;
+    reference.enabled = true;
+    reference
+        .transfers
+        .retain(|transfer| !passed.iter().any(|held| held.page == transfer.page));
+    reference.transfers.extend(passed);
+    ops.push(Op::UpdateMeta {
+        patch: json!({ "reference": serde_json::to_value(&reference)? }),
+    });
+    Ok((
+        Some(Edit {
+            label: "transfer_batch".to_owned(),
+            ops,
+        }),
+        report,
+    ))
+}
+
 /// A work block as matching sees it.
 struct Target {
     id: LayerId,
@@ -187,6 +445,25 @@ fn build_transfer(
     choices: &[TransferChoice],
     image: &DynamicImage,
 ) -> anyhow::Result<(Option<Edit>, TransferReport)> {
+    let (mut ops, report) =
+        build_page_ops(project, page_id, alignment, reference_name, choices, image)?;
+    if report.editable + report.pixels + report.both == 0 {
+        return Ok((Vec::new(), report));
+    }
+    Ok((ops, report))
+}
+
+/// The ops passing `choices` onto `page`, and their report; no ops
+/// when nothing passes. The caller adds the reference's report and
+/// the undo label, once for a page or once for a whole batch.
+fn build_page_ops(
+    project: &Project,
+    page_id: PageId,
+    alignment: &ReferenceAlignment,
+    reference_name: &str,
+    choices: &[TransferChoice],
+    image: &DynamicImage,
+) -> anyhow::Result<(Vec<Op>, TransferReport)> {
     let page = project.page(page_id)?;
     let work = [f64::from(page.size.width), f64::from(page.size.height)];
     let reference_size = [f64::from(image.width()), f64::from(image.height())];
@@ -373,41 +650,9 @@ fn build_transfer(
         }
     }
     if report.editable + report.pixels + report.both == 0 {
-        return Ok((None, report));
+        return Ok((Vec::new(), report));
     }
-    // The stage is on once texts pass, and the page's report is kept
-    // with the reference, in the same undo step.
-    let mut reference = project
-        .meta()
-        .reference
-        .clone()
-        .context("the project has no reference")?;
-    reference.enabled = true;
-    reference
-        .transfers
-        .retain(|transfer| transfer.page != page_id);
-    reference.transfers.push(ReferenceTransfer {
-        page: page_id,
-        reference: reference_name.to_owned(),
-        confidence: report.confidence,
-        editable: report.editable,
-        pixels: report.pixels,
-        both: report.both,
-        skipped: report.skipped,
-        locked: report.locked,
-        conflicts_kept: report.conflicts_kept,
-        patch_bytes: report.patch_bytes,
-    });
-    ops.push(Op::UpdateMeta {
-        patch: json!({ "reference": serde_json::to_value(&reference)? }),
-    });
-    Ok((
-        Some(Edit {
-            label: format!("transfer_texts@{page_number}"),
-            ops,
-        }),
-        report,
-    ))
+    Ok((ops, report))
 }
 
 /// A new block for a reference text no work block matched: its source
@@ -1119,6 +1364,147 @@ mod tests {
         let project = session.project();
         assert_eq!(project.blocks(page).unwrap().len(), 3);
         assert!(!project.meta().reference.clone().unwrap().enabled);
+        drop(session);
+        let _ = fs_err::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_batch_passes_green_and_included_amber_as_one_step() {
+        let folder =
+            std::env::temp_dir().join(format!("comiceditor-batch-test-{}", Uuid::now_v7()));
+        fs_err::create_dir_all(&folder).unwrap();
+        let mut session = Session::create(folder.join("work.khr"), Meta::default()).unwrap();
+        // Five work pages against four reference pages: green, amber,
+        // red, paired but unaligned, and unpaired.
+        let ops: Vec<Value> = (0..5)
+            .map(|index| {
+                json!({
+                    "op": "add_page", "id": format!("$p{index}"), "index": index,
+                    "size": { "width": 200, "height": 300 }
+                })
+            })
+            .collect();
+        session
+            .apply(serde_json::from_value(json!({ "label": "test", "ops": ops })).unwrap())
+            .unwrap();
+        let pages: Vec<PageId> = session.project().pages().map(|page| page.id).collect();
+        let alignment = |page: PageId, name: &str, confidence: f64| ReferenceAlignment {
+            page,
+            reference: name.to_owned(),
+            corners: [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+            confidence,
+        };
+        let reference = Reference {
+            source: "/official".to_owned(),
+            fingerprint: "1:1:1".to_owned(),
+            pages: vec![
+                "001".to_owned(),
+                "002".to_owned(),
+                "003".to_owned(),
+                "004".to_owned(),
+            ],
+            offset: 0,
+            enabled: false,
+            alignments: vec![
+                alignment(pages[0], "001", 97.0),
+                alignment(pages[1], "002", 88.0),
+                alignment(pages[2], "003", 60.0),
+            ],
+            transfers: vec![],
+        };
+        session
+            .apply(Edit {
+                label: "test".to_owned(),
+                ops: vec![Op::UpdateMeta {
+                    patch: json!({ "reference": serde_json::to_value(&reference).unwrap() }),
+                }],
+            })
+            .unwrap();
+        let held = |page: PageId, index: usize, text: &str| BatchPageChoice {
+            page,
+            index,
+            choices: vec![choice(
+                text,
+                [40.0, 40.0, 40.0, 30.0],
+                TransferMode::Editable,
+                ConflictChoice::KeepMine,
+            )],
+        };
+        let project = session.project();
+        // Amber without inclusion, red, unaligned, and unpaired are
+        // refused whatever was asked, and nothing is built.
+        for (page, index) in [(pages[1], 1), (pages[2], 2), (pages[3], 3), (pages[4], 4)] {
+            assert!(
+                build_batch(
+                    &project,
+                    &reference,
+                    &[held(page, index, "No")],
+                    false,
+                    |_| { Ok(lettered()) }
+                )
+                .is_err()
+            );
+        }
+        // Asked out of order, the batch still passes in project order.
+        let (edit, report) = build_batch(
+            &project,
+            &reference,
+            &[held(pages[1], 1, "Ámbar"), held(pages[0], 0, "Verde")],
+            true,
+            |_| Ok(lettered()),
+        )
+        .unwrap();
+        assert_eq!(
+            (
+                report.green,
+                report.amber,
+                report.red,
+                report.unaligned,
+                report.unpaired
+            ),
+            (1, 1, 1, 1, 1)
+        );
+        assert_eq!(report.passed_pages, 2);
+        assert_eq!(report.editable, 2);
+        assert_eq!(
+            report
+                .pages
+                .iter()
+                .map(|page| page.page_number)
+                .collect::<Vec<_>>(),
+            vec![1, 2]
+        );
+        session.apply(edit.unwrap()).unwrap();
+        let project = session.project();
+        let reference = project.meta().reference.clone().unwrap();
+        assert!(reference.enabled);
+        assert_eq!(reference.transfers.len(), 2);
+        // A page that already passed is refused by a later batch, so
+        // its review state is never reset by running the batch again.
+        assert!(
+            build_batch(
+                &project,
+                &reference,
+                &[held(pages[0], 0, "Otra")],
+                true,
+                |_| { Ok(lettered()) }
+            )
+            .is_err()
+        );
+        // One undo takes the whole batch back.
+        session.undo().unwrap();
+        let project = session.project();
+        assert_eq!(project.blocks(pages[0]).unwrap().len(), 0);
+        assert_eq!(project.blocks(pages[1]).unwrap().len(), 0);
+        assert!(
+            project
+                .meta()
+                .reference
+                .clone()
+                .unwrap()
+                .transfers
+                .is_empty()
+        );
         drop(session);
         let _ = fs_err::remove_dir_all(&folder);
     }

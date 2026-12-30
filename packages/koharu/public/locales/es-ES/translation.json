@@ -638,7 +638,30 @@
     "undoTransfer": "Deshacer traspaso",
     "patchName": "#{{number}} · Píxeles",
     "substitute": "Sustituir por texto editable",
-    "substituteHint": "Oculta el parche y muestra el texto editable en su lugar."
+    "substituteHint": "Oculta el parche y muestra el texto editable en su lugar.",
+    "batch": "Lote",
+    "batchHint": "Pasa los textos de todas las parejas alineadas en orden. Verde (≥95 %) pasa; ámbar (80–94 %) solo si lo incluyes; rojo (<80 %) queda fuera. Los bloqueados no se tocan y los conflictos conservan tu traducción.",
+    "batchSummary": {
+      "green": "Verdes listas {{count}}",
+      "amber": "Ámbar por revisar {{count}}",
+      "red": "Rojas excluidas {{count}}"
+    },
+    "batchExcluded": "Sin pareja {{unpaired}} · Sin alinear {{unaligned}} · Ya pasadas {{passed}}",
+    "batchIncludeAmber": "Incluir ámbar (80–94 %)",
+    "batchIncludeAmberHint": "Sin incluir, las ámbar quedan para revisar página a página.",
+    "batchApply": "Pasar lote ({{count}})",
+    "batchNone": "No hay páginas listas para el lote.",
+    "batchReading": "Leyendo {{done}} de {{total}}…",
+    "batchApplying": "Pasando el lote…",
+    "batchCancel": "Cancelar",
+    "batchCancelHint": "Cancela antes de aplicar: no se pasa ninguna página.",
+    "batchCancelled": "Lote cancelado: no se aplicó nada.",
+    "batchReadFailed": "No se pudieron leer los textos de la página {{number}}; no se aplicó nada",
+    "batchFailed": "No se pudo pasar el lote",
+    "batchReport": "Informe del lote",
+    "batchReportPages": "Páginas pasadas {{passed}} de {{total}}",
+    "batchReportExcluded": "Fuera del lote: ámbar {{amber}} · rojas {{red}} · sin pareja {{unpaired}} · sin alinear {{unaligned}} · ya pasadas {{passed}}",
+    "batchUndo": "Deshacer lote"
   },
   "reasoning": {
     "high": "Alto",
