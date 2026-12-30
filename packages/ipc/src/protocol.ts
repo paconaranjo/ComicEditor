@@ -915,6 +915,22 @@ export type Reference = {
   pages: string[]
   offset?: number
   enabled?: boolean
+  /** Hand-added ahead of regeneration: confirmed alignments only. */
+  alignments?: ReferenceAlignment[]
+}
+
+/** Hand-added ahead of regeneration: one confirmed alignment. */
+export type ReferenceAlignment = {
+  page: PageId
+  reference: string
+  corners: [[number, number], [number, number], [number, number], [number, number]]
+  confidence: number
+}
+
+/** Hand-added ahead of regeneration: an automatic alignment proposal. */
+export type AlignmentProposal = {
+  corners: [[number, number], [number, number], [number, number], [number, number]]
+  confidence: number
 }
 
 /**  Hand-added ahead of regeneration: a picked reference edition. */
@@ -2102,6 +2118,21 @@ export const commands = {
   pickReference: (folder: boolean) =>
     runner('pick_reference', (options) =>
       invoke<ReferenceSource | null>('pick_reference', { folder }, options),
+    ),
+  /** Hand-added ahead of regeneration: the linked reference's page as WebP. */
+  getReferencePage: (index: number) =>
+    runner('get_reference_page', (options) =>
+      invoke<ArrayBuffer>('get_reference_page', { index }, options),
+    ),
+  /** Hand-added ahead of regeneration: the work page's background as WebP. */
+  getPageBackgroundPreview: (page: PageId) =>
+    runner('get_page_background_preview', (options) =>
+      invoke<ArrayBuffer>('get_page_background_preview', { page }, options),
+    ),
+  /** Hand-added ahead of regeneration: an automatic alignment proposal. */
+  alignReference: (page: PageId, index: number) =>
+    runner('align_reference', (options) =>
+      invoke<AlignmentProposal>('align_reference', { page, index }, options),
     ),
   /** Picks where the open project's pages go, and writes them there: `pages` alone, or every page when it's `None`, in the project's order. A picked folder already holding files of the kind the export writes is answered, with nothing written, as Lightroom's export asks before replacing one; given back as `destination`, the export writes into it. */
   export: (pages: PageId[] | null, format: ExportFormat, destination: string | null) =>

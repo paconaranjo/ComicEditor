@@ -566,8 +566,27 @@
     "remove": "Retirer la référence",
     "workPage": "Page {{number}}",
     "noPair": "Sans paire",
-    "stageOff": "L'étape Transférer reste désactivée jusqu'à la confirmation de l'alignement.",
-    "stageShort": "Désactivée avant alignement."
+    "stageOff": "L'étape Transférer reste désactivée : le transfert arrive à l'étape suivante.",
+    "stageShort": "Désactivée avant alignement.",
+    "align": "Aligner",
+    "view": {
+      "work": "Travail seul",
+      "reference": "Référence seule",
+      "blend": "Mélange",
+      "blink": "Clignotement"
+    },
+    "opacity": "Opacité de la référence",
+    "blinkHint": "Le clignotement juge le dessin : les bulles changent car le lettrage diffère, les cases ne devraient pas bouger. Faites glisser les quatre coins pour ajuster à la main.",
+    "alignAuto": "Aligner automatiquement",
+    "reset": "Réinitialiser",
+    "confirm": "Confirmer l'alignement",
+    "corner": "Coin {{number}}",
+    "proposal": "Proposition non confirmée · {{confidence}} % d'accord · rien d'appliqué",
+    "manual": "Ajustement manuel non confirmé · rien d'appliqué",
+    "aligned": "Alignement confirmé · {{confidence}} % d'accord",
+    "notAligned": "Pas encore aligné",
+    "lowHint": "Accord faible : vérifiez l'appariement ou ajustez les coins à la main. Exclu de tout lot jusqu'à résolution.",
+    "alignFailed": "Impossible d'aligner la référence"
   },
   "reasoning": {
     "high": "Élevé",

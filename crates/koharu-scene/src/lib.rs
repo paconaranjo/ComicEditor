@@ -30,7 +30,8 @@ pub use ids::{Hash, LayerId, PageId, ProjectId, Ref, Revision, Uuid};
 pub use kinds::*;
 pub use layer::{Attributes, Layer, NewLayer, PixelFormat};
 pub use project::{
-    Background, GlossaryTerm, MemoryEntry, Meta, Page, Project, Reference, locked_inside,
+    Background, GlossaryTerm, MemoryEntry, Meta, Page, Project, Reference, ReferenceAlignment,
+    locked_inside,
 };
 pub use query::{Answer, PageSummary, ProjectAnswer, Query};
 pub use session::{EXTENSION, Session};

@@ -566,8 +566,27 @@
     "remove": "Quitar referencia",
     "workPage": "Página {{number}}",
     "noPair": "Sin pareja",
-    "stageOff": "La etapa Traspasar queda desactivada hasta confirmar la alineación.",
-    "stageShort": "Desactivada hasta alinear."
+    "stageOff": "La etapa Traspasar queda desactivada: el traspaso llega en el siguiente paso.",
+    "stageShort": "Desactivada hasta alinear.",
+    "align": "Alinear",
+    "view": {
+      "work": "Solo trabajo",
+      "reference": "Solo referencia",
+      "blend": "Mezcla",
+      "blink": "Parpadeo"
+    },
+    "opacity": "Opacidad de la referencia",
+    "blinkHint": "El parpadeo juzga el dibujo: los globos cambian porque la rotulación difiere, las viñetas no deberían moverse. Arrastra las cuatro esquinas para ajustar a mano.",
+    "alignAuto": "Alinear automáticamente",
+    "reset": "Restablecer",
+    "confirm": "Confirmar alineación",
+    "corner": "Esquina {{number}}",
+    "proposal": "Propuesta sin confirmar · {{confidence}} % de acuerdo · nada aplicado aún",
+    "manual": "Ajuste manual sin confirmar · nada aplicado aún",
+    "aligned": "Alineación confirmada · {{confidence}} % de acuerdo",
+    "notAligned": "Sin alinear todavía",
+    "lowHint": "Acuerdo bajo: revisa el emparejado o ajusta las esquinas a mano. Queda fuera de cualquier lote hasta resolverlo.",
+    "alignFailed": "No se pudo alinear la referencia"
   },
   "reasoning": {
     "high": "Alto",

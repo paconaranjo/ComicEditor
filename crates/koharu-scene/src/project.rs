@@ -80,6 +80,27 @@ pub struct Reference {
     pub offset: i32,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub enabled: bool,
+    /// Confirmed alignments, one per paired work page. A proposal the
+    /// user has not confirmed is never stored here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alignments: Vec<ReferenceAlignment>,
+}
+
+/// One confirmed alignment: where the reference page's four corners
+/// (top-left, top-right, bottom-right, bottom-left) land on the work
+/// page, in work-page fractions, so a homography can place any point
+/// of the reference on the work page. Neither image is rewritten.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct ReferenceAlignment {
+    pub page: PageId,
+    /// The paired reference page's name when this was confirmed; a
+    /// pairing shift that changes it makes the alignment stale.
+    pub reference: String,
+    pub corners: [[f64; 2]; 4],
+    /// The automatic proposal's confidence, 0–100, kept for the
+    /// traffic light. A hand-moved alignment keeps its last score.
+    pub confidence: f64,
 }
 
 /// One translation-memory entry: `source` was translated as `target` in
@@ -495,6 +516,7 @@ impl Project {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Uuid;
 
     #[test]
     fn meta_without_reference_stays_as_it_was() {
@@ -514,6 +536,12 @@ mod tests {
                 pages: vec!["cover".to_owned(), "001".to_owned()],
                 offset: 1,
                 enabled: false,
+                alignments: vec![ReferenceAlignment {
+                    page: PageId(Uuid::nil()),
+                    reference: "001".to_owned(),
+                    corners: [[0.1, 0.2], [0.9, 0.2], [0.9, 0.8], [0.1, 0.8]],
+                    confidence: 97.5,
+                }],
             }),
             ..Meta::default()
         };
