@@ -179,20 +179,10 @@ pub async fn transfer_reference_texts(
             .clone();
         let image = reference_image(&app, index)?;
         let session = app.session()?;
-        let (project, page_number) = {
-            let session = session.lock();
-            let project = session.project();
-            let number = project
-                .pages()
-                .position(|candidate| candidate.id == page)
-                .context("the page is gone")?
-                + 1;
-            (project, number)
-        };
+        let project = session.lock().project();
         let (edit, report) = build_transfer(
             &project,
             page,
-            page_number,
             &alignment,
             &name,
             &choices,
@@ -524,13 +514,17 @@ struct Target {
 fn build_transfer(
     project: &Project,
     page_id: PageId,
-    page_number: usize,
     alignment: &ReferenceAlignment,
     reference_name: &str,
     choices: &[TransferChoice],
     color: Option<ColorChoice>,
     image: &DynamicImage,
 ) -> anyhow::Result<(Option<Edit>, TransferReport)> {
+    let page_number = project
+        .pages()
+        .position(|candidate| candidate.id == page_id)
+        .context("the page is gone")?
+        + 1;
     let (mut ops, mut report) =
         build_page_ops(project, page_id, alignment, reference_name, choices, image)?;
     if let Some(color) = color {
@@ -1457,7 +1451,6 @@ mod tests {
         let (edit, report) = build_transfer(
             &project,
             page,
-            1,
             &alignment,
             "001",
             &choices,
@@ -1729,7 +1722,6 @@ mod tests {
         let (edit, report) = build_transfer(
             &project,
             page,
-            1,
             &alignment,
             "001",
             &[],
