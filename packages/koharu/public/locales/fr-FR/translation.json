@@ -638,7 +638,30 @@
     "undoTransfer": "Annuler le transfert",
     "patchName": "#{{number}} · Pixels",
     "substitute": "Remplacer par le texte modifiable",
-    "substituteHint": "Masque la pièce et montre le texte modifiable à sa place."
+    "substituteHint": "Masque la pièce et montre le texte modifiable à sa place.",
+    "batch": "Lot",
+    "batchHint": "Fait passer les textes de toutes les paires alignées, dans l'ordre. Vert (≥95 %) passe ; orange (80–94 %) seulement si vous l'incluez ; rouge (<80 %) reste exclu. Les blocs verrouillés ne sont jamais touchés et les conflits conservent votre traduction.",
+    "batchSummary": {
+      "green": "Vertes prêtes {{count}}",
+      "amber": "Orange à vérifier {{count}}",
+      "red": "Rouges exclues {{count}}"
+    },
+    "batchExcluded": "Sans paire {{unpaired}} · Non alignées {{unaligned}} · Déjà passées {{passed}}",
+    "batchIncludeAmber": "Inclure l'orange (80–94 %)",
+    "batchIncludeAmberHint": "Sans les inclure, les pages orange restent à vérifier page par page.",
+    "batchApply": "Passer le lot ({{count}})",
+    "batchNone": "Aucune page n'est prête pour le lot.",
+    "batchReading": "Lecture {{done}} sur {{total}}…",
+    "batchApplying": "Passage du lot…",
+    "batchCancel": "Annuler",
+    "batchCancelHint": "Annule avant d'appliquer : aucune page n'est passée.",
+    "batchCancelled": "Lot annulé : rien n'a été appliqué.",
+    "batchReadFailed": "Les textes de la page {{number}} n'ont pas pu être lus ; rien n'a été appliqué",
+    "batchFailed": "Le lot n'a pas pu passer",
+    "batchReport": "Rapport du lot",
+    "batchReportPages": "Pages passées {{passed}} sur {{total}}",
+    "batchReportExcluded": "Exclues : orange {{amber}} · rouges {{red}} · sans paire {{unpaired}} · non alignées {{unaligned}} · déjà passées {{passed}}",
+    "batchUndo": "Annuler le lot"
   },
   "reasoning": {
     "high": "Élevé",

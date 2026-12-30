@@ -1024,6 +1024,46 @@ export type TransferReport = {
   background_warnings: number
 }
 
+/** Hand-added ahead of regeneration: one page of a batch, with its read choices. */
+export type BatchPageChoice = {
+  page: PageId
+  index: number
+  choices: TransferChoice[]
+}
+
+/** Hand-added ahead of regeneration: what one page of a batch did. */
+export type BatchPageReport = {
+  page_number: number
+  reference: string
+  report: TransferReport
+}
+
+/**
+ *  Hand-added ahead of regeneration: what a batch did, and how the whole
+ *  pairing stood when it ran.
+ */
+export type BatchTransferReport = {
+  pages: BatchPageReport[]
+  passed_pages: number
+  green: number
+  amber: number
+  red: number
+  unpaired: number
+  unaligned: number
+  already_passed: number
+  editable: number
+  pixels: number
+  both: number
+  skipped: number
+  locked: number
+  conflicts_kept: number
+  created: number
+  updated: number
+  patch_bytes: number
+  sharpness_warning: boolean
+  background_warnings: number
+}
+
 /**  A model the translator or the agent can use, as rig's catalog describes it. */
 export type Model = {
   /**  A `vendor/model` reference, as the preferences hold one. */
@@ -2227,6 +2267,11 @@ export const commands = {
   transferReferenceTexts: (page: PageId, index: number, choices: TransferChoice[]) =>
     runner('transfer_reference_texts', (options) =>
       invoke<TransferReport>('transfer_reference_texts', { page, index, choices }, options),
+    ),
+  /** Hand-added ahead of regeneration: passes the batch's pages in order as one undo step. */
+  transferReferenceBatch: (pages: BatchPageChoice[], includeAmber: boolean) =>
+    runner('transfer_reference_batch', (options) =>
+      invoke<BatchTransferReport>('transfer_reference_batch', { pages, includeAmber }, options),
     ),
   /** Picks where the open project's pages go, and writes them there: `pages` alone, or every page when it's `None`, in the project's order. A picked folder already holding files of the kind the export writes is answered, with nothing written, as Lightroom's export asks before replacing one; given back as `destination`, the export writes into it. */
   export: (pages: PageId[] | null, format: ExportFormat, destination: string | null) =>

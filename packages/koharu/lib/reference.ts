@@ -286,3 +286,52 @@ export function transferConflict(mine: string, incoming: string): boolean {
 export function sharpnessWarning(workWidth: number, referenceWidth: number): boolean {
   return referenceWidth > 0 && workWidth > referenceWidth * 1.5
 }
+
+/** The batch over every paired page, in order: green passes, amber
+ * only when included after review, red stays out until resolved, and
+ * a page with no pair, no confirmed alignment, or a transfer already
+ * passed is never touched by the batch. */
+export interface BatchCandidate {
+  /** The work page's index in the project. */
+  work: number
+  /** The paired reference page's name, or null when it has none. */
+  reference: string | null
+  /** The confirmed alignment's confidence, or null when unaligned. */
+  confidence: number | null
+  /** That this pair's texts already passed, page by page or in a batch. */
+  passed: boolean
+}
+
+export type BatchState = ConfidenceLevel | 'unpaired' | 'unaligned' | 'passed'
+
+export function batchState(candidate: BatchCandidate): BatchState {
+  if (candidate.reference === null) return 'unpaired'
+  if (candidate.passed) return 'passed'
+  if (candidate.confidence === null) return 'unaligned'
+  return confidenceLevel(candidate.confidence)
+}
+
+export function batchSummary(candidates: readonly BatchCandidate[]): Record<BatchState, number> {
+  const summary: Record<BatchState, number> = {
+    green: 0,
+    amber: 0,
+    red: 0,
+    unpaired: 0,
+    unaligned: 0,
+    passed: 0,
+  }
+  for (const candidate of candidates) summary[batchState(candidate)] += 1
+  return summary
+}
+
+/** The pages a batch passes, in project order: every green, plus the
+ * amber ones only when they were included. */
+export function batchReady(
+  candidates: readonly BatchCandidate[],
+  includeAmber: boolean,
+): BatchCandidate[] {
+  return candidates.filter((candidate) => {
+    const state = batchState(candidate)
+    return state === 'green' || (includeAmber && state === 'amber')
+  })
+}

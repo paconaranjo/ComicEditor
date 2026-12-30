@@ -14,6 +14,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ReferenceBatch } from '@/components/editor/ReferenceBatch'
 import { ReferenceTransfer } from '@/components/editor/ReferenceTransfer'
 import { formatError } from '@/lib/errors'
 import { send, showError, useProject } from '@/lib/queries'
@@ -345,6 +346,7 @@ export function ReferencePanel() {
         })}
       </ol>
 
+      <ReferenceBatch pages={pages} reference={reference} history={project?.history} />
       {row?.reference && page ? (
         <section aria-label={t('reference.align')} className='grid gap-1.5'>
           <div className='flex flex-wrap items-center gap-1'>
