@@ -225,12 +225,15 @@ impl Frame {
     /// was given one.
     #[must_use]
     pub fn color(&self) -> Option<Drawn<'_>> {
-        let node = self.0.nodes.iter().find(|node| node.color)?;
-        Some(Drawn {
-            frame: self,
-            node,
-            shown: node.visible,
-        })
+        self.0
+            .nodes
+            .iter()
+            .find(|node| node.color)
+            .map(|node| Drawn {
+                frame: self,
+                node,
+                shown: node.visible,
+            })
     }
 
     /// Block `block`'s translation, its one child drawing no layer.

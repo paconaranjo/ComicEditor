@@ -419,7 +419,7 @@ fn build_batch(
         let position = positions[&held.page];
         let (_, paired) = batch_state(reference, position, held.page, want_texts, want_color);
         let (name, alignment) = paired.context("confirm the alignment before passing texts")?;
-        let (page_ops, page_report) = build_page_ops(
+        let (page_ops, mut page_report) = build_page_ops(
             project,
             held.page,
             &alignment,
@@ -438,7 +438,6 @@ fn build_batch(
         report.patch_bytes += page_report.patch_bytes;
         report.sharpness_warning |= page_report.sharpness_warning;
         report.background_warnings += page_report.background_warnings;
-        let mut page_report = page_report;
         if let Some(color) = color {
             page_report.color = true;
             page_report.color_intensity = color.intensity;
