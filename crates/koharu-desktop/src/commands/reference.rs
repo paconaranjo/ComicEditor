@@ -231,7 +231,7 @@ pub(crate) fn color_for(project: &Project, page: PageId) -> anyhow::Result<Optio
     else {
         return Ok(None);
     };
-    if name != color.reference {
+    if name != &color.reference {
         return Ok(None);
     }
     let Some(alignment) = reference
