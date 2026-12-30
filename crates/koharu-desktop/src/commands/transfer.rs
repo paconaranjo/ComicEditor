@@ -448,9 +448,41 @@ fn build_transfer(
     let (mut ops, report) =
         build_page_ops(project, page_id, alignment, reference_name, choices, image)?;
     if report.editable + report.pixels + report.both == 0 {
-        return Ok((Vec::new(), report));
+        return Ok((None, report));
     }
-    Ok((ops, report))
+    // The stage is on once texts pass, and the page's report is kept
+    // with the reference, in the same undo step.
+    let mut reference = project
+        .meta()
+        .reference
+        .clone()
+        .context("the project has no reference")?;
+    reference.enabled = true;
+    reference
+        .transfers
+        .retain(|transfer| transfer.page != page_id);
+    reference.transfers.push(ReferenceTransfer {
+        page: page_id,
+        reference: reference_name.to_owned(),
+        confidence: report.confidence,
+        editable: report.editable,
+        pixels: report.pixels,
+        both: report.both,
+        skipped: report.skipped,
+        locked: report.locked,
+        conflicts_kept: report.conflicts_kept,
+        patch_bytes: report.patch_bytes,
+    });
+    ops.push(Op::UpdateMeta {
+        patch: json!({ "reference": serde_json::to_value(&reference)? }),
+    });
+    Ok((
+        Some(Edit {
+            label: format!("transfer_texts@{page_number}"),
+            ops,
+        }),
+        report,
+    ))
 }
 
 /// The ops passing `choices` onto `page`, and their report; no ops
