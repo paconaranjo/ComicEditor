@@ -38,7 +38,7 @@ use image::{
     ExtendedColorType, ImageEncoder as _, ImageFormat, ImageReader, codecs::png::PngEncoder,
 };
 use koharu_agent::{failed, schema};
-use koharu_scene::{Change, Edit, Hash, Op, PageId};
+use koharu_scene::{Change, EXTENSION, Edit, Hash, Meta, Op, PageId, Session};
 use rars::ArchiveReader;
 use rayon::prelude::*;
 use rig_core::tool::{Tool, ToolContext, ToolExecutionError};
@@ -219,10 +219,20 @@ pub struct ReferenceSource {
     pub path: String,
     pub fingerprint: String,
     pub pages: Vec<String>,
+    /// That the reference is a ComicEditor project, whose blocks are
+    /// reused as they stand instead of being detected and recognized.
+    pub project: bool,
 }
 
-/// Picks a reference edition — one file (an archive, a PDF, or an image)
-/// or a folder of images — and answers its page names in order, without
+/// Whether `path` names a ComicEditor project file.
+pub(crate) fn is_project(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(EXTENSION))
+}
+
+/// Picks a reference edition — one file (a ComicEditor project, an
+/// archive, a PDF, or an image) or a folder of images — and answers its
+/// page names in order, without
 /// importing anything. Nothing when the pick was canceled.
 #[tauri::command]
 #[specta::specta]
@@ -234,10 +244,15 @@ pub async fn pick_reference(
     let picked = if folder {
         dialog.pick_folder().await.map(|f| f.path().to_owned())
     } else {
-        let extensions = EXTENSIONS.map(|e| match cfg!(target_os = "linux") {
-            true => String::from_iter(e.chars().map(|c| format!("[{c}{}]", c.to_uppercase()))),
-            false => e.to_owned(),
-        });
+        let extensions = EXTENSIONS
+            .iter()
+            .copied()
+            .chain([EXTENSION])
+            .map(|e| match cfg!(target_os = "linux") {
+                true => String::from_iter(e.chars().map(|c| format!("[{c}{}]", c.to_uppercase()))),
+                false => e.to_owned(),
+            })
+            .collect::<Vec<_>>();
         dialog
             .add_filter("Pages", &extensions)
             .pick_file()
@@ -268,7 +283,23 @@ fn describe_reference(path: &Path) -> anyhow::Result<ReferenceSource> {
             .map_or(0, |d| d.as_secs());
         (meta.len(), newest)
     };
-    let (pages, bytes, newest) = if path.is_dir() {
+    let project = !path.is_dir() && is_project(path);
+    let (pages, bytes, newest) = if project {
+        let (bytes, newest) = stamp(path);
+        let session = Session::open_read_only(path, Meta::default())
+            .with_context(|| format!("{} isn't a readable project", path.display()))?;
+        let names = session
+            .project()
+            .pages()
+            .enumerate()
+            .map(|(index, page)| {
+                page.name
+                    .clone()
+                    .unwrap_or_else(|| format!("{:03}", index + 1))
+            })
+            .collect();
+        (names, bytes, newest)
+    } else if path.is_dir() {
         let mut files: Vec<PathBuf> = fs_err::read_dir(path)?
             .filter_map(|entry| Some(entry.ok()?.path()))
             .filter(|file| file.is_file() && raster(file))
@@ -365,6 +396,7 @@ fn describe_reference(path: &Path) -> anyhow::Result<ReferenceSource> {
         fingerprint: fingerprint(pages.len(), bytes, newest),
         path: path.to_string_lossy().into_owned(),
         pages,
+        project,
     })
 }
 

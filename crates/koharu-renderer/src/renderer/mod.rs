@@ -306,7 +306,7 @@ impl Renderer {
             let content = self
                 .text(project, id, text)?
                 .map(|content| (content, text.transform));
-            nodes.push(Node::new(None, true, content));
+            nodes.push(Node::new(None, !block.translation_hidden, content));
         }
         Ok(nodes)
     }

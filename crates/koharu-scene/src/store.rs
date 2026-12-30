@@ -205,6 +205,38 @@ impl Store {
         ))
     }
 
+    /// Opens a project to read only, as a linked reference is read: no
+    /// lock taken for writing, no sweep, and nothing written, so the
+    /// reference file stays as it was. A project another session holds
+    /// exclusively still refuses, as SQLite finds it locked.
+    pub(crate) fn open_read_only(path: &Path, meta: Meta) -> Result<(Self, Project)> {
+        let conn = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        let opening = |error: rusqlite::Error| match error.sqlite_error_code() {
+            Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => {
+                Error::ProjectLocked(path.to_owned())
+            }
+            Some(ErrorCode::NotADatabase) => Error::corrupt("this is not a Koharu project"),
+            _ => error.into(),
+        };
+        conn.busy_timeout(Duration::ZERO).map_err(opening)?;
+        let application_id: i32 = conn
+            .query_row("PRAGMA application_id", [], |row| row.get(0))
+            .map_err(opening)?;
+        if application_id != APPLICATION_ID {
+            return Err(Error::corrupt("this is not a Koharu project"));
+        }
+        let project = load(&conn, meta)?;
+        Ok((
+            Self {
+                conn: Mutex::new(conn),
+            },
+            project,
+        ))
+    }
+
     /// The format version the file holds: the one it was opened at, until
     /// this build first writes to it.
     pub(crate) fn version(&self) -> Result<String> {

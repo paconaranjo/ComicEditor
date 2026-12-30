@@ -84,6 +84,29 @@ pub struct Reference {
     /// user has not confirmed is never stored here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alignments: Vec<ReferenceAlignment>,
+    /// The last text transfer onto each work page, for its report. The
+    /// transferred texts and patches themselves live on the page.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub transfers: Vec<ReferenceTransfer>,
+}
+
+/// What one page's text transfer did, kept as the page's report: how the
+/// alignment agreed, what passed in each mode, what was left alone, and
+/// how much the passed pixel patches weigh.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct ReferenceTransfer {
+    pub page: PageId,
+    /// The paired reference page's name when this ran.
+    pub reference: String,
+    pub confidence: f64,
+    pub editable: u32,
+    pub pixels: u32,
+    pub both: u32,
+    pub skipped: u32,
+    pub locked: u32,
+    pub conflicts_kept: u32,
+    pub patch_bytes: u64,
 }
 
 /// One confirmed alignment: where the reference page's four corners
@@ -536,6 +559,7 @@ mod tests {
                 pages: vec!["cover".to_owned(), "001".to_owned()],
                 offset: 1,
                 enabled: false,
+                transfers: Vec::new(),
                 alignments: vec![ReferenceAlignment {
                     page: PageId(Uuid::nil()),
                     reference: "001".to_owned(),
