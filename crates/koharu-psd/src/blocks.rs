@@ -11,7 +11,7 @@ use craft_psd::{
 };
 use koharu_renderer::ResolvedText;
 use koharu_scene::{
-    Align, Color, Direction, FillRule, Frame as TextFrame, Shape as SceneShape, Text,
+    Align, Color, Direction, FillRule, Frame as TextFrame, Shape as SceneShape, Text, WarpStyle,
 };
 use kurbo::{Affine, BezPath, PathEl, Point};
 
@@ -216,9 +216,13 @@ const LF: u16 = b'\n' as u16;
 /// strokes type outside its glyphs as the renderer does. Strokes that differ
 /// by span, ruby and emphasis marks, which Photoshop's type doesn't have, and
 /// how a column's characters stand, whose `BaselineDirection` values aren't
-/// known, stay in the pixels only. A text in perspective has none: Photoshop
-/// puts a perspective on type only through a Smart Object, so its pixels
-/// carry it, strokes and all, as rasterized type's do.
+/// known, stay in the pixels only. A text in perspective has none, curved
+/// or not: Photoshop puts a perspective on type only through a Smart
+/// Object, so its pixels carry it, curve, strokes and all, as rasterized
+/// type's do. A curve on an affine text is Photoshop's own Warp Text, so
+/// it stays editable: `warpArc` or `warpWave` at the same bend, no
+/// perspective distortion, rotated with the writing direction, and the
+/// trailing bounds hold the deformed box.
 pub(crate) fn type_layer(
     layer: &Text,
     text: &ResolvedText,
@@ -340,12 +344,46 @@ pub(crate) fn type_layer(
         .with("boundingBox", bounds("boundingBox"))
         .with("TextIndex", Value::Integer(index))
         .with("EngineData", Value::RawData(engine_data));
+    // A bend of 0 is straight, however it was stored.
+    let curve = layer.warp.filter(|warp| f64::from(warp.bend) != 0.0);
+    let (style, bend) = match curve {
+        Some(warp) => (
+            match warp.style {
+                WarpStyle::Arc => "warpArc",
+                WarpStyle::Wave => "warpWave",
+            },
+            f64::from(warp.bend),
+        ),
+        None => ("warpNone", 0.0),
+    };
     let warp = Descriptor::new("warp")
-        .with("warpStyle", enumerated("warpStyle", "warpNone"))
-        .with("warpValue", Value::Double(0.0))
+        .with("warpStyle", enumerated("warpStyle", style))
+        .with("warpValue", Value::Double(bend))
         .with("warpPerspective", Value::Double(0.0))
         .with("warpPerspectiveOther", Value::Double(0.0))
         .with("warpRotate", enumerated("Ornt", orientation));
+    // Warped type keeps its deformed box here, in the type's own
+    // coordinates from its anchor: the line boxes the renderer resolved
+    // are already bent by the curve. Photoshop writes zeros for type
+    // without a warp, as in ag-psd's test files.
+    let bounds = match curve {
+        Some(_) => {
+            let deformed = text
+                .lines
+                .iter()
+                .copied()
+                .reduce(|bounds, line| bounds.union(line))
+                .unwrap_or(frame)
+                - anchor;
+            [
+                deformed.x0 as f32,
+                deformed.y0 as f32,
+                deformed.x1 as f32,
+                deformed.y1 as f32,
+            ]
+        }
+        None => [0.0; 4],
+    };
     // From the type's own coordinates, where its anchor is the origin, to
     // the page.
     let transform = map * Affine::translate(anchor);
@@ -353,9 +391,7 @@ pub(crate) fn type_layer(
         transform: transform.as_coeffs(),
         text: descriptor,
         warp: Some(warp),
-        // Warped type keeps its warp's bounds here; Photoshop writes zeros
-        // for type without a warp, as in ag-psd's test files.
-        bounds: [0.0; 4],
+        bounds,
     })?;
 
     let mut blocks = vec![block(*b"TySh", data)];
@@ -389,4 +425,132 @@ fn stroke_effect(color: Color, width: f64) -> TaggedBlock {
     let mut data = 0u32.to_be_bytes().to_vec();
     data.extend(versioned(effects));
     block(*b"lfx2", data)
+}
+
+#[cfg(test)]
+mod tests {
+    use craft_psd::text::envelope::parse_tysh;
+    use koharu_renderer::TextRun;
+    use kurbo::Rect;
+    use serde_json::json;
+
+    use super::*;
+
+    /// A box text at (10, 20) sized 200×40, its one resolved line already
+    /// bent to (-10, -30)–(210, 70), past the box on every side.
+    fn typed(extra: serde_json::Value) -> (Text, ResolvedText) {
+        let mut value = json!({
+            "content": "BOOM",
+            "frame": {"box": {"bounds": {"x": 10.0, "y": 20.0, "width": 200.0, "height": 40.0}}},
+        });
+        value
+            .as_object_mut()
+            .expect("an object")
+            .extend(extra.as_object().expect("an object").clone());
+        let layer: Text = serde_json::from_value(value).expect("a text");
+        let resolved = ResolvedText {
+            runs: vec![TextRun {
+                range: 0..4,
+                post_script_name: "ArialMT".to_owned(),
+                faux_bold: false,
+                faux_italic: false,
+                size: 40.0,
+                fill: Color::BLACK,
+                stroke: None,
+                tracking: 0.0,
+            }],
+            ruby: Vec::new(),
+            emphasis: Vec::new(),
+            frame: Rect::new(10.0, 20.0, 210.0, 60.0),
+            scale: 1.0,
+            lines: vec![Rect::new(-10.0, -30.0, 210.0, 70.0)],
+            hyphens: Vec::new(),
+            overflowed: false,
+            baseline: 50.0,
+            align: Align::Start,
+            rtl: false,
+            line_height: 48.0,
+            uncovered: Vec::new(),
+            warp: layer.warp,
+        };
+        (layer, resolved)
+    }
+
+    fn warp_of(extra: serde_json::Value) -> (Descriptor, [f32; 4]) {
+        let (layer, resolved) = typed(extra);
+        let blocks = type_layer(&layer, &resolved, 0)
+            .expect("a type layer")
+            .expect("editable");
+        let tysh = blocks
+            .iter()
+            .find(|block| &block.key == b"TySh")
+            .expect("a TySh block");
+        let parsed = parse_tysh(&tysh.data).expect("a parsed TySh");
+        (parsed.warp.expect("a warp descriptor"), parsed.bounds)
+    }
+
+    fn enumerated_value(descriptor: &Descriptor, key: &str) -> String {
+        match descriptor.get(key) {
+            Some(Value::Enumerated { value, .. }) => {
+                String::from_utf8_lossy(value.as_bytes()).into_owned()
+            }
+            other => panic!("{key}: {other:?}"),
+        }
+    }
+
+    fn double(descriptor: &Descriptor, key: &str) -> f64 {
+        match descriptor.get(key) {
+            Some(Value::Double(value)) => *value,
+            other => panic!("{key}: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_arc_exports_as_warp_arc_with_deformed_bounds() {
+        let (warp, bounds) = warp_of(json!({"warp": {"style": "arc", "bend": 50.0}}));
+        assert_eq!(enumerated_value(&warp, "warpStyle"), "warpArc");
+        assert_eq!(double(&warp, "warpValue"), 50.0);
+        assert_eq!(double(&warp, "warpPerspective"), 0.0);
+        assert_eq!(double(&warp, "warpPerspectiveOther"), 0.0);
+        assert_eq!(enumerated_value(&warp, "warpRotate"), "Hrzn");
+        // The bent line box, from the box's corner anchor at (10, 20).
+        assert_eq!(bounds, [-20.0, -50.0, 200.0, 50.0]);
+    }
+
+    #[test]
+    fn a_vertical_wave_exports_as_warp_wave_rotated() {
+        let (warp, bounds) = warp_of(json!({
+            "direction": "vertical",
+            "warp": {"style": "wave", "bend": -75.0},
+        }));
+        assert_eq!(enumerated_value(&warp, "warpStyle"), "warpWave");
+        assert_eq!(double(&warp, "warpValue"), -75.0);
+        assert_eq!(double(&warp, "warpPerspective"), 0.0);
+        assert_eq!(double(&warp, "warpPerspectiveOther"), 0.0);
+        assert_eq!(enumerated_value(&warp, "warpRotate"), "Vrtc");
+        assert_eq!(bounds, [-20.0, -50.0, 200.0, 50.0]);
+    }
+
+    #[test]
+    fn straight_text_keeps_warp_none_and_zero_bounds() {
+        for extra in [json!({}), json!({"warp": {"style": "arc", "bend": 0.0}})] {
+            let (warp, bounds) = warp_of(extra);
+            assert_eq!(enumerated_value(&warp, "warpStyle"), "warpNone");
+            assert_eq!(double(&warp, "warpValue"), 0.0);
+            assert_eq!(bounds, [0.0; 4]);
+        }
+    }
+
+    #[test]
+    fn a_curved_text_in_perspective_has_no_editable_layer() {
+        let (layer, resolved) = typed(json!({
+            "warp": {"style": "arc", "bend": 50.0},
+            "transform": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.001, 0.0, 1.0]],
+        }));
+        assert!(
+            type_layer(&layer, &resolved, 0)
+                .expect("a type layer")
+                .is_none()
+        );
+    }
 }

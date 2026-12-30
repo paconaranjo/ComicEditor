@@ -165,7 +165,6 @@ export function ReferenceTransfer({
         page,
         referenceIndex,
         source.blocks.map((block, at) => ({
-          key: block.key,
           text: block.text,
           source_text: block.source_text,
           role: block.role,

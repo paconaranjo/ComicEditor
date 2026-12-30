@@ -997,7 +997,6 @@ export type BrushStroke = {
 
 /** Hand-added ahead of regeneration: one block to pass, as read and chosen. */
 export type TransferChoice = {
-  key: string
   text: string
   source_text: string
   role: Role

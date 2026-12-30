@@ -82,7 +82,6 @@ pub struct BrushStroke {
 /// what was shown.
 #[derive(Clone, Debug, Deserialize, Type)]
 pub struct TransferChoice {
-    pub key: String,
     pub text: String,
     pub source_text: String,
     pub role: Role,
@@ -890,7 +889,6 @@ mod tests {
         conflict: ConflictChoice,
     ) -> TransferChoice {
         TransferChoice {
-            key: text.to_owned(),
             text: text.to_owned(),
             source_text: String::new(),
             role: Role::Text,
