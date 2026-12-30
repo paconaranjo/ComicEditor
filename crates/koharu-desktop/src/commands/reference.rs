@@ -1,23 +1,32 @@
-//! Aligning a linked reference edition onto the work pages: previews of
-//! both sides and an automatic proposal. Nothing is transferred here;
-//! a proposal is only stored once the interface confirms it, as the
-//! reference corners' landing places in the project meta.
+//! A linked reference edition against the work pages: previews of both
+//! sides, an automatic alignment proposal, and the reference page's
+//! texts read for transfer. A proposal is only stored once the
+//! interface confirms it, as the reference corners' landing places in
+//! the project meta; passing the texts is `transfer`'s.
 
 use std::{
+    collections::BTreeSet,
     path::{Path, PathBuf},
     sync::Arc,
+    time::Duration,
 };
 
 use anyhow::{Context as _, ensure};
 use image::{DynamicImage, GrayImage};
-use koharu_scene::PageId;
+use koharu_pipeline::{Event, Outcome, Request, Stage, Target};
+use koharu_scene::{
+    Content, Edit, Hash, Layer, Meta, Op, PageId, Project, Ref, Reference, Role, Session, Text,
+    Uuid,
+};
+use parking_lot::Mutex;
 use serde::Serialize;
 use specta::Type;
 use tauri::State;
 
 use super::{
     Bytes, Result,
-    import::{Budget, MAX_IMAGE_BYTES, check_image, raster, read_limited, reader},
+    import::{Budget, MAX_IMAGE_BYTES, check_image, is_project, raster, read_limited, reader},
+    transfer::background_drag,
 };
 use crate::{app::App, profile};
 
@@ -99,24 +108,56 @@ fn work_image(app: &App, page: PageId) -> anyhow::Result<DynamicImage> {
     Ok(background.crop(&image::load_from_memory(&bytes)?))
 }
 
+/// The reference the open project links, as its meta holds it.
+pub(crate) fn linked_reference(app: &App) -> anyhow::Result<Reference> {
+    let session = app.session()?;
+    let session = session.lock();
+    session
+        .project()
+        .meta()
+        .reference
+        .clone()
+        .context("the project has no reference")
+}
+
 /// The linked reference's page `index`, decoded. The source comes from
 /// the project meta, never from the caller, so this reads only the
-/// edition the user linked.
-fn reference_image(app: &App, index: usize) -> anyhow::Result<DynamicImage> {
-    let session = app.session()?;
-    let source = {
-        let session = session.lock();
-        session
-            .project()
-            .meta()
-            .reference
-            .as_ref()
-            .context("the project has no reference")?
-            .source
-            .clone()
-    };
+/// edition the user linked. A project reference is opened read only
+/// and its page's background is what shows.
+pub(crate) fn reference_image(app: &App, index: usize) -> anyhow::Result<DynamicImage> {
+    let source = linked_reference(app)?.source;
     let path = Path::new(&source);
-    let bytes = if path.is_dir() {
+    if is_project(path) {
+        let session = Session::open_read_only(path, Meta::default())?;
+        return project_page_image(&session, index);
+    }
+    let bytes = reference_bytes(path, index)?;
+    check_image(&bytes)?;
+    let bytes = profile::to_srgb(bytes)?;
+    Ok(image::load_from_memory(&bytes)?)
+}
+
+/// A project reference's page `index` background, decoded and cropped
+/// to the page, as the work side's is.
+fn project_page_image(session: &Session, index: usize) -> anyhow::Result<DynamicImage> {
+    let project = session.project();
+    let page = project
+        .pages()
+        .nth(index)
+        .with_context(|| format!("the reference has no page {}", index + 1))?;
+    let background = page
+        .background
+        .context("the reference page has no background")?;
+    let bytes = session.file(&background.file)?;
+    check_image(&bytes)?;
+    let bytes = profile::to_srgb(bytes)?;
+    Ok(background.crop(&image::load_from_memory(&bytes)?))
+}
+
+/// The encoded image of an image reference's page `index`: a folder's
+/// file in name order, or an archive's or PDF's page in theirs.
+fn reference_bytes(path: &Path, index: usize) -> anyhow::Result<Vec<u8>> {
+    if path.is_dir() {
         let mut files: Vec<PathBuf> = fs_err::read_dir(path)?
             .filter_map(|entry| Some(entry.ok()?.path()))
             .filter(|file| file.is_file() && raster(file))
@@ -125,21 +166,236 @@ fn reference_image(app: &App, index: usize) -> anyhow::Result<DynamicImage> {
         let file = files
             .get(index)
             .with_context(|| format!("the reference has no page {}", index + 1))?;
-        read_limited(file, MAX_IMAGE_BYTES)?
+        read_limited(file, MAX_IMAGE_BYTES)
     } else {
         let read = reader(path)
             .with_context(|| format!("{} isn't an image, an archive, or a PDF", path.display()))?;
         let budget = Budget::default();
         let pages = read(path, &budget)?;
-        pages
+        Ok(pages
             .into_iter()
             .nth(index)
             .with_context(|| format!("the reference has no page {}", index + 1))?
-            .1
+            .1)
+    }
+}
+
+/// One text of a reference page, as transfer offers it: the lettering
+/// itself, the original it was translated from when the reference
+/// project kept it, what kind of text it is, and where it sits on the
+/// reference page, in its pixels.
+#[derive(Clone, Debug, Serialize, Type)]
+pub struct ReferenceBlock {
+    pub key: String,
+    pub text: String,
+    pub source_text: String,
+    pub role: Role,
+    pub bounds: [f64; 4],
+    /// That the lettering sits over art or a gradient, so pixels taken
+    /// from it may drag background along.
+    pub background_drag: bool,
+}
+
+/// A reference page's texts, with the page's size the bounds are in.
+/// `from_project` says the blocks were the reference project's own;
+/// otherwise detection and recognition read them off the image.
+#[derive(Clone, Debug, Serialize, Type)]
+pub struct ReferenceBlocks {
+    pub width: u32,
+    pub height: u32,
+    pub from_project: bool,
+    pub blocks: Vec<ReferenceBlock>,
+}
+
+/// Reads reference page `index`'s texts for transfer. A project
+/// reference's blocks are reused as they stand; an image reference is
+/// detected and recognized first, with the same stages the work pages
+/// get, on a throwaway project holding that page alone, so nothing of
+/// the reading lands in the open project.
+#[tauri::command]
+#[specta::specta]
+pub async fn read_reference_blocks(
+    app: State<'_, Arc<App>>,
+    index: usize,
+) -> Result<ReferenceBlocks> {
+    let app = Arc::clone(&app);
+    let source = linked_reference(&app)?.source;
+    let path = PathBuf::from(&source);
+    if is_project(&path) {
+        return Ok(tokio::task::spawn_blocking(move || {
+            let session = Session::open_read_only(&path, Meta::default())?;
+            let image = project_page_image(&session, index)?;
+            Ok::<_, anyhow::Error>(blocks_of(&session.project(), index, &image, true))
+        })
+        .await??);
+    }
+    // The page alone in a throwaway project, which the stages read as
+    // they read any page; the run's events reach the interface as any
+    // run's do, so stopping processing stops this too.
+    let (session, page, folder, image) = tokio::task::spawn_blocking(move || {
+        let bytes = reference_bytes(&path, index)?;
+        check_image(&bytes)?;
+        let bytes = profile::to_srgb(bytes)?;
+        let image = image::load_from_memory(&bytes)?;
+        let folder = std::env::temp_dir().join(format!("comiceditor-reference-{}", Uuid::now_v7()));
+        fs_err::create_dir_all(&folder)?;
+        let file = folder.join("reference.khr");
+        let mut session = Session::create(&file, Meta::default())?;
+        let page = PageId(Uuid::now_v7());
+        let background = Hash::of(&bytes);
+        session.apply(Edit {
+            label: "import".to_owned(),
+            ops: vec![
+                Op::AddFile { bytes },
+                Op::AddPage {
+                    id: Some(Ref::from(page)),
+                    index: 0,
+                    size: None,
+                    background: Some(background),
+                    region: None,
+                    name: None,
+                },
+            ],
+        })?;
+        Ok::<_, anyhow::Error>((Arc::new(Mutex::new(session)), page, folder, image))
+    })
+    .await??;
+    let outcome = match app.pipeline.run(
+        Arc::clone(&session),
+        Request {
+            target: Target::Pages(vec![page]),
+            stages: BTreeSet::from([Stage::Detect, Stage::Recognize]),
+            config: None,
+        },
+    ) {
+        Ok(run) => loop {
+            match app.pipeline.history(run, Duration::from_secs(30)).await {
+                Ok(events) => match events.iter().find_map(|event| match event {
+                    Event::Ended { outcome, .. } => Some(outcome.clone()),
+                    _ => None,
+                }) {
+                    Some(outcome) => break Ok(outcome),
+                    None => continue,
+                },
+                Err(error) => break Err(error),
+            }
+        },
+        Err(error) => Err(error),
     };
-    check_image(&bytes)?;
-    let bytes = profile::to_srgb(bytes)?;
-    Ok(image::load_from_memory(&bytes)?)
+    // The throwaway project goes whatever the run did.
+    let read = tokio::task::spawn_blocking(move || {
+        let blocks = blocks_of(&session.lock().project(), 0, &image, false);
+        drop(session);
+        let _ = fs_err::remove_dir_all(&folder);
+        blocks
+    })
+    .await?;
+    match outcome? {
+        Outcome::Done => Ok(read),
+        Outcome::Failed { reason, .. } => Err(anyhow::anyhow!(reason).into()),
+        Outcome::Stopped => Err(anyhow::anyhow!("the reading was stopped").into()),
+    }
+}
+
+/// The texts of `project`'s page `index` that show, in reading order:
+/// each block's translation, or its source where it has none, and each
+/// text layer. On a recognized page the source is the lettering, so
+/// `source_text` stays empty; on a project page it carries the
+/// original the translation came from.
+fn blocks_of(
+    project: &Project,
+    index: usize,
+    image: &DynamicImage,
+    from_project: bool,
+) -> ReferenceBlocks {
+    let mut blocks = Vec::new();
+    if let Some(page) = project.pages().nth(index) {
+        fn walk(
+            layers: &[Layer],
+            image: &DynamicImage,
+            from_project: bool,
+            blocks: &mut Vec<ReferenceBlock>,
+        ) {
+            for layer in layers.iter().filter(|layer| layer.visible) {
+                match &layer.content {
+                    Content::Block(block) => {
+                        let translated = block
+                            .translation
+                            .as_ref()
+                            .filter(|text| !text.content.text().trim().is_empty());
+                        let (text, source_text) = match (translated, from_project) {
+                            (Some(text), true) => (text, block.source.content.text()),
+                            (Some(text), false) => (text, String::new()),
+                            (None, _) => (&block.source, String::new()),
+                        };
+                        push_block(blocks, layer, text, source_text, block.role, image);
+                    }
+                    Content::Text(text) => {
+                        push_block(blocks, layer, text, String::new(), Role::Text, image);
+                    }
+                    _ => {}
+                }
+                walk(&layer.children, image, from_project, blocks);
+            }
+        }
+        walk(&page.layers, image, from_project, &mut blocks);
+    }
+    ReferenceBlocks {
+        width: image.width(),
+        height: image.height(),
+        from_project,
+        blocks,
+    }
+}
+
+fn push_block(
+    blocks: &mut Vec<ReferenceBlock>,
+    layer: &Layer,
+    text: &Text,
+    source_text: String,
+    role: Role,
+    image: &DynamicImage,
+) {
+    let words = text.content.text();
+    if words.trim().is_empty() {
+        return;
+    }
+    let bounds = text_bounds(text);
+    blocks.push(ReferenceBlock {
+        key: layer.id.to_string(),
+        text: words,
+        source_text,
+        role,
+        bounds,
+        background_drag: background_drag(image, bounds),
+    });
+}
+
+/// Where a text sits on its page: its frame's box with its transform
+/// applied, or for point text a box at its origin sized by its words.
+fn text_bounds(text: &Text) -> [f64; 4] {
+    if let Some(rect) = text.bounds() {
+        return [rect.x0, rect.y0, rect.width(), rect.height()];
+    }
+    let origin = text
+        .transform
+        .map(kurbo::Point::ZERO)
+        .unwrap_or(kurbo::Point::ZERO);
+    let size = text.style.chars.size.unwrap_or(24.0);
+    let lines = text.content.text().lines().count().max(1) as f64;
+    let longest = text
+        .content
+        .text()
+        .lines()
+        .map(|line| line.chars().count())
+        .max()
+        .unwrap_or(1) as f64;
+    [
+        origin.x,
+        origin.y,
+        (longest * size * 0.6).max(size),
+        lines * size * 1.2,
+    ]
 }
 
 /// `image` shrunk to the preview height, as WebP.

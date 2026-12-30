@@ -113,6 +113,14 @@ pub struct Block {
     /// Other translations a reviewer kept for this block, to swap in later.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alternatives: Vec<String>,
+    // That the translation is kept but not drawn: the reference's own
+    // lettering passed as pixels shows in its place, while the editable
+    // text stays for the story, search, and a later substitution. Agents
+    // never set it, transfer does, so their schema leaves it out: the
+    // tools' descriptions and schemas share a small context budget.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[schemars(skip)]
+    pub translation_hidden: bool,
     /// Where the source's glyphs are: the clean-up shows only inside it while
     /// it's visible.
     #[serde(default = "part::<Mask>", deserialize_with = "strict")]

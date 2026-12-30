@@ -404,7 +404,7 @@ impl Export<'_> {
             Some(translation),
             Leaf {
                 name: &name,
-                visible: true,
+                visible: !block.translation_hidden,
                 opacity: 255,
                 blend: Blend::Normal,
             },

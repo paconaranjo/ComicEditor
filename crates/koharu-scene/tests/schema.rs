@@ -53,6 +53,7 @@ fn a_block_starts_as_text_with_no_translation() {
         approved,
         doubtful,
         alternatives,
+        translation_hidden,
         mask,
         cleanup,
     } = *block;
@@ -61,7 +62,7 @@ fn a_block_starts_as_text_with_no_translation() {
     assert_eq!(content.text(), "");
     assert_eq!(translation, None);
     assert!(
-        !approved && !doubtful && alternatives.is_empty(),
+        !approved && !doubtful && alternatives.is_empty() && !translation_hidden,
         "nothing reviewed yet"
     );
     assert!(mask.visible && cleanup.visible, "both parts start shown");

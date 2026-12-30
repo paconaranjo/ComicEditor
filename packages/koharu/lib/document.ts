@@ -309,7 +309,9 @@ export function blockStatus(layer: BlockLayer, locked: boolean): BlockStatus {
   // legend and its filter show the block as the reviewer left it.
   if (layer.doubtful) return 'doubtful'
   if (locked) return 'protected'
-  if (!source) return 'pending'
+  // A translation without a source was passed in as it stands, as a
+  // reference transfer leaves a block it created: translated, to review.
+  if (!source) return translation ? 'translated' : 'pending'
   if (!translation) return 'untranslated'
   return translation.toLocaleLowerCase() === source.toLocaleLowerCase() ? 'doubtful' : 'translated'
 }

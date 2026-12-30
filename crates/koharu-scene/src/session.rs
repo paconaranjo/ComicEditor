@@ -58,6 +58,14 @@ impl Session {
         Ok(Self::assemble(store, path, project))
     }
 
+    /// The project at `path`, read only: for a linked reference edition,
+    /// whose blocks are reused and whose file is never written.
+    pub fn open_read_only(path: impl AsRef<Path>, meta: Meta) -> Result<Self> {
+        let path = path.as_ref();
+        let (store, project) = Store::open_read_only(path, meta)?;
+        Ok(Self::assemble(store, path, project))
+    }
+
     /// Deletes the project file at `path`, which no session may hold, with
     /// the journals SQLite left beside it.
     pub fn remove(path: impl AsRef<Path>) -> Result<()> {
