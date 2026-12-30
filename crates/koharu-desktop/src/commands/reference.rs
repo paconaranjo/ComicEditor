@@ -8,7 +8,7 @@ use std::{
     sync::Arc,
 };
 
-use anyhow::{Context as _, bail, ensure};
+use anyhow::{Context as _, ensure};
 use image::{DynamicImage, GrayImage};
 use koharu_scene::PageId;
 use serde::Serialize;
