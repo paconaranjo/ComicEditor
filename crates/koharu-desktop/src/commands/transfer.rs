@@ -17,9 +17,9 @@ use image::{
     DynamicImage, ExtendedColorType, ImageEncoder as _, RgbaImage, codecs::png::PngEncoder,
 };
 use koharu_scene::{
-    Attributes, Block, Bounds, Content, Edit, Frame, Hash, Image, Layer, LayerId, Mask, NewLayer,
-    Op, PageId, Project, Projection, Raster, Ref, ReferenceAlignment, ReferenceTransfer, Role,
-    Text, Transform, Uuid,
+    Attributes, Blend, Block, Bounds, CharStyle, Content, Edit, Frame, Hash, Image, Layer, LayerId,
+    Mask, NewLayer, Op, PageId, Project, Projection, Raster, Ref, ReferenceAlignment,
+    ReferenceTransfer, RichText, Role, Span, Text, TextStyle, Transform, Uuid,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -427,10 +427,15 @@ fn new_block(choice: &TransferChoice, bounds: [f64; 4]) -> NewLayer {
         anchor: Default::default(),
     };
     let lines = choice.text.lines().count().max(1) as f64;
-    let mut style = koharu_scene::TextStyle::default();
-    style.chars.size = Some((bounds[3] / lines * 0.8).clamp(6.0, 400.0));
+    let style = TextStyle {
+        chars: CharStyle {
+            size: Some((bounds[3] / lines * 0.8).clamp(6.0, 400.0)),
+            ..CharStyle::default()
+        },
+        ..TextStyle::default()
+    };
     let lettering = |words: &str| Text {
-        content: koharu_scene::RichText(vec![koharu_scene::Span {
+        content: RichText(vec![Span {
             insert: words.to_owned(),
             attributes: Default::default(),
             ruby: None,
@@ -475,7 +480,7 @@ fn part<C>(content: C) -> Layer<C> {
         visible: true,
         locked: false,
         opacity: Default::default(),
-        blend: koharu_scene::Blend::Normal,
+        blend: Blend::Normal,
         attributes: Attributes::new(),
         content,
         children: Vec::new(),
@@ -499,19 +504,14 @@ fn block_bounds(block: &Block) -> [f64; 4] {
 }
 
 /// The patches an earlier transfer left, by the block each is linked
-/// to, with whether the patch or a layer above it is locked.
-fn existing_patches(
-    project: &Project,
-    page_id: PageId,
-) -> HashMap<LayerId, Vec<(LayerId, bool, bool)>> {
-    let mut patches: HashMap<LayerId, Vec<(LayerId, bool, bool)>> = HashMap::new();
+/// to: each patch's layer, whether it or a layer above it is locked,
+/// and whether it sits at the page's top level.
+type Patches = HashMap<LayerId, Vec<(LayerId, bool, bool)>>;
+
+fn existing_patches(project: &Project, page_id: PageId) -> Patches {
+    let mut patches = Patches::new();
     if let Ok(page) = project.page(page_id) {
-        fn walk(
-            layers: &[Layer],
-            locked_above: bool,
-            top_level: bool,
-            patches: &mut HashMap<LayerId, Vec<(LayerId, bool, bool)>>,
-        ) {
+        fn walk(layers: &[Layer], locked_above: bool, top_level: bool, patches: &mut Patches) {
             for layer in layers {
                 let locked = locked_above || layer.locked;
                 if matches!(layer.content, Content::Image(_))
@@ -666,14 +666,16 @@ fn extract_patch(
             let held = ((distance - 14.0) / 66.0).clamp(0.0, 1.0);
             alpha[(y * width + x) as usize] = held;
             let mut out = [0u8; 4];
-            for channel in 0..3 {
+            for ((out_channel, pixel_channel), background_channel) in
+                out[..3].iter_mut().zip(&pixel[..3]).zip(&background)
+            {
                 // Decontaminate: undo the background the soft edge mixed in.
                 let value = if held > 0.03 {
-                    (f64::from(pixel[channel]) - (1.0 - held) * background[channel]) / held
+                    (f64::from(*pixel_channel) - (1.0 - held) * background_channel) / held
                 } else {
-                    f64::from(pixel[channel])
+                    f64::from(*pixel_channel)
                 };
-                out[channel] = value.clamp(0.0, 255.0) as u8;
+                *out_channel = value.clamp(0.0, 255.0) as u8;
             }
             out[3] = (held * 255.0) as u8;
             crop.put_pixel(x, y, image::Rgba(out));
@@ -790,8 +792,8 @@ fn sample_premultiplied(crop: &RgbaImage, x: f64, y: f64) -> [u8; 4] {
         }
         let pixel = crop.get_pixel(px as u32, py as u32).0;
         let alpha = f64::from(pixel[3]) / 255.0;
-        for channel in 0..3 {
-            held[channel] += f64::from(pixel[channel]) * alpha * weight;
+        for (held_channel, pixel_channel) in held[..3].iter_mut().zip(&pixel[..3]) {
+            *held_channel += f64::from(*pixel_channel) * alpha * weight;
         }
         held[3] += alpha * weight;
     }
@@ -812,8 +814,8 @@ fn border_background(image: &RgbaImage, x0: u32, y0: u32, x1: u32, y1: u32) -> [
     let mut channels: [Vec<u8>; 3] = Default::default();
     let mut take = |x: u32, y: u32| {
         let pixel = image.get_pixel(x, y).0;
-        for channel in 0..3 {
-            channels[channel].push(pixel[channel]);
+        for (channel, value) in channels.iter_mut().zip(&pixel[..3]) {
+            channel.push(*value);
         }
     };
     for x in x0..x1 {
@@ -862,9 +864,11 @@ pub(crate) fn background_drag(image: &DynamicImage, bounds: [f64; 4]) -> bool {
 }
 
 fn colour_distance(pixel: [u8; 4], background: [f64; 3]) -> f64 {
-    (0..3)
-        .map(|channel| {
-            let held = f64::from(pixel[channel]) - background[channel];
+    pixel[..3]
+        .iter()
+        .zip(&background)
+        .map(|(pixel, background)| {
+            let held = f64::from(*pixel) - background;
             held * held
         })
         .sum::<f64>()
@@ -898,10 +902,11 @@ mod tests {
         }
     }
 
-    /// A white page with a black letter-like block at (40,40)-(80,70).
+    /// A white page with black letter-like blocks at (40,40)-(80,70)
+    /// and (40,160)-(80,190), where the page test's blocks sit.
     fn lettered() -> DynamicImage {
         let mut image = GrayImage::from_pixel(200, 300, Luma([255]));
-        for y in 40..70 {
+        for y in (40..70).chain(160..190) {
             for x in 40..80 {
                 image.put_pixel(x, y, Luma([0]));
             }
