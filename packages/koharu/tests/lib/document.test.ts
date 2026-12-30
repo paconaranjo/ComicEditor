@@ -116,6 +116,7 @@ describe('blockStatus', () => {
 
   it('derives pending, untranslated, doubtful and translated, with locked protected', () => {
     expect(blockStatus(block(''), false)).toBe('pending')
+    expect(blockStatus(block('', 'Hola'), false)).toBe('translated')
     expect(blockStatus(block('Hola'), false)).toBe('untranslated')
     expect(blockStatus(block('Hola', 'hola'), false)).toBe('doubtful')
     expect(blockStatus(block('Hello', 'Hola'), false)).toBe('translated')

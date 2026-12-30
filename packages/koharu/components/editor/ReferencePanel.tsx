@@ -14,6 +14,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ReferenceTransfer } from '@/components/editor/ReferenceTransfer'
 import { formatError } from '@/lib/errors'
 import { send, showError, useProject } from '@/lib/queries'
 import {
@@ -42,8 +43,8 @@ const LEVEL_CLASS = {
  * pair its pages with the project's by order, shift the pairing when
  * one edition carries an extra cover, and align each pair — an
  * automatic proposal or four dragged corners, judged by blend or
- * blink. Nothing is transferred yet, so the stage stays off; only a
- * confirmed alignment is stored, as data of the pair. */
+ * blink. Only a confirmed alignment is stored, as data of the pair;
+ * passing its texts is the section under the alignment. */
 export function ReferencePanel() {
   const { t } = useTranslation()
   const project = useProject().data
@@ -67,6 +68,7 @@ export function ReferencePanel() {
   const frame = useRef<HTMLDivElement>(null)
   const [frameSize, setFrameSize] = useState({ width: 0, height: 0 })
   const dragging = useRef<number | null>(null)
+  const [badges, setBadges] = useState<{ number: number; x: number; y: number }[]>([])
 
   const offset = reference?.offset ?? 0
   const rows = reference ? pairPages(pages.length, reference.pages, offset) : []
@@ -153,6 +155,7 @@ export function ReferencePanel() {
       offset: 0,
       enabled: false,
       alignments: [],
+      transfers: [],
     }
     setProposal(null)
     setSelected(0)
@@ -181,7 +184,8 @@ export function ReferencePanel() {
   const shift = (by: number) => {
     // A new pairing makes every stored alignment stale.
     setProposal(null)
-    send(setReference, { ...reference, offset: offset + by, alignments: [] })
+    setBadges([])
+    send(setReference, { ...reference, offset: offset + by, alignments: [], transfers: [] })
   }
   const remove = () => {
     send(setReference, null)
@@ -305,6 +309,7 @@ export function ReferencePanel() {
                 onClick={() => {
                   setSelected(entry.work)
                   setProposal(null)
+                  setBadges([])
                 }}
               >
                 <span className='shrink-0 text-muted-foreground tabular-nums'>
@@ -419,6 +424,16 @@ export function ReferencePanel() {
                     }}
                   />
                 ))}
+                {badges.map((badge) => (
+                  <span
+                    key={badge.number}
+                    aria-hidden
+                    className='absolute grid size-4 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-pink-500 text-[9px] font-medium text-white shadow'
+                    style={{ left: `${badge.x}%`, top: `${badge.y}%` }}
+                  >
+                    {badge.number}
+                  </span>
+                ))}
               </>
             )}
           </div>
@@ -468,7 +483,28 @@ export function ReferencePanel() {
       ) : (
         <p className='text-[11px] text-muted-foreground'>{t('reference.noPair')}</p>
       )}
-      <p className='text-[9px] leading-3 text-muted-foreground'>{t('reference.stageOff')}</p>
+      {row?.reference && page && (
+        <ReferenceTransfer
+          key={`${page.id}:${row.reference}`}
+          page={page.id}
+          pageNumber={selected + 1}
+          workSize={[page.size.width, page.size.height]}
+          referenceIndex={referenceIndex}
+          referenceName={row.reference}
+          referenceImage={images?.reference ?? null}
+          corners={corners}
+          confirmed={confirmed}
+          enabled={reference.enabled ?? false}
+          stored={reference.transfers?.find(
+            (transfer) => transfer.page === page.id && transfer.reference === row.reference,
+          )}
+          history={project?.history}
+          onToggleStage={() =>
+            send(setReference, { ...reference, enabled: !(reference.enabled ?? false) })
+          }
+          onBadges={setBadges}
+        />
+      )}
     </div>
   )
 }

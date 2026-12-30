@@ -161,6 +161,11 @@ export type Block = {
   /**  Other translations a reviewer kept for this block, to swap in later. */
   alternatives?: string[]
   /**
+   *  Hand-added ahead of regeneration: the translation is kept but not
+   *  drawn, the reference's lettering passed as pixels showing instead.
+   */
+  translation_hidden?: boolean
+  /**
    *  Where the source's glyphs are: the clean-up shows only inside it while
    *  it's visible.
    */
@@ -917,6 +922,22 @@ export type Reference = {
   enabled?: boolean
   /** Hand-added ahead of regeneration: confirmed alignments only. */
   alignments?: ReferenceAlignment[]
+  /** Hand-added ahead of regeneration: each page's last transfer report. */
+  transfers?: ReferenceTransfer[]
+}
+
+/** Hand-added ahead of regeneration: what one page's text transfer did. */
+export type ReferenceTransfer = {
+  page: PageId
+  reference: string
+  confidence: number
+  editable: number
+  pixels: number
+  both: number
+  skipped: number
+  locked: number
+  conflicts_kept: number
+  patch_bytes: number
 }
 
 /** Hand-added ahead of regeneration: one confirmed alignment. */
@@ -938,6 +959,69 @@ export type ReferenceSource = {
   path: string
   fingerprint: string
   pages: string[]
+  /** That the reference is a project, whose blocks are reused. */
+  project: boolean
+}
+
+/** Hand-added ahead of regeneration: one text of a reference page. */
+export type ReferenceBlock = {
+  key: string
+  text: string
+  source_text: string
+  role: Role
+  bounds: [number, number, number, number]
+  background_drag: boolean
+}
+
+/** Hand-added ahead of regeneration: a reference page's texts. */
+export type ReferenceBlocks = {
+  width: number
+  height: number
+  from_project: boolean
+  blocks: ReferenceBlock[]
+}
+
+/** Hand-added ahead of regeneration: how one reference block passes. */
+export type TransferMode = 'editable' | 'pixels' | 'both' | 'skip'
+
+/** Hand-added ahead of regeneration: a differing translation's choice. */
+export type ConflictChoice = 'keep_mine' | 'use_reference'
+
+/** Hand-added ahead of regeneration: one mask-brush dab, in reference pixels. */
+export type BrushStroke = {
+  x: number
+  y: number
+  radius: number
+  erase: boolean
+}
+
+/** Hand-added ahead of regeneration: one block to pass, as read and chosen. */
+export type TransferChoice = {
+  key: string
+  text: string
+  source_text: string
+  role: Role
+  bounds: [number, number, number, number]
+  mode: TransferMode
+  conflict: ConflictChoice
+  brush: BrushStroke[]
+  patch_name: string
+}
+
+/** Hand-added ahead of regeneration: what a page's transfer did. */
+export type TransferReport = {
+  confidence: number
+  editable: number
+  pixels: number
+  both: number
+  skipped: number
+  locked: number
+  conflicts_kept: number
+  created: number
+  updated: number
+  patch_bytes: number
+  sharpness_warning: boolean
+  background_warnings: number
 }
 
 /**  A model the translator or the agent can use, as rig's catalog describes it. */
@@ -2133,6 +2217,16 @@ export const commands = {
   alignReference: (page: PageId, index: number) =>
     runner('align_reference', (options) =>
       invoke<AlignmentProposal>('align_reference', { page, index }, options),
+    ),
+  /** Hand-added ahead of regeneration: a reference page's texts, reused from its project or detected and recognized off the image. */
+  readReferenceBlocks: (index: number) =>
+    runner('read_reference_blocks', (options) =>
+      invoke<ReferenceBlocks>('read_reference_blocks', { index }, options),
+    ),
+  /** Hand-added ahead of regeneration: passes the chosen texts onto the paired work page as one undo step. */
+  transferReferenceTexts: (page: PageId, index: number, choices: TransferChoice[]) =>
+    runner('transfer_reference_texts', (options) =>
+      invoke<TransferReport>('transfer_reference_texts', { page, index, choices }, options),
     ),
   /** Picks where the open project's pages go, and writes them there: `pages` alone, or every page when it's `None`, in the project's order. A picked folder already holding files of the kind the export writes is answered, with nothing written, as Lightroom's export asks before replacing one; given back as `destination`, the export writes into it. */
   export: (pages: PageId[] | null, format: ExportFormat, destination: string | null) =>

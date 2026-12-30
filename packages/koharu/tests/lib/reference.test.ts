@@ -73,3 +73,69 @@ describe('cornersMatrix', () => {
     expect(values[13]).toBeCloseTo(60)
   })
 })
+
+describe('transfer planning', () => {
+  it('defaults sound effects to pixels and dialogue to editable', async () => {
+    const { defaultTransferMode } = await import('@/lib/reference')
+    expect(defaultTransferMode('sfx')).toBe('pixels')
+    expect(defaultTransferMode('text')).toBe('editable')
+    expect(defaultTransferMode('narration')).toBe('editable')
+  })
+
+  it('maps a reference box through the confirmed corners', async () => {
+    const { mappedBounds, IDENTITY_CORNERS } = await import('@/lib/reference')
+    expect(mappedBounds(IDENTITY_CORNERS, [40, 60, 40, 30], [200, 300], [400, 600])).toEqual([
+      80, 120, 80, 60,
+    ])
+    const shifted = mappedBounds(
+      [
+        [0.1, 0],
+        [1.1, 0],
+        [1.1, 1],
+        [0.1, 1],
+      ],
+      [0, 0, 100, 300],
+      [200, 300],
+      [200, 300],
+    )
+    expect(shifted[0]).toBeCloseTo(20)
+    expect(shifted[2]).toBeCloseTo(100)
+  })
+
+  it('matches by overlap, leaves the unmatched to be created', async () => {
+    const { matchTransfer } = await import('@/lib/reference')
+    const targets = [
+      {
+        id: 'a',
+        bounds: [40, 40, 40, 30] as [number, number, number, number],
+        locked: false,
+        translation: '',
+      },
+      {
+        id: 'b',
+        bounds: [120, 40, 40, 30] as [number, number, number, number],
+        locked: true,
+        translation: 'Mía',
+      },
+    ]
+    expect(
+      matchTransfer(
+        [
+          [42, 41, 38, 28],
+          [118, 39, 44, 32],
+          [40, 220, 40, 30],
+        ],
+        targets,
+      ),
+    ).toEqual([0, 1, null])
+  })
+
+  it('calls a different translation a conflict and warns past 1.5×', async () => {
+    const { transferConflict, sharpnessWarning } = await import('@/lib/reference')
+    expect(transferConflict('Hola mía', 'Hola oficial')).toBe(true)
+    expect(transferConflict('Hola  oficial', 'hola oficial')).toBe(false)
+    expect(transferConflict('', 'Hola')).toBe(false)
+    expect(sharpnessWarning(1600, 1000)).toBe(true)
+    expect(sharpnessWarning(1500, 1000)).toBe(false)
+  })
+})

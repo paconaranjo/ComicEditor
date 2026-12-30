@@ -380,3 +380,32 @@ fn files_go_at_reopening_when_nothing_names_them() {
     assert!(session.file(&hscan).is_ok(), "a background names its file");
     assert_eq!(session.history(), History::default());
 }
+
+#[test]
+fn a_read_only_open_reads_without_writing() {
+    let (_dir, path) = path();
+    let mut session = Session::create(&path, Meta::default()).expect("a project");
+    apply(
+        &mut session,
+        vec![json!({
+            "op": "add_page", "index": 0, "size": { "width": 100, "height": 100 }
+        })],
+    )
+    .expect("a page");
+    drop(session);
+    let before = fs_err::read(&path).expect("its bytes");
+    let mut session = Session::open_read_only(&path, Meta::default()).expect("read only");
+    assert_eq!(session.project().pages().count(), 1);
+    assert!(
+        apply(
+            &mut session,
+            vec![json!({
+                "op": "add_page", "index": 1, "size": { "width": 100, "height": 100 }
+            })],
+        )
+        .is_err(),
+        "a read-only session writes nothing"
+    );
+    drop(session);
+    assert_eq!(fs_err::read(&path).expect("its bytes"), before);
+}

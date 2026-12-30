@@ -20,6 +20,7 @@ import { OutputPicker } from '@/components/controls/OutputPicker'
 import { RestoreChain } from '@/components/controls/RestoreChain'
 import { modelName, vendorOf } from '@/lib/models'
 import { send, useModels, usePreferences, useProject, useSavePreferences } from '@/lib/queries'
+import { setReference } from '@/lib/scene'
 import { pipelineStages, useKoharuStore, type PipelineScope } from '@/lib/store'
 import { languageName } from '@/lib/translation'
 import {
@@ -167,7 +168,9 @@ function RuntimeSelector({
   const setSettingsOpen = useKoharuStore((state) => state.setSettingsOpen)
   const setReferenceOpen = useKoharuStore((state) => state.setReferenceOpen)
   const showPanel = useKoharuStore((state) => state.showPanel)
-  const hasReference = useProject().data?.meta.reference != null
+  const reference = useProject().data?.meta.reference ?? null
+  const hasReference = reference != null
+  const transferReady = (reference?.alignments?.length ?? 0) > 0
   const translator = preferences?.pipeline.translator ?? null
   const model = translator?.model || null
   const choices = availableModels(model, models.data ?? [])
@@ -279,7 +282,13 @@ function RuntimeSelector({
             />
             <SelectorRow
               label={t('reference.transfer')}
-              value={hasReference ? t('reference.disabled') : t('reference.none')}
+              value={
+                !hasReference
+                  ? t('reference.none')
+                  : reference.enabled
+                    ? t('reference.enabled')
+                    : t('reference.disabled')
+              }
               onClick={() => {
                 setOpen(false)
                 setReferenceOpen(true)
@@ -379,10 +388,14 @@ function RuntimeSelector({
                 value='transfer'
                 label={t('reference.transfer')}
                 detail={t('reference.stageShort')}
-                tooltip={t('reference.stageOff')}
-                selected={false}
-                disabled
-                onSelect={() => undefined}
+                tooltip={transferReady ? t('reference.stageHint') : t('reference.stageOff')}
+                selected={reference?.enabled ?? false}
+                disabled={!transferReady && !(reference?.enabled ?? false)}
+                onSelect={() => {
+                  if (reference) {
+                    send(setReference, { ...reference, enabled: !(reference.enabled ?? false) })
+                  }
+                }}
               />
             </div>
           </MenuPanel>

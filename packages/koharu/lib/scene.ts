@@ -322,6 +322,24 @@ export function setReference(reference: Reference | null): Promise<Change> {
 }
 
 /** Marks a block's translation approved, or takes the approval back. */
+/** Replaces a transferred pixel patch with its block's editable text:
+ * the patch hides and the translation shows, written first where the
+ * block kept none, as one undo step. */
+export function substitutePatch(
+  patch: LayerId,
+  block: LayerId,
+  text: string | null,
+): Promise<Change> {
+  const ops: Op[] = [{ op: 'update_layer', layer: patch, patch: { visible: false } }]
+  if (text !== null) ops.push({ op: 'set_text', layer: block, text })
+  ops.push({
+    op: 'update_layer',
+    layer: block,
+    patch: { translation_hidden: false },
+  })
+  return edit('transfer_texts', ops)
+}
+
 export function setApproved(layer: LayerId, approved: boolean): Promise<Change> {
   return edit('update_layer', [{ op: 'update_layer', layer, patch: { approved } }])
 }

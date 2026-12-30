@@ -18,6 +18,7 @@ mod project;
 mod reference;
 mod scene;
 pub(crate) mod servers;
+mod transfer;
 
 use serde::Serialize;
 use specta::{
@@ -120,6 +121,8 @@ pub fn handler() -> impl Fn(Invoke<CefRuntime>) -> bool + Send + Sync + 'static 
         reference::get_reference_page,
         reference::get_page_background_preview,
         reference::align_reference,
+        reference::read_reference_blocks,
+        transfer::transfer_reference_texts,
         export::export,
         export::save_text_file,
         export::open_text_file,
@@ -227,6 +230,8 @@ pub fn bindings(types: &mut Types) -> Vec<Function> {
         reference::get_reference_page,
         reference::get_page_background_preview,
         reference::align_reference,
+        reference::read_reference_blocks,
+        transfer::transfer_reference_texts,
         export::export,
         export::save_text_file,
         export::open_text_file,
