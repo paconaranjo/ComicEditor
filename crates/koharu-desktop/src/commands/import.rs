@@ -88,7 +88,7 @@ pub(super) const PDF_SCALE: f32 = 300.0 / 72.0;
 /// decompression bomb or a corrupt header, not a chapter. The interface
 /// words the refusal; the message only has to say the import is too large.
 const MAX_FILE_BYTES: u64 = 4 << 30;
-const MAX_IMAGE_BYTES: u64 = 512 << 20;
+pub(crate) const MAX_IMAGE_BYTES: u64 = 512 << 20;
 const MAX_TOTAL_BYTES: u64 = 8 << 30;
 const MAX_PAGES: usize = 10_000;
 const MAX_PIXELS: u64 = 250_000_000;
@@ -96,10 +96,10 @@ const MAX_PIXELS: u64 = 250_000_000;
 /// The encoded bytes one import has claimed so far, across the files it
 /// reads in parallel, against `MAX_TOTAL_BYTES`.
 #[derive(Default)]
-struct Budget(AtomicU64);
+pub(crate) struct Budget(AtomicU64);
 
 impl Budget {
-    fn claim(&self, bytes: u64) -> anyhow::Result<()> {
+    pub(crate) fn claim(&self, bytes: u64) -> anyhow::Result<()> {
         if self.0.fetch_add(bytes, Ordering::Relaxed) + bytes > MAX_TOTAL_BYTES {
             bail!(
                 "import too large: over {} MiB of pages",
@@ -124,7 +124,7 @@ fn within(what: &str, bytes: u64, max: u64) -> anyhow::Result<()> {
 
 /// Refuses an encoded image over the size or pixel limit, reading only its
 /// header for the pixels, before anything decodes it whole.
-fn check_image(bytes: &[u8]) -> anyhow::Result<()> {
+pub(crate) fn check_image(bytes: &[u8]) -> anyhow::Result<()> {
     within("an image", bytes.len() as u64, MAX_IMAGE_BYTES)?;
     let (width, height) = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()?
@@ -136,7 +136,7 @@ fn check_image(bytes: &[u8]) -> anyhow::Result<()> {
 }
 
 /// A file's bytes, refusing one over `max` before and while reading it.
-fn read_limited(path: &Path, max: u64) -> anyhow::Result<Vec<u8>> {
+pub(crate) fn read_limited(path: &Path, max: u64) -> anyhow::Result<Vec<u8>> {
     within(
         &path.display().to_string(),
         fs_err::metadata(path)?.len(),
@@ -172,7 +172,7 @@ static METADATA: LazyLock<GlobSet> = LazyLock::new(|| {
 });
 
 /// Whether a file or an archive member's name is an image a page can be.
-fn raster(name: &Path) -> bool {
+pub(crate) fn raster(name: &Path) -> bool {
     matches!(
         ImageFormat::from_path(name),
         Ok(ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::WebP | ImageFormat::Avif)
@@ -186,7 +186,7 @@ fn raster(name: &Path) -> bool {
 type NamedImage = (Option<String>, Vec<u8>);
 
 /// Reads a page file's pages: their images, encoded, in order.
-type Reader = fn(&Path, &Budget) -> anyhow::Result<Vec<NamedImage>>;
+pub(crate) type Reader = fn(&Path, &Budget) -> anyhow::Result<Vec<NamedImage>>;
 
 /// An archive's images by member name.
 type Members = Vec<(String, Vec<u8>)>;
@@ -197,7 +197,7 @@ fn stem(path: &Path) -> Option<String> {
 }
 
 /// How a page file's pages are read, or `None` when it holds none.
-fn reader(path: &Path) -> Option<Reader> {
+pub(crate) fn reader(path: &Path) -> Option<Reader> {
     match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
         "zip" | "cbz" => Some(extract_zip),
         "rar" | "cbr" => Some(extract_rar),

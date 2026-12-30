@@ -27,3 +27,49 @@ describe('pairPages', () => {
     ])
   })
 })
+
+describe('confidenceLevel', () => {
+  it('is green from 95, amber from 80, red below', async () => {
+    const { confidenceLevel } = await import('@/lib/reference')
+    expect(confidenceLevel(100)).toBe('green')
+    expect(confidenceLevel(95)).toBe('green')
+    expect(confidenceLevel(94)).toBe('amber')
+    expect(confidenceLevel(80)).toBe('amber')
+    expect(confidenceLevel(79)).toBe('red')
+  })
+})
+
+describe('cornersMatrix', () => {
+  it('is the identity for unaligned corners', async () => {
+    const { cornersMatrix, IDENTITY_CORNERS } = await import('@/lib/reference')
+    const values = cornersMatrix(IDENTITY_CORNERS, 200, 300)
+      .slice('matrix3d('.length, -1)
+      .split(',')
+      .map(Number)
+    expect(values[0]).toBeCloseTo(1)
+    expect(values[5]).toBeCloseTo(1)
+    expect(values[12]).toBeCloseTo(0)
+    expect(values[13]).toBeCloseTo(0)
+  })
+
+  it('translates and scales a shifted placement', async () => {
+    const { cornersMatrix } = await import('@/lib/reference')
+    const values = cornersMatrix(
+      [
+        [0.1, 0.2],
+        [0.6, 0.2],
+        [0.6, 0.7],
+        [0.1, 0.7],
+      ],
+      200,
+      300,
+    )
+      .slice('matrix3d('.length, -1)
+      .split(',')
+      .map(Number)
+    expect(values[0]).toBeCloseTo(0.5)
+    expect(values[5]).toBeCloseTo(0.5)
+    expect(values[12]).toBeCloseTo(20)
+    expect(values[13]).toBeCloseTo(60)
+  })
+})

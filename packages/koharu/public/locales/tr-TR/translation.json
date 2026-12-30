@@ -566,8 +566,27 @@
     "remove": "Remove reference",
     "workPage": "Page {{number}}",
     "noPair": "No pair",
-    "stageOff": "The transfer stage stays off until alignment is confirmed.",
-    "stageShort": "Hizalamaya kadar kapalı."
+    "stageOff": "The Transfer stage stays off: transferring lands in the next step.",
+    "stageShort": "Hizalamaya kadar kapalı.",
+    "align": "Align",
+    "view": {
+      "work": "Work only",
+      "reference": "Reference only",
+      "blend": "Blend",
+      "blink": "Blink"
+    },
+    "opacity": "Reference opacity",
+    "blinkHint": "Blink judges the drawing: balloons change because the lettering differs, panels should not move. Drag the four corners to adjust by hand.",
+    "alignAuto": "Align automatically",
+    "reset": "Reset",
+    "confirm": "Confirm alignment",
+    "corner": "Corner {{number}}",
+    "proposal": "Proposal, not confirmed · {{confidence}}% agreement · nothing applied yet",
+    "manual": "Manual adjustment, not confirmed · nothing applied yet",
+    "aligned": "Alignment confirmed · {{confidence}}% agreement",
+    "notAligned": "Not aligned yet",
+    "lowHint": "Low agreement: check the pairing, or adjust the corners by hand. It stays out of any batch until resolved.",
+    "alignFailed": "Could not align the reference"
   },
   "reasoning": {
     "high": "Yüksek",
