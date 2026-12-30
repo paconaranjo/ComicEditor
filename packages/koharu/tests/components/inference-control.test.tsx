@@ -32,7 +32,10 @@ describe('InferenceControl stages', () => {
     fireEvent.focus(ocr)
     expect(await screen.findByText('Read the text inside each region.')).toBeInTheDocument()
     const transfer = screen.getByRole('button', { name: /Transfer/i })
-    expect(transfer).toHaveTextContent('Off until aligned.')
+    expect(transfer).toHaveTextContent('Texts from the reference.')
+    expect(transfer).toHaveAccessibleName(
+      'Transfer. Transfer turns on only with a confirmed alignment; passing texts turns it on.',
+    )
     expect(transfer).toHaveAttribute('aria-disabled', 'true')
     expect(ocr).toHaveAttribute('aria-pressed', 'true')
     expect(ocr).toHaveClass('bg-primary/10')
