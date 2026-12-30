@@ -139,3 +139,35 @@ describe('transfer planning', () => {
     expect(sharpnessWarning(1500, 1000)).toBe(false)
   })
 })
+
+describe('batch planning', () => {
+  it('classifies every page and passes green, amber only when included', async () => {
+    const { batchReady, batchState, batchSummary } = await import('@/lib/reference')
+    const candidates = [
+      { work: 0, reference: 'a', confidence: 97, passed: false },
+      { work: 1, reference: 'b', confidence: 88, passed: false },
+      { work: 2, reference: 'c', confidence: 60, passed: false },
+      { work: 3, reference: null, confidence: null, passed: false },
+      { work: 4, reference: 'e', confidence: null, passed: false },
+      { work: 5, reference: 'f', confidence: 99, passed: true },
+    ]
+    expect(candidates.map(batchState)).toEqual([
+      'green',
+      'amber',
+      'red',
+      'unpaired',
+      'unaligned',
+      'passed',
+    ])
+    expect(batchSummary(candidates)).toEqual({
+      green: 1,
+      amber: 1,
+      red: 1,
+      unpaired: 1,
+      unaligned: 1,
+      passed: 1,
+    })
+    expect(batchReady(candidates, false).map((candidate) => candidate.work)).toEqual([0])
+    expect(batchReady(candidates, true).map((candidate) => candidate.work)).toEqual([0, 1])
+  })
+})

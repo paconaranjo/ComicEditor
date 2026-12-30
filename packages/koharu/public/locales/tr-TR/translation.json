@@ -638,7 +638,30 @@
     "undoTransfer": "Undo transfer",
     "patchName": "#{{number}} · Pixels",
     "substitute": "Replace with editable text",
-    "substituteHint": "Hide the patch and show the editable text in its place."
+    "substituteHint": "Hide the patch and show the editable text in its place.",
+    "batch": "Batch",
+    "batchHint": "Passes every aligned pair's texts in order. Green (≥95%) passes; amber (80–94%) only when included; red (<80%) stays out. Locked blocks are never touched and conflicts keep your translation.",
+    "batchSummary": {
+      "green": "Green ready {{count}}",
+      "amber": "Amber to review {{count}}",
+      "red": "Red excluded {{count}}"
+    },
+    "batchExcluded": "Unpaired {{unpaired}} · Unaligned {{unaligned}} · Already passed {{passed}}",
+    "batchIncludeAmber": "Include amber (80–94%)",
+    "batchIncludeAmberHint": "Without including them, amber pages stay for page-by-page review.",
+    "batchApply": "Pass batch ({{count}})",
+    "batchNone": "No pages are ready for the batch.",
+    "batchReading": "Reading {{done}} of {{total}}…",
+    "batchApplying": "Passing the batch…",
+    "batchCancel": "Cancel",
+    "batchCancelHint": "Cancels before applying: no page is passed.",
+    "batchCancelled": "Batch cancelled: nothing was applied.",
+    "batchReadFailed": "Page {{number}}'s texts couldn't be read; nothing was applied",
+    "batchFailed": "The batch couldn't be passed",
+    "batchReport": "Batch report",
+    "batchReportPages": "Pages passed {{passed}} of {{total}}",
+    "batchReportExcluded": "Left out: amber {{amber}} · red {{red}} · unpaired {{unpaired}} · unaligned {{unaligned}} · already passed {{passed}}",
+    "batchUndo": "Undo batch"
   },
   "reasoning": {
     "high": "Yüksek",
