@@ -8,6 +8,7 @@ import { formatError } from '@/lib/errors'
 import { send, showError } from '@/lib/queries'
 import {
   type BatchCandidate,
+  type PassMode,
   batchReady,
   batchSummary,
   defaultTransferMode,
@@ -30,20 +31,29 @@ const LEVEL_CLASS = {
   red: 'bg-red-500',
 } as const
 
-/** Passing every aligned pair's texts in project order: green pages
- * pass, amber only when included after review, red stays out. Each
- * page is read first — progress and cancelling live there, before
- * anything is applied — then the batch passes as one undo step.
- * Locked blocks are never touched and a differing translation is
- * kept, as page by page; a page already passed is left alone. */
+/** Passing every aligned pair in project order, in the selector's
+ * mode: texts, colour, or colour first and texts above it. Green
+ * pages pass, amber only when included after review, red stays
+ * out. Each page's texts are read first — progress and cancelling
+ * live there, before anything is applied — then the batch passes
+ * as one undo step. Locked blocks are never touched and a
+ * differing translation is kept, as page by page; a page where
+ * everything the mode would pass already has is left alone, and
+ * one whose texts already passed takes only its colour. */
 export function ReferenceBatch({
   pages,
   reference,
   history,
+  passMode,
+  colorIntensity,
+  colorKeepLines,
 }: {
   pages: { id: PageId }[]
   reference: Reference
   history: History | undefined
+  passMode: PassMode
+  colorIntensity: number
+  colorKeepLines: boolean
 }) {
   const { t } = useTranslation()
   const [includeAmber, setIncludeAmber] = useState(false)
@@ -69,11 +79,17 @@ export function ReferenceBatch({
             (held) => held.page === page?.id && held.reference === row.reference,
           ),
         ),
+        colorPassed: Boolean(
+          reference.colors?.some(
+            (held) =>
+              held.page === page?.id && held.reference === row.reference && (held.visible ?? true),
+          ),
+        ),
       }
     },
   )
-  const summary = batchSummary(candidates)
-  const ready = batchReady(candidates, includeAmber)
+  const summary = batchSummary(candidates, passMode)
+  const ready = batchReady(candidates, includeAmber, passMode)
   const busy = phase !== 'idle'
   const canUndo =
     history !== undefined &&
@@ -95,6 +111,13 @@ export function ReferenceBatch({
         return
       }
       const index = candidate.work + offset
+      if (passMode === 'color' || candidate.passed) {
+        // Colour alone, or colour for a page whose texts already
+        // passed: nothing to read.
+        batch.push({ page: pages[candidate.work].id, index, choices: [] })
+        setProgress(batch.length)
+        continue
+      }
       try {
         const source = await commands.readReferenceBlocks(index)
         batch.push({
@@ -137,7 +160,13 @@ export function ReferenceBatch({
     }
     setPhase('applying')
     try {
-      setReport(await commands.transferReferenceBatch(batch, includeAmber))
+      setReport(
+        await commands.transferReferenceBatch(
+          batch,
+          includeAmber,
+          passMode === 'texts' ? null : { intensity: colorIntensity, keep_lines: colorKeepLines },
+        ),
+      )
     } catch (error) {
       showError(t('reference.batchFailed'), formatError(error, t))
     } finally {
@@ -166,6 +195,11 @@ export function ReferenceBatch({
         </Button>
       </div>
       <p className='text-[9px] leading-3 text-muted-foreground'>{t('reference.batchHint')}</p>
+      {passMode !== 'texts' && (
+        <p className='text-[9px] leading-3 text-muted-foreground'>
+          {t('reference.batchColorHint', { intensity: Math.round(colorIntensity * 100) })}
+        </p>
+      )}
       <p className='flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]' aria-live='polite'>
         {(['green', 'amber', 'red'] as const).map((level) => (
           <span key={level} className='flex items-center gap-1'>
@@ -243,6 +277,12 @@ export function ReferenceBatch({
             })}
             {' · '}
             {t('reference.reportCreated', { created: report.created, updated: report.updated })}
+            {report.color_pages > 0 && (
+              <>
+                {' · '}
+                {t('reference.batchReportColor', { count: report.color_pages })}
+              </>
+            )}
           </p>
           <p className='text-[9px] leading-3 text-muted-foreground'>
             {t('reference.reportSkipped', { count: report.skipped })}

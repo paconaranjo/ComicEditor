@@ -291,6 +291,8 @@ export function sharpnessWarning(workWidth: number, referenceWidth: number): boo
  * only when included after review, red stays out until resolved, and
  * a page with no pair, no confirmed alignment, or a transfer already
  * passed is never touched by the batch. */
+export type PassMode = 'texts' | 'color' | 'both'
+
 export interface BatchCandidate {
   /** The work page's index in the project. */
   work: number
@@ -300,18 +302,25 @@ export interface BatchCandidate {
   confidence: number | null
   /** That this pair's texts already passed, page by page or in a batch. */
   passed: boolean
+  /** That this pair's colour already passed and shows. */
+  colorPassed?: boolean
 }
 
 export type BatchState = ConfidenceLevel | 'unpaired' | 'unaligned' | 'passed'
 
-export function batchState(candidate: BatchCandidate): BatchState {
+export function batchState(candidate: BatchCandidate, mode: PassMode = 'texts'): BatchState {
   if (candidate.reference === null) return 'unpaired'
-  if (candidate.passed) return 'passed'
+  const textsDone = mode === 'color' || candidate.passed
+  const colorDone = mode === 'texts' || Boolean(candidate.colorPassed)
+  if (textsDone && colorDone) return 'passed'
   if (candidate.confidence === null) return 'unaligned'
   return confidenceLevel(candidate.confidence)
 }
 
-export function batchSummary(candidates: readonly BatchCandidate[]): Record<BatchState, number> {
+export function batchSummary(
+  candidates: readonly BatchCandidate[],
+  mode: PassMode = 'texts',
+): Record<BatchState, number> {
   const summary: Record<BatchState, number> = {
     green: 0,
     amber: 0,
@@ -320,7 +329,7 @@ export function batchSummary(candidates: readonly BatchCandidate[]): Record<Batc
     unaligned: 0,
     passed: 0,
   }
-  for (const candidate of candidates) summary[batchState(candidate)] += 1
+  for (const candidate of candidates) summary[batchState(candidate, mode)] += 1
   return summary
 }
 
@@ -329,9 +338,10 @@ export function batchSummary(candidates: readonly BatchCandidate[]): Record<Batc
 export function batchReady(
   candidates: readonly BatchCandidate[],
   includeAmber: boolean,
+  mode: PassMode = 'texts',
 ): BatchCandidate[] {
   return candidates.filter((candidate) => {
-    const state = batchState(candidate)
+    const state = batchState(candidate, mode)
     return state === 'green' || (includeAmber && state === 'amber')
   })
 }

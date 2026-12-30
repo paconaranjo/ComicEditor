@@ -746,6 +746,8 @@ export type Kernel =
 export type Labels = {
   /**  The page's background, the bottom pixel layer. */
   background: string
+  /** Hand-added ahead of regeneration: the colour passed from the reference. */
+  color: string
   /**  A block's clean-up. */
   cleanup: string
   /**  The hidden shape holding a balloon's outline. */
@@ -924,6 +926,17 @@ export type Reference = {
   alignments?: ReferenceAlignment[]
   /** Hand-added ahead of regeneration: each page's last transfer report. */
   transfers?: ReferenceTransfer[]
+  /** Hand-added ahead of regeneration: each page's passed colour settings. */
+  colors?: ReferenceColor[]
+}
+
+/** Hand-added ahead of regeneration: colour passed onto one work page. */
+export type ReferenceColor = {
+  page: PageId
+  reference: string
+  intensity: number
+  keep_lines?: boolean
+  visible?: boolean
 }
 
 /** Hand-added ahead of regeneration: what one page's text transfer did. */
@@ -1008,6 +1021,11 @@ export type TransferChoice = {
 }
 
 /** Hand-added ahead of regeneration: what a page's transfer did. */
+export type ColorChoice = {
+  intensity: number
+  keep_lines: boolean
+}
+
 export type TransferReport = {
   confidence: number
   editable: number
@@ -1021,6 +1039,9 @@ export type TransferReport = {
   patch_bytes: number
   sharpness_warning: boolean
   background_warnings: number
+  color: boolean
+  color_intensity: number
+  color_keep_lines: boolean
 }
 
 /** Hand-added ahead of regeneration: one page of a batch, with its read choices. */
@@ -1061,6 +1082,7 @@ export type BatchTransferReport = {
   patch_bytes: number
   sharpness_warning: boolean
   background_warnings: number
+  color_pages: number
 }
 
 /**  A model the translator or the agent can use, as rig's catalog describes it. */
@@ -2263,14 +2285,27 @@ export const commands = {
       invoke<ReferenceBlocks>('read_reference_blocks', { index }, options),
     ),
   /** Hand-added ahead of regeneration: passes the chosen texts onto the paired work page as one undo step. */
-  transferReferenceTexts: (page: PageId, index: number, choices: TransferChoice[]) =>
+  transferReferenceTexts: (
+    page: PageId,
+    index: number,
+    choices: TransferChoice[],
+    color: ColorChoice | null,
+  ) =>
     runner('transfer_reference_texts', (options) =>
-      invoke<TransferReport>('transfer_reference_texts', { page, index, choices }, options),
+      invoke<TransferReport>('transfer_reference_texts', { page, index, choices, color }, options),
     ),
   /** Hand-added ahead of regeneration: passes the batch's pages in order as one undo step. */
-  transferReferenceBatch: (pages: BatchPageChoice[], includeAmber: boolean) =>
+  transferReferenceBatch: (
+    pages: BatchPageChoice[],
+    includeAmber: boolean,
+    color: ColorChoice | null,
+  ) =>
     runner('transfer_reference_batch', (options) =>
-      invoke<BatchTransferReport>('transfer_reference_batch', { pages, includeAmber }, options),
+      invoke<BatchTransferReport>(
+        'transfer_reference_batch',
+        { pages, includeAmber, color },
+        options,
+      ),
     ),
   /** Picks where the open project's pages go, and writes them there: `pages` alone, or every page when it's `None`, in the project's order. A picked folder already holding files of the kind the export writes is answered, with nothing written, as Lightroom's export asks before replacing one; given back as `destination`, the export writes into it. */
   export: (pages: PageId[] | null, format: ExportFormat, destination: string | null) =>

@@ -88,6 +88,45 @@ pub struct Reference {
     /// transferred texts and patches themselves live on the page.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub transfers: Vec<ReferenceTransfer>,
+    /// The colour passed onto each work page, as settings alone: the
+    /// warped reference page itself is generated from the linked
+    /// reference when the page is drawn or exported, and cached
+    /// outside the project, so passing colour doesn't inflate it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colors: Vec<ReferenceColor>,
+}
+
+/// Colour passed from the paired reference page onto one work page:
+/// how strong it is, and whether the work page's own lines and
+/// halftone keep their luminosity under it (the reference's hue and
+/// saturation alone) or the reference's pixels show as they are. The
+/// alignment it warps by is the pair's confirmed one; a pairing shift
+/// or a new alignment changes what it draws, and removing the entry
+/// takes the colour away. Neither image is rewritten.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct ReferenceColor {
+    pub page: PageId,
+    /// The paired reference page's name when this passed; a pairing
+    /// shift that changes it makes the colour stale, as an alignment.
+    pub reference: String,
+    /// How much of the colour shows, 0–1.
+    pub intensity: f64,
+    /// That the work page's lines and halftone are kept: only the
+    /// reference's hue and saturation land on them.
+    #[serde(default = "kept")]
+    pub keep_lines: bool,
+    /// That the colour shows; hidden, it stays passed but undrawn.
+    #[serde(default = "kept", skip_serializing_if = "is_kept")]
+    pub visible: bool,
+}
+
+fn kept() -> bool {
+    true
+}
+
+fn is_kept(visible: &bool) -> bool {
+    *visible
 }
 
 /// What one page's text transfer did, kept as the page's report: how the
@@ -560,6 +599,13 @@ mod tests {
                 offset: 1,
                 enabled: false,
                 transfers: Vec::new(),
+                colors: vec![ReferenceColor {
+                    page: PageId(Uuid::nil()),
+                    reference: "001".to_owned(),
+                    intensity: 0.8,
+                    keep_lines: true,
+                    visible: false,
+                }],
                 alignments: vec![ReferenceAlignment {
                     page: PageId(Uuid::nil()),
                     reference: "001".to_owned(),
@@ -571,6 +617,7 @@ mod tests {
         };
         let json = serde_json::to_string(&meta).unwrap();
         assert!(!json.contains("enabled"));
+        assert!(json.contains("\"visible\":false"));
         let back: Meta = serde_json::from_str(&json).unwrap();
         assert_eq!(back, meta);
     }

@@ -31,7 +31,7 @@ pub use kinds::*;
 pub use layer::{Attributes, Layer, NewLayer, PixelFormat};
 pub use project::{
     Background, GlossaryTerm, MemoryEntry, Meta, Page, Project, Reference, ReferenceAlignment,
-    ReferenceTransfer, locked_inside,
+    ReferenceColor, ReferenceTransfer, locked_inside,
 };
 pub use query::{Answer, PageSummary, ProjectAnswer, Query};
 pub use session::{EXTENSION, Session};

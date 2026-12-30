@@ -9,7 +9,7 @@ use craft_psd::{
     BlendMode, ChannelData, Compression, GroupSpec, LayerMask, LayerRecord, LayerSpec, MaskData,
     MaskSpec, PixelData, PsdBuilder, PsdError, SectionType, TaggedBlock, Version,
 };
-use koharu_renderer::{Drawn, Frame, Raster, Renderer};
+use koharu_renderer::{ColorLayer, Drawn, Frame, Raster, Renderer};
 use koharu_scene::{
     Background, Balloon, Blend, Block, Content, FillRule, Layer, LayerId, Offset, PageId, Path,
     Project, Rgba, Role, Session, Shape,
@@ -51,6 +51,8 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 pub struct Labels {
     /// The page's background, the bottom pixel layer.
     pub background: String,
+    /// The colour passed from the reference, over the background.
+    pub color: String,
     /// A block's clean-up.
     pub cleanup: String,
     /// The hidden shape holding a balloon's outline.
@@ -78,13 +80,27 @@ pub fn export(
     page: PageId,
     labels: &Labels,
 ) -> Result<Vec<u8>> {
+    export_with_color(session, renderer, page, labels, None)
+}
+
+/// `export`, with generated `color` as its own layer over the
+/// background and under every other layer, at its blend and
+/// opacity, as the page draws it.
+pub fn export_with_color(
+    session: &Session,
+    renderer: &Renderer,
+    page: PageId,
+    labels: &Labels,
+    color: Option<ColorLayer>,
+) -> Result<Vec<u8>> {
     let project = session.project();
     let view = project.page(page)?;
     let (width, height) = (view.size.width, view.size.height);
     if width > MAX_SIDE || height > MAX_SIDE {
         return Err(Error::TooLarge { width, height });
     }
-    let frame = renderer.render(session, page)?;
+    let color_properties = color.as_ref().map(|color| (color.blend, color.opacity));
+    let frame = renderer.render_with_color(session, page, color)?;
     let mut export = Export {
         renderer,
         project: &project,
@@ -98,6 +114,21 @@ pub fn export(
     };
     if let Some(background) = view.background {
         export.background(background)?;
+    }
+    if let Some((blend, opacity)) = color_properties {
+        let name = labels.color.clone();
+        let drawn = drawn(frame.color(), || "color".to_owned())?;
+        export.leaf(
+            Some(drawn),
+            Leaf {
+                name: &name,
+                visible: true,
+                opacity: alpha(opacity),
+                blend,
+            },
+            Vec::new(),
+            None,
+        )?;
     }
     for layer in &view.layers {
         export.layer(layer, Place::Page)?;

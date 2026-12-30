@@ -605,6 +605,14 @@ fn draw(
     project: koharu_scene::Project,
     page: PageId,
 ) -> Result<Snapshot> {
-    let frame = renderer.render_project(session, &project, page)?;
+    // Colour passed from the reference draws over the background;
+    // a reference that can't be read leaves the canvas as it was,
+    // with the failure logged, rather than blanking the page. An
+    // export refuses instead of dropping it silently.
+    let color = crate::commands::reference::color_for(&project, page)
+        .inspect_err(|error| tracing::warn!("reference colour not drawn: {error:#}"))
+        .ok()
+        .flatten();
+    let frame = renderer.render_project_with_color(session, &project, page, color)?;
     Snapshot::new(frame, session, project).context("the page is gone")
 }

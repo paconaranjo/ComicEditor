@@ -567,6 +567,7 @@ function ExportMenu({
         const format: ExportFormat = {
           psd: {
             background: t('psd.background'),
+            color: t('psd.color'),
             cleanup: t('psd.cleanup'),
             outline: t('psd.outline'),
             panel: t('psd.panel'),

@@ -8,9 +8,10 @@ use anyhow::{Result, bail};
 use icu_locale::LocaleExpander;
 use icu_locale_core::subtags::script;
 use icu_properties::{CodePointMapData, props::Script as Unicode};
+use image::RgbaImage;
 use koharu_scene::{
-    Block, CharStyle, Content as SceneContent, Kernel, LanguageIdentifier, Layer, LayerId, PageId,
-    Project, Script, Session, Text,
+    Blend, Block, CharStyle, Content as SceneContent, Kernel, LanguageIdentifier, Layer, LayerId,
+    Offset, PageId, Project, Script, Session, Text,
 };
 use kurbo::{Affine, Rect};
 use rayon::prelude::*;
@@ -18,7 +19,7 @@ use rayon::prelude::*;
 use crate::{
     fonts,
     frame::{Content, Frame, FrameData, MaskNode, Node},
-    pixels::check_size,
+    pixels::{Pixels, check_size},
     text::{self, Lettering, ResolvedText},
 };
 
@@ -134,6 +135,18 @@ impl Renderer {
     }
 }
 
+/// Colour generated outside the scene — a reference edition's page
+/// warped onto the work page — drawn over the page's background and
+/// under every layer, so clean-up, patches, and lettering stay above
+/// it. The scene stores only its settings; whoever renders supplies
+/// the pixels, generated from the linked reference and cached
+/// outside the project.
+pub struct ColorLayer {
+    pub image: RgbaImage,
+    pub blend: Blend,
+    pub opacity: f32,
+}
+
 impl Default for Renderer {
     fn default() -> Self {
         Self::new()
@@ -149,6 +162,16 @@ impl Renderer {
         self.render_project(session, &session.project(), page)
     }
 
+    /// `render`, with generated `color` over the background.
+    pub fn render_with_color(
+        &self,
+        session: &Session,
+        page: PageId,
+        color: Option<ColorLayer>,
+    ) -> Result<Frame> {
+        self.render_project_with_color(session, &session.project(), page, color)
+    }
+
     /// Renders `page` as `project` holds it, as `render` does: the session's
     /// project with an edit it hasn't made, its pixels read from `session`.
     pub fn render_project(
@@ -156,6 +179,18 @@ impl Renderer {
         session: &Session,
         project: &Project,
         page: PageId,
+    ) -> Result<Frame> {
+        self.render_project_with_color(session, project, page, None)
+    }
+
+    /// `render_project`, with generated `color` over the background
+    /// and under every layer.
+    pub fn render_project_with_color(
+        &self,
+        session: &Session,
+        project: &Project,
+        page: PageId,
+        color: Option<ColorLayer>,
     ) -> Result<Frame> {
         let view = project.page(page)?;
         check_size(view.size.width, view.size.height)?;
@@ -188,7 +223,24 @@ impl Renderer {
                 f64::from(view.size.width),
                 f64::from(view.size.height),
             ),
-            nodes: background?.into_iter().chain(layers?).collect(),
+            nodes: background?
+                .into_iter()
+                .chain(color.map(|color| {
+                    let mut node = Node::new(
+                        None,
+                        true,
+                        Some((
+                            Content::Pixels(Arc::new(Pixels::new(Offset::default(), color.image))),
+                            Affine::IDENTITY.into(),
+                        )),
+                    );
+                    node.color = true;
+                    node.blend = color.blend;
+                    node.opacity = color.opacity.clamp(0.0, 1.0);
+                    node
+                }))
+                .chain(layers?)
+                .collect(),
         })))
     }
 

@@ -1267,6 +1267,7 @@ async fn psd(State(app): State<Arc<App>>, headers: HeaderMap, Path(raw): Path<St
     let written = tokio::task::spawn_blocking(move || {
         let labels = Labels {
             background: "Fondo".to_owned(),
+            color: "Color".to_owned(),
             cleanup: "Limpieza".to_owned(),
             outline: "Contorno".to_owned(),
             panel: "Viñeta".to_owned(),
@@ -1275,7 +1276,10 @@ async fn psd(State(app): State<Arc<App>>, headers: HeaderMap, Path(raw): Path<St
             sfx: "Onomatopeya".to_owned(),
             text: "Texto".to_owned(),
         };
-        koharu_psd::export(&session.lock(), &renderer, page, &labels)
+        let session = session.lock();
+        let color = crate::commands::reference::color_for(&session.project(), page)?;
+        koharu_psd::export_with_color(&session, &renderer, page, &labels, color)
+            .map_err(anyhow::Error::from)
     })
     .await;
     match written {

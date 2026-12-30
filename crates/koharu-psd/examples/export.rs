@@ -61,6 +61,7 @@ fn main() -> Result<()> {
     let renderer = Renderer::new();
     let labels = Labels {
         background: "Background".into(),
+        color: "Color".into(),
         cleanup: "Clean-up".into(),
         outline: "Balloon outline".into(),
         panel: "Panel".into(),
