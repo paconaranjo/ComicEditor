@@ -231,7 +231,7 @@ pub(crate) fn color_for(project: &Project, page: PageId) -> anyhow::Result<Optio
     else {
         return Ok(None);
     };
-    if name != &color.reference {
+    if name != color.reference {
         return Ok(None);
     }
     let Some(alignment) = reference
@@ -319,21 +319,22 @@ fn purge_color_cache(dir: &Path, held: &Path) {
     let Ok(entries) = fs_err::read_dir(dir) else {
         return;
     };
-    let mut files: Vec<(std::time::SystemTime, u64, PathBuf)> = entries
+    let mut files = entries
         .flatten()
         .filter_map(|entry| {
             let meta = entry.metadata().ok()?;
-            meta.is_file().then(|| {
-                (
-                    meta.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH),
-                    meta.len(),
-                    entry.path(),
-                )
-            })
+            if !meta.is_file() {
+                return None;
+            }
+            Some((
+                meta.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH),
+                meta.len(),
+                entry.path(),
+            ))
         })
-        .collect();
-    let mut total: u64 = files.iter().map(|(_, len, _)| len).sum();
-    files.sort();
+        .collect::<Vec<_>>();
+    let mut total: u64 = files.iter().map(|(_, len, _)| *len).sum();
+    files.sort_unstable();
     for (_, len, path) in files {
         if total <= COLOR_CACHE_BYTES {
             break;
