@@ -477,7 +477,7 @@ fn write(
         // export, from the linked reference; a reference that can't
         // be read fails the export rather than dropping it.
         let session = session.lock();
-        let color = color_for(&session.project(), page)?;
+        let color = color_for(&session, page)?;
         let frame = passing.render_with_color(&session, page, color)?;
         Ok(frame.rasterize()?.image)
     };
@@ -534,7 +534,7 @@ fn write(
                 let name = project.page(page)?.name.as_deref();
                 let psd = {
                     let session = session.lock();
-                    color_for(&session.project(), page).and_then(|color| {
+                    color_for(&session, page).and_then(|color| {
                         koharu_psd::export_with_color(&session, renderer, page, &labels, color)
                             .map_err(anyhow::Error::from)
                     })

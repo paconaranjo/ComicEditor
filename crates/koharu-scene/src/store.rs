@@ -287,8 +287,8 @@ impl Store {
     }
 }
 
-/// Every blob the project names: its tiles, its images' files, and its pages'
-/// backgrounds.
+/// Every blob the project names: its tiles, its images' files, its pages'
+/// backgrounds, and a copied-in reference's pages.
 fn named(project: &Project) -> HashSet<Hash> {
     let tiles = project
         .tiles
@@ -306,7 +306,16 @@ fn named(project: &Project) -> HashSet<Hash> {
         .pages
         .values()
         .filter_map(|page| page.background.map(|background| background.file));
-    tiles.chain(files).chain(backgrounds).collect()
+    let embedded = project
+        .meta
+        .reference
+        .iter()
+        .flat_map(|reference| reference.embedded.iter().copied());
+    tiles
+        .chain(files)
+        .chain(backgrounds)
+        .chain(embedded)
+        .collect()
 }
 
 /// Fails if a blob the project names is missing, then removes the ones it

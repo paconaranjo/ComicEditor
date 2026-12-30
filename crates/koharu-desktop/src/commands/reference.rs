@@ -19,11 +19,12 @@ use image::{
 use koharu_pipeline::{Event, Outcome, Request, Stage, Target};
 use koharu_renderer::ColorLayer;
 use koharu_scene::{
-    Blend, Content, Edit, Hash, Layer, Meta, Op, PageId, Project, Projection, Ref, Reference, Role,
-    Session, Text, Uuid,
+    Blend, Content, Edit, Hash, Layer, Meta, Op, PageId, Project, Projection, Ref, Reference,
+    ReferenceAlignment, Role, Session, Text, Uuid,
 };
 use parking_lot::Mutex;
 use serde::Serialize;
+use serde_json::json;
 use specta::Type;
 use tauri::State;
 
@@ -129,7 +130,23 @@ pub(crate) fn linked_reference(app: &App) -> anyhow::Result<Reference> {
 /// edition the user linked. A project reference is opened read only
 /// and its page's background is what shows.
 pub(crate) fn reference_image(app: &App, index: usize) -> anyhow::Result<DynamicImage> {
-    reference_image_of(&linked_reference(app)?, index)
+    let session = app.session()?;
+    let (reference, embedded) = {
+        let session = session.lock();
+        let reference = session
+            .project()
+            .meta()
+            .reference
+            .clone()
+            .context("the project has no reference")?;
+        let embedded = reference
+            .embedded
+            .get(index)
+            .map(|hash| session.file(hash))
+            .transpose()?;
+        (reference, embedded)
+    };
+    reference_image_of(&reference, index, embedded)
 }
 
 /// `reference`'s page `index`, decoded, as `reference_image` reads
@@ -137,7 +154,18 @@ pub(crate) fn reference_image(app: &App, index: usize) -> anyhow::Result<Dynamic
 pub(crate) fn reference_image_of(
     reference: &Reference,
     index: usize,
+    embedded: Option<Vec<u8>>,
 ) -> anyhow::Result<DynamicImage> {
+    if let Some(bytes) = embedded {
+        check_image(&bytes)?;
+        let bytes = profile::to_srgb(bytes)?;
+        return Ok(image::load_from_memory(&bytes)?);
+    }
+    ensure!(
+        reference.embedded.is_empty(),
+        "the copied reference has no page {}",
+        index + 1
+    );
     let path = Path::new(&reference.source);
     if is_project(path) {
         let session = Session::open_read_only(path, Meta::default())?;
@@ -192,6 +220,359 @@ fn reference_bytes(path: &Path, index: usize) -> anyhow::Result<Vec<u8>> {
     }
 }
 
+/// Where the linked reference stands: whether it can be read where it
+/// was linked (or from its copy inside the project), whether that
+/// copy exists, and the sizes the copy-in choice is made against —
+/// the reference's own bytes, from its fingerprint, and the project
+/// file's. A reference that can't be found leaves the project open
+/// and editable; pairing and passing wait until it is located again.
+#[derive(Clone, Debug, Serialize, Type)]
+pub struct ReferenceStatus {
+    pub found: bool,
+    pub embedded: bool,
+    pub reference_bytes: u64,
+    pub project_bytes: u64,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn reference_status(app: State<'_, Arc<App>>) -> Result<ReferenceStatus> {
+    let app = Arc::clone(&app);
+    Ok(tokio::task::spawn_blocking(move || {
+        let session = app.session()?;
+        let (reference, project_bytes) = {
+            let session = session.lock();
+            let reference = session
+                .project()
+                .meta()
+                .reference
+                .clone()
+                .context("the project has no reference")?;
+            let project_bytes = fs_err::metadata(session.path()).map_or(0, |meta| meta.len());
+            (reference, project_bytes)
+        };
+        Ok::<_, anyhow::Error>(status_of(&reference, project_bytes))
+    })
+    .await??)
+}
+
+fn status_of(reference: &Reference, project_bytes: u64) -> ReferenceStatus {
+    let embedded = !reference.embedded.is_empty();
+    ReferenceStatus {
+        found: embedded || Path::new(&reference.source).exists(),
+        embedded,
+        reference_bytes: reference
+            .fingerprint
+            .split(':')
+            .nth(1)
+            .and_then(|bytes| bytes.parse().ok())
+            .unwrap_or(0),
+        project_bytes,
+    }
+}
+
+/// Copies the linked reference's pages into the project, one stored
+/// file per page, as one undo step, so the project no longer depends
+/// on the external source. Opt-in only: the interface shows the
+/// estimated size first. A project reference's pages copy as their
+/// backgrounds alone — its blocks stay its own — and a page showing
+/// only a region of its file copies as that region, encoded afresh,
+/// so no background is rewritten either way.
+#[tauri::command]
+#[specta::specta]
+pub async fn embed_reference(app: State<'_, Arc<App>>) -> Result<ReferenceStatus> {
+    let app = Arc::clone(&app);
+    Ok(tokio::task::spawn_blocking(move || {
+        let reference = linked_reference(&app)?;
+        ensure!(
+            reference.embedded.is_empty(),
+            "the reference is already copied into the project"
+        );
+        let pages = reference_all_bytes(&reference, Vec::new())?;
+        ensure!(
+            pages.len() == reference.pages.len(),
+            "the reference now holds {} pages, not the {} that were linked",
+            pages.len(),
+            reference.pages.len()
+        );
+        let mut ops: Vec<Op> = pages
+            .iter()
+            .map(|bytes| Op::AddFile {
+                bytes: bytes.clone(),
+            })
+            .collect();
+        let embedded = pages.iter().map(|bytes| Hash::of(bytes)).collect();
+        let next = Reference {
+            embedded,
+            ..reference
+        };
+        ops.push(Op::UpdateMeta {
+            patch: reference_patch(&next)?,
+        });
+        app.edit(Edit {
+            label: "embed_reference".to_owned(),
+            ops,
+        })?;
+        let session = app.session()?;
+        let project_bytes = {
+            let session = session.lock();
+            fs_err::metadata(session.path()).map_or(0, |meta| meta.len())
+        };
+        Ok::<_, anyhow::Error>(status_of(&next, project_bytes))
+    })
+    .await??)
+}
+
+/// Swaps the two editions' roles as one undo step: the reference's
+/// pages become the work pages — fresh pages made from its page
+/// images, backgrounds untouched — and the work pages' backgrounds
+/// become the reference, copied in, since the edition they were is
+/// this project itself. The pairing keeps its pairs with the shift
+/// negated, and each confirmed alignment is inverted onto the page
+/// it now pairs, confidence kept. What does not cross: the old work
+/// pages' layers and a project reference's blocks stay with the
+/// edition that held them (undo brings the old work pages back), and
+/// the old transfers and passed colour, which described passing onto
+/// the old work pages, are cleared. A work page with no background,
+/// or showing only a region of a strip, refuses the swap rather than
+/// guessing what its page is.
+#[tauri::command]
+#[specta::specta]
+pub async fn swap_reference_roles(app: State<'_, Arc<App>>) -> Result<()> {
+    let app = Arc::clone(&app);
+    Ok(tokio::task::spawn_blocking(move || {
+        let session = app.session()?;
+        let (reference, work, embedded, project_name) = {
+            let session = session.lock();
+            let project = session.project();
+            let reference = project
+                .meta()
+                .reference
+                .clone()
+                .context("the project has no reference")?;
+            let mut work = Vec::new();
+            for (index, page) in project.pages().enumerate() {
+                let background = page.background.with_context(|| {
+                    format!("work page {} has no background to swap", index + 1)
+                })?;
+                ensure!(
+                    background.region.is_none(),
+                    "work page {} shows part of a strip; split it before swapping roles",
+                    index + 1
+                );
+                let bytes = session.file(&background.file)?;
+                work.push((
+                    page.id,
+                    page.name
+                        .clone()
+                        .unwrap_or_else(|| format!("{:03}", index + 1)),
+                    background.file,
+                    bytes.len() as u64,
+                ));
+            }
+            ensure!(!work.is_empty(), "the project has no work pages to swap");
+            let embedded = reference
+                .embedded
+                .iter()
+                .map(|hash| session.file(hash))
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            let project_name = session
+                .path()
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            (reference, work, embedded, project_name)
+        };
+        ensure!(
+            status_of(&reference, 0).found,
+            "locate the reference before swapping roles"
+        );
+        let incoming = reference_all_bytes(&reference, embedded)?;
+        ensure!(
+            incoming.len() == reference.pages.len(),
+            "the reference now holds {} pages, not the {} that were linked",
+            incoming.len(),
+            reference.pages.len()
+        );
+        // The new work pages, made from the reference's page images.
+        let new_pages: Vec<PageId> = incoming.iter().map(|_| PageId(Uuid::now_v7())).collect();
+        let mut ops: Vec<Op> = incoming
+            .iter()
+            .map(|bytes| Op::AddFile {
+                bytes: bytes.clone(),
+            })
+            .collect();
+        for (id, _, _, _) in &work {
+            ops.push(Op::RemovePage {
+                page: Ref::from(*id),
+            });
+        }
+        for (index, (id, bytes)) in new_pages.iter().zip(&incoming).enumerate() {
+            ops.push(Op::AddPage {
+                id: Some(Ref::from(*id)),
+                index,
+                size: None,
+                background: Some(Hash::of(bytes)),
+                region: None,
+                name: reference.pages.get(index).cloned(),
+            });
+        }
+        // Each confirmed alignment, inverted onto its pair's new page.
+        // A pair whose old work page fell outside the reference, or
+        // whose corners won't invert, keeps no alignment rather than
+        // a guessed one.
+        let alignments = reference
+            .alignments
+            .iter()
+            .filter_map(|alignment| {
+                let at = work
+                    .iter()
+                    .position(|(id, _, _, _)| *id == alignment.page)?;
+                let paired = usize::try_from(at as i64 + i64::from(reference.offset)).ok()?;
+                if reference.pages.get(paired) != Some(&alignment.reference) {
+                    return None;
+                }
+                Some(ReferenceAlignment {
+                    page: *new_pages.get(paired)?,
+                    reference: work[at].1.clone(),
+                    corners: invert_corners(alignment.corners)?,
+                    confidence: alignment.confidence,
+                })
+            })
+            .collect::<Vec<_>>();
+        let next = Reference {
+            source: project_name,
+            fingerprint: format!(
+                "{}:{}:0",
+                work.len(),
+                work.iter().map(|(_, _, _, bytes)| bytes).sum::<u64>()
+            ),
+            pages: work.iter().map(|(_, name, _, _)| name.clone()).collect(),
+            offset: -reference.offset,
+            enabled: reference.enabled && !alignments.is_empty(),
+            alignments,
+            transfers: Vec::new(),
+            colors: Vec::new(),
+            embedded: work.iter().map(|(_, _, file, _)| *file).collect(),
+        };
+        ops.push(Op::UpdateMeta {
+            patch: reference_patch(&next)?,
+        });
+        app.edit(Edit {
+            label: "swap_reference_roles".to_owned(),
+            ops,
+        })?;
+        Ok::<_, anyhow::Error>(())
+    })
+    .await??)
+}
+
+/// Where the old work page's corners land on the reference page, in
+/// its fractions: the inverse of `corners`, which say where the
+/// reference's corners land on the work page. `None` when the quad
+/// won't invert, as a degenerate hand-dragged one may not.
+fn invert_corners(corners: [[f64; 2]; 4]) -> Option<[[f64; 2]; 4]> {
+    let placed = Projection::rect_onto(
+        kurbo::Rect::new(0.0, 0.0, 1.0, 1.0),
+        corners.map(|[x, y]| kurbo::Point::new(x, y)),
+    )?;
+    let inverse = placed.inverse()?;
+    let mut inverted = [[0.0; 2]; 4];
+    for (at, corner) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+        .into_iter()
+        .enumerate()
+    {
+        let point = inverse.map(kurbo::Point::new(corner.0, corner.1))?;
+        inverted[at] = [point.x, point.y];
+    }
+    Some(inverted)
+}
+
+/// Every page of `reference`, encoded, in order: its copy inside the
+/// project when it has one — read through the open session, so this
+/// is only for a linked reference — a project reference's page
+/// backgrounds, or an image reference's pages read once.
+fn reference_all_bytes(
+    reference: &Reference,
+    embedded: Vec<Vec<u8>>,
+) -> anyhow::Result<Vec<Vec<u8>>> {
+    if !embedded.is_empty() {
+        return Ok(embedded);
+    }
+    ensure!(
+        reference.embedded.is_empty(),
+        "the copied reference can't be read here"
+    );
+    let path = Path::new(&reference.source);
+    if is_project(path) {
+        let session = Session::open_read_only(path, Meta::default())
+            .with_context(|| format!("{} isn't a readable project", path.display()))?;
+        let mut pages = Vec::new();
+        for page in session.project().pages() {
+            let background = page
+                .background
+                .context("a reference page has no background")?;
+            let bytes = session.file(&background.file)?;
+            pages.push(match background.region {
+                None => bytes,
+                Some(_) => {
+                    check_image(&bytes)?;
+                    let image = background.crop(&image::load_from_memory(&bytes)?);
+                    let mut png = Vec::new();
+                    PngEncoder::new(std::io::Cursor::new(&mut png)).write_image(
+                        image.to_rgba8().as_raw(),
+                        image.width(),
+                        image.height(),
+                        ExtendedColorType::Rgba8,
+                    )?;
+                    png
+                }
+            });
+        }
+        return Ok(pages);
+    }
+    if path.is_dir() {
+        let mut files: Vec<PathBuf> = fs_err::read_dir(path)?
+            .filter_map(|entry| Some(entry.ok()?.path()))
+            .filter(|file| file.is_file() && raster(file))
+            .collect();
+        alphanumeric_sort::sort_path_slice(&mut files);
+        return files
+            .iter()
+            .map(|file| read_limited(file, MAX_IMAGE_BYTES))
+            .collect();
+    }
+    let read = reader(path)
+        .with_context(|| format!("{} isn't an image, an archive, or a PDF", path.display()))?;
+    let budget = Budget::default();
+    Ok(read(path, &budget)?
+        .into_iter()
+        .map(|(_, bytes)| bytes)
+        .collect())
+}
+
+/// The merge patch that sets the project's reference to `reference`
+/// whole: fields an empty value would leave out of its serialization
+/// are named, so the merge clears what the old reference held there
+/// instead of keeping it.
+fn reference_patch(reference: &Reference) -> anyhow::Result<serde_json::Value> {
+    let mut value = serde_json::to_value(reference)?;
+    let object = value
+        .as_object_mut()
+        .context("a reference serializes as an object")?;
+    for (key, empty) in [
+        ("offset", json!(0)),
+        ("enabled", json!(false)),
+        ("alignments", json!([])),
+        ("transfers", json!([])),
+        ("colors", json!([])),
+        ("embedded", json!([])),
+    ] {
+        object.entry(key).or_insert(empty);
+    }
+    Ok(json!({ "reference": value }))
+}
+
 /// The most the generated colour cache holds before its oldest
 /// pages are purged. It lives in the OS cache folder, outside every
 /// project: deleting it only makes the next draw generate again.
@@ -209,7 +590,8 @@ const COLOR_CACHE_BYTES: u64 = 512 * 1024 * 1024;
 /// at the passed intensity. Fails when the reference can't be read,
 /// so an export never silently drops the colour; a draw that can
 /// carry on without it says so itself.
-pub(crate) fn color_for(project: &Project, page: PageId) -> anyhow::Result<Option<ColorLayer>> {
+pub(crate) fn color_for(session: &Session, page: PageId) -> anyhow::Result<Option<ColorLayer>> {
+    let project = session.project();
     let Some(reference) = &project.meta().reference else {
         return Ok(None);
     };
@@ -242,7 +624,13 @@ pub(crate) fn color_for(project: &Project, page: PageId) -> anyhow::Result<Optio
         return Ok(None);
     };
     let view = project.page(page)?;
-    let image = cached_color(reference, index, alignment.corners, view.size)?;
+    let image = cached_color(reference, index, alignment.corners, view.size, || {
+        reference
+            .embedded
+            .get(index)
+            .map(|hash| session.file(hash).map_err(anyhow::Error::from))
+            .transpose()
+    })?;
     Ok(Some(ColorLayer {
         image,
         blend: if color.keep_lines {
@@ -264,6 +652,7 @@ fn cached_color(
     index: usize,
     corners: [[f64; 2]; 4],
     size: koharu_scene::Size,
+    embedded: impl FnOnce() -> anyhow::Result<Option<Vec<u8>>>,
 ) -> anyhow::Result<RgbaImage> {
     let key = Hash::of(
         format!(
@@ -284,7 +673,7 @@ fn cached_color(
     {
         return Ok(image.to_rgba8());
     }
-    let source = reference_image_of(reference, index).with_context(|| {
+    let source = reference_image_of(reference, index, embedded()?).with_context(|| {
         format!(
             "the reference at {} can't be read for its colour",
             reference.source
@@ -422,9 +811,20 @@ pub async fn read_reference_blocks(
     index: usize,
 ) -> Result<ReferenceBlocks> {
     let app = Arc::clone(&app);
-    let source = linked_reference(&app)?.source;
-    let path = PathBuf::from(&source);
-    if is_project(&path) {
+    let reference = linked_reference(&app)?;
+    // A copied-in reference reads from the project, detected and
+    // recognized as an image reference is: its blocks were never
+    // copied, only its pages.
+    let embedded = match reference.embedded.get(index) {
+        Some(hash) => {
+            let session = app.session()?;
+            let session = session.lock();
+            Some(session.file(hash)?)
+        }
+        None => None,
+    };
+    let path = PathBuf::from(&reference.source);
+    if embedded.is_none() && reference.embedded.is_empty() && is_project(&path) {
         return Ok(tokio::task::spawn_blocking(move || {
             let session = Session::open_read_only(&path, Meta::default())?;
             let image = project_page_image(&session, index)?;
@@ -436,7 +836,10 @@ pub async fn read_reference_blocks(
     // they read any page; the run's events reach the interface as any
     // run's do, so stopping processing stops this too.
     let (session, page, folder, image) = tokio::task::spawn_blocking(move || {
-        let bytes = reference_bytes(&path, index)?;
+        let bytes = match embedded {
+            Some(bytes) => bytes,
+            None => reference_bytes(&path, index)?,
+        };
         check_image(&bytes)?;
         let bytes = profile::to_srgb(bytes)?;
         let image = image::load_from_memory(&bytes)?;
@@ -858,7 +1261,8 @@ fn propose(work_image: &DynamicImage, reference_image: &DynamicImage) -> Alignme
 mod tests {
     use image::{DynamicImage, GrayImage, Luma, Rgba, RgbaImage};
 
-    use super::{propose, warp_color};
+    use super::{invert_corners, propose, reference_patch, status_of, warp_color};
+    use koharu_scene::Reference;
 
     /// A page-like drawing: panel frames and strokes, no lettering.
     fn page(width: u32, height: u32) -> DynamicImage {
@@ -939,5 +1343,75 @@ mod tests {
         .unwrap();
         assert_eq!(held.get_pixel(2, 15).0[3], 0);
         assert_eq!(held.get_pixel(15, 15).0, [200, 30, 30, 255]);
+    }
+    #[test]
+    fn inverted_corners_swap_the_pair_back() {
+        // The reference placed shifted and shrunk on the work page;
+        // inverted, the work page's corners land outside the
+        // reference's, and inverting again returns the placement.
+        let corners = [[0.1, 0.2], [0.9, 0.2], [0.9, 0.8], [0.1, 0.8]];
+        let inverted = invert_corners(corners).unwrap();
+        assert!(inverted[0][0] < 0.0 && inverted[0][1] < 0.0, "{inverted:?}");
+        assert!(inverted[2][0] > 1.0 && inverted[2][1] > 1.0, "{inverted:?}");
+        let back = invert_corners(inverted).unwrap();
+        for (held, want) in back.iter().zip(corners) {
+            assert!((held[0] - want[0]).abs() < 1e-9, "{back:?}");
+            assert!((held[1] - want[1]).abs() < 1e-9, "{back:?}");
+        }
+        assert_eq!(
+            invert_corners([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]),
+            Some([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]])
+        );
+    }
+
+    #[test]
+    fn a_missing_reference_reports_itself_and_a_copied_one_is_found() {
+        let mut reference = Reference {
+            source: "/no/such/edition.cbz".to_owned(),
+            fingerprint: "12:3456:78".to_owned(),
+            pages: vec!["001".to_owned()],
+            offset: 0,
+            enabled: false,
+            alignments: Vec::new(),
+            transfers: Vec::new(),
+            colors: Vec::new(),
+            embedded: Vec::new(),
+        };
+        let status = status_of(&reference, 999);
+        assert!(!status.found && !status.embedded);
+        assert_eq!(status.reference_bytes, 3456);
+        assert_eq!(status.project_bytes, 999);
+        reference.embedded = vec![koharu_scene::Hash::of(b"page")];
+        let status = status_of(&reference, 999);
+        assert!(status.found && status.embedded);
+    }
+
+    #[test]
+    fn the_reference_patch_names_every_empty_field() {
+        // A merge patch that left an emptied field out would keep the
+        // old reference's value there.
+        let reference = Reference {
+            source: "edition.cbz".to_owned(),
+            fingerprint: "1:2:3".to_owned(),
+            pages: vec!["001".to_owned()],
+            offset: 0,
+            enabled: false,
+            alignments: Vec::new(),
+            transfers: Vec::new(),
+            colors: Vec::new(),
+            embedded: Vec::new(),
+        };
+        let patch = reference_patch(&reference).unwrap();
+        let held = &patch["reference"];
+        for key in [
+            "offset",
+            "enabled",
+            "alignments",
+            "transfers",
+            "colors",
+            "embedded",
+        ] {
+            assert!(held.get(key).is_some(), "{key} missing from {held}");
+        }
     }
 }

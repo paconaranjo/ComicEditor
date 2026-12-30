@@ -1371,6 +1371,8 @@ mod tests {
                     alignments: vec![],
                     transfers: vec![],
                     colors: vec![],
+
+                    embedded: vec![],
                 }),
                 ..Meta::default()
             },
@@ -1559,6 +1561,8 @@ mod tests {
             ],
             transfers: vec![],
             colors: vec![],
+
+            embedded: vec![],
         };
         session
             .apply(Edit {
@@ -1703,6 +1707,8 @@ mod tests {
                     alignments: vec![],
                     transfers: vec![],
                     colors: vec![],
+
+                    embedded: vec![],
                 }),
                 ..Meta::default()
             },

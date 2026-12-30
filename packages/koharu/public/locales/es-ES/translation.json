@@ -243,7 +243,9 @@
       "use_default_styles": "Usar estilos predeterminados",
       "transfer_texts": "Traspasar textos"
     },
-    "title": "Historia"
+    "title": "Historia",
+    "embed_reference": "Copiar referencia dentro",
+    "swap_reference_roles": "Intercambiar papeles"
   },
   "inference": {
     "entireProject": "Proyecto completo",
@@ -675,7 +677,21 @@
     "reportColor": "Color {{intensity}} %",
     "reportColorAsIs": "píxeles tal cual",
     "batchColorHint": "El lote pasa también el color al {{intensity}} %, primero, y los textos encima; una página con los textos ya pasados recibe solo el color.",
-    "batchReportColor": "Color en {{count}} páginas"
+    "batchReportColor": "Color en {{count}} páginas",
+    "swap": "Intercambiar papeles",
+    "swapHint": "Las páginas de la referencia pasan a ser las de trabajo y las de trabajo quedan como referencia copiada dentro. El emparejado y las alineaciones se conservan invertidos; las capas de las páginas actuales no cruzan (deshacer las trae de vuelta) y los traspasos y el color ya pasados se limpian.",
+    "swapConfirm": "Intercambiar",
+    "swapCancel": "Cancelar",
+    "swapFailed": "No se pudieron intercambiar los papeles",
+    "missing": "Referencia no encontrada",
+    "missingHint": "El proyecto abre y se puede seguir editando; el emparejado y el traspaso esperan hasta localizarla. Se verifica que sean las mismas páginas en el mismo orden.",
+    "locateFile": "Localizar referencia (archivo)…",
+    "locateFolder": "Localizar referencia (carpeta)…",
+    "locateMismatch": "Esa edición no tiene las mismas páginas que la referencia enlazada; no se reenlazó nada.",
+    "embedded": "Copiada dentro del proyecto",
+    "embed": "Copiar dentro (≈{{size}})",
+    "embedHint": "El proyecto pasaría de {{project}} a ≈{{total}} y ya no dependería del archivo externo. Es opcional y se puede deshacer.",
+    "embedFailed": "No se pudo copiar la referencia dentro"
   },
   "reasoning": {
     "high": "Alto",

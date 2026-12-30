@@ -345,3 +345,18 @@ export function batchReady(
     return state === 'green' || (includeAmber && state === 'amber')
   })
 }
+
+/** A byte count as the panel shows sizes: whole KB under a MB, one
+ * decimal above, so an estimate reads at a glance. */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/** Whether a located edition is the linked one: the same pages, in
+ * the same order, so the pairing and alignments still name the pages
+ * they were made against. Its fingerprint may differ — a moved copy
+ * keeps its pages but not its stamps. */
+export function sameReferencePages(linked: readonly string[], located: readonly string[]): boolean {
+  return linked.length === located.length && linked.every((page, at) => page === located[at])
+}

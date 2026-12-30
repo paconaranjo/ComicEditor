@@ -35,7 +35,7 @@ pub(crate) fn thumbnail(app: &App, page: PageId) -> anyhow::Result<Vec<u8>> {
     let session = app.session()?;
     let frame = {
         let session = session.lock();
-        let color = color_for(&session.project(), page).ok().flatten();
+        let color = color_for(&session, page).ok().flatten();
         app.renderer
             .passing()
             .render_with_color(&session, page, color)?
@@ -75,7 +75,7 @@ pub async fn get_page_preview(app: State<'_, Arc<App>>, page: PageId) -> Result<
         let session = app.session()?;
         let frame = {
             let session = session.lock();
-            let color = color_for(&session.project(), page).ok().flatten();
+            let color = color_for(&session, page).ok().flatten();
             app.renderer
                 .passing()
                 .render_with_color(&session, page, color)?

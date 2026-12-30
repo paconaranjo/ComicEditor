@@ -928,6 +928,16 @@ export type Reference = {
   transfers?: ReferenceTransfer[]
   /** Hand-added ahead of regeneration: each page's passed colour settings. */
   colors?: ReferenceColor[]
+  /** Hand-added ahead of regeneration: the reference pages copied into the project, one stored file per page, when opted in. */
+  embedded?: Hash[]
+}
+
+/** Hand-added ahead of regeneration: where the linked reference stands, and the sizes its copy-in choice is made against. */
+export type ReferenceStatus = {
+  found: boolean
+  embedded: boolean
+  reference_bytes: number
+  project_bytes: number
 }
 
 /** Hand-added ahead of regeneration: colour passed onto one work page. */
@@ -2264,6 +2274,17 @@ export const commands = {
     runner('pick_reference', (options) =>
       invoke<ReferenceSource | null>('pick_reference', { folder }, options),
     ),
+  /** Hand-added ahead of regeneration: whether the linked reference can be read, and the copy-in sizes. */
+  referenceStatus: () =>
+    runner('reference_status', (options) =>
+      invoke<ReferenceStatus>('reference_status', {}, options),
+    ),
+  /** Hand-added ahead of regeneration: copies the reference's pages into the project as one undo step. */
+  embedReference: () =>
+    runner('embed_reference', (options) => invoke<ReferenceStatus>('embed_reference', {}, options)),
+  /** Hand-added ahead of regeneration: swaps the work and reference editions' roles as one undo step. */
+  swapReferenceRoles: () =>
+    runner('swap_reference_roles', (options) => invoke<null>('swap_reference_roles', {}, options)),
   /** Hand-added ahead of regeneration: the linked reference's page as WebP. */
   getReferencePage: (index: number) =>
     runner('get_reference_page', (options) =>

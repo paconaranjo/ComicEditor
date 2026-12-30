@@ -243,7 +243,9 @@
       "use_default_styles": "使用默认书体",
       "transfer_texts": "Transfer texts"
     },
-    "title": "历史记录"
+    "title": "历史记录",
+    "embed_reference": "Copy reference in",
+    "swap_reference_roles": "Swap roles"
   },
   "inference": {
     "entireProject": "整个项目",
@@ -675,7 +677,21 @@
     "reportColor": "Color {{intensity}}%",
     "reportColorAsIs": "pixels as they are",
     "batchColorHint": "The batch also passes color at {{intensity}}%, first, with the texts above it; a page whose texts already passed takes only the color.",
-    "batchReportColor": "Color on {{count}} pages"
+    "batchReportColor": "Color on {{count}} pages",
+    "swap": "Swap roles",
+    "swapHint": "The reference's pages become the work pages and the work pages stay as a reference copied in. Pairing and alignments are kept, inverted; the current pages' layers do not cross (undo brings them back) and past transfers and passed colour are cleared.",
+    "swapConfirm": "Swap",
+    "swapCancel": "Cancel",
+    "swapFailed": "The roles could not be swapped",
+    "missing": "Reference not found",
+    "missingHint": "The project opens and stays editable; pairing and passing wait until it is located. It is checked to hold the same pages in the same order.",
+    "locateFile": "Locate reference (file)…",
+    "locateFolder": "Locate reference (folder)…",
+    "locateMismatch": "That edition does not hold the same pages as the linked reference; nothing was relinked.",
+    "embedded": "Copied into the project",
+    "embed": "Copy in (≈{{size}})",
+    "embedHint": "The project would grow from {{project}} to ≈{{total}} and no longer depend on the external file. It is optional and can be undone.",
+    "embedFailed": "The reference could not be copied in"
   },
   "reasoning": {
     "high": "高",

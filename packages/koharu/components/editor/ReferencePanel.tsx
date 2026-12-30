@@ -1,7 +1,9 @@
 'use client'
 
 import {
+  ArrowLeftRight,
   Check,
+  Copy,
   FileArchive,
   FolderOpen,
   Link2,
@@ -9,6 +11,7 @@ import {
   Plus,
   RotateCcw,
   Trash2,
+  TriangleAlert,
   Wand2,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -24,12 +27,19 @@ import {
   IDENTITY_CORNERS,
   confidenceLevel,
   cornersMatrix,
+  formatBytes,
   pairPages,
+  sameReferencePages,
   unpairedReference,
 } from '@/lib/reference'
 import { setReference } from '@/lib/scene'
 import { useKoharuStore } from '@/lib/store'
-import { commands, type Reference, type ReferenceAlignment } from '@koharu/ipc/protocol'
+import {
+  commands,
+  type Reference,
+  type ReferenceAlignment,
+  type ReferenceStatus,
+} from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import { cn } from '@koharu/ui/lib/utils'
 
@@ -74,6 +84,10 @@ export function ReferencePanel() {
   const [frameSize, setFrameSize] = useState({ width: 0, height: 0 })
   const dragging = useRef<number | null>(null)
   const [badges, setBadges] = useState<{ number: number; x: number; y: number }[]>([])
+  const [status, setStatus] = useState<ReferenceStatus | null>(null)
+  const [confirmingSwap, setConfirmingSwap] = useState(false)
+  const [acting, setActing] = useState(false)
+  const warnedFor = useRef<string | null>(null)
 
   const offset = reference?.offset ?? 0
   const rows = reference ? pairPages(pages.length, reference.pages, offset) : []
@@ -106,6 +120,34 @@ export function ReferencePanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storedColor?.page, storedColor?.reference])
 
+  // Whether the linked reference can still be read where it lives.
+  // Missing, the project stays editable and pairing and passing wait;
+  // the warning shows once per missing source, and the panel keeps
+  // the locate buttons.
+  const missing = status?.found === false
+  useEffect(() => {
+    let alive = true
+    setStatus(null)
+    if (!reference) return
+    void commands
+      .referenceStatus()
+      .then((answer) => {
+        if (!alive) return
+        setStatus(answer)
+        if (!answer.found && warnedFor.current !== reference.source) {
+          warnedFor.current = reference.source
+          showError(t('reference.missing'), t('reference.missingHint'))
+        }
+      })
+      .catch(() => {
+        if (alive) setStatus(null)
+      })
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reference?.source, reference?.embedded?.length])
+
   // The blink judges the drawing: the reference page comes and goes
   // over the work page every 0.6 s. Balloons change because the
   // lettering differs; the panels should not move.
@@ -120,7 +162,7 @@ export function ReferencePanel() {
     let alive = true
     const urls: string[] = []
     setImages(null)
-    if (!reference || !page || !row?.reference) return
+    if (!reference || !page || !row?.reference || missing) return
     void (async () => {
       try {
         const [work, referencePage] = await Promise.all([
@@ -151,7 +193,7 @@ export function ReferencePanel() {
       urls.forEach((url) => URL.revokeObjectURL(url))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reference?.source, page?.id, referenceIndex, row?.reference])
+  }, [reference?.source, page?.id, referenceIndex, row?.reference, missing])
 
   useEffect(() => {
     const element = frame.current
@@ -175,6 +217,7 @@ export function ReferencePanel() {
       alignments: [],
       transfers: [],
       colors: [],
+      embedded: [],
     }
     setProposal(null)
     setSelected(0)
@@ -216,6 +259,50 @@ export function ReferencePanel() {
     send(setReference, null)
     setReferenceOpen(false)
     showPanel('story')
+  }
+  // Relinking a moved reference with the same picker: only the same
+  // pages in the same order relink, so the pairing and alignments
+  // keep naming the pages they were made against.
+  const locate = async (folder: boolean) => {
+    const source = await commands.pickReference(folder)
+    if (!source) return
+    if (!sameReferencePages(reference.pages, source.pages)) {
+      showError(t('reference.missing'), t('reference.locateMismatch'))
+      return
+    }
+    warnedFor.current = null
+    send(setReference, {
+      ...reference,
+      source: source.path,
+      fingerprint: source.fingerprint,
+      embedded: [],
+    })
+  }
+  const swap = async () => {
+    if (acting) return
+    setActing(true)
+    try {
+      await commands.swapReferenceRoles()
+      setConfirmingSwap(false)
+      setProposal(null)
+      setBadges([])
+      setSelected(0)
+    } catch (error) {
+      showError(t('reference.swapFailed'), formatError(error, t))
+    } finally {
+      setActing(false)
+    }
+  }
+  const embed = async () => {
+    if (acting) return
+    setActing(true)
+    try {
+      setStatus(await commands.embedReference())
+    } catch (error) {
+      showError(t('reference.embedFailed'), formatError(error, t))
+    } finally {
+      setActing(false)
+    }
   }
   const align = async () => {
     if (!page || !row?.reference || busy) return
@@ -296,6 +383,79 @@ export function ReferencePanel() {
           })}
         </p>
       </div>
+      {missing ? (
+        <div className='grid gap-1.5 rounded-md border border-amber-500/50 p-2' role='alert'>
+          <p className='flex items-center gap-1 text-[11px] font-medium'>
+            <TriangleAlert className='size-3 shrink-0' /> {t('reference.missing')}
+          </p>
+          <p className='text-[9px] leading-3 text-muted-foreground'>{t('reference.missingHint')}</p>
+          <div className='flex flex-wrap gap-1'>
+            <Button type='button' variant='outline' size='xs' onClick={() => void locate(false)}>
+              <FileArchive className='size-3' /> {t('reference.locateFile')}
+            </Button>
+            <Button type='button' variant='outline' size='xs' onClick={() => void locate(true)}>
+              <FolderOpen className='size-3' /> {t('reference.locateFolder')}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className='grid gap-1'>
+          <div className='flex flex-wrap items-center gap-1'>
+            <Button
+              type='button'
+              variant='outline'
+              size='xs'
+              disabled={acting}
+              onClick={() => setConfirmingSwap((held) => !held)}
+            >
+              <ArrowLeftRight className='size-3' /> {t('reference.swap')}
+            </Button>
+            {status && !status.embedded && (
+              <Button
+                type='button'
+                variant='outline'
+                size='xs'
+                disabled={acting}
+                onClick={() => void embed()}
+              >
+                <Copy className='size-3' />{' '}
+                {t('reference.embed', { size: formatBytes(status.reference_bytes) })}
+              </Button>
+            )}
+            {status?.embedded && (
+              <span className='text-[9px] text-muted-foreground'>{t('reference.embedded')}</span>
+            )}
+          </div>
+          {status && !status.embedded && (
+            <p className='text-[9px] leading-3 text-muted-foreground'>
+              {t('reference.embedHint', {
+                project: formatBytes(status.project_bytes),
+                total: formatBytes(status.project_bytes + status.reference_bytes),
+              })}
+            </p>
+          )}
+          {confirmingSwap && (
+            <div className='grid gap-1.5 rounded-md border p-2'>
+              <p className='text-[9px] leading-3 text-muted-foreground'>
+                {t('reference.swapHint')}
+              </p>
+              <div className='flex gap-1'>
+                <Button type='button' size='xs' disabled={acting} onClick={() => void swap()}>
+                  <ArrowLeftRight className='size-3' /> {t('reference.swapConfirm')}
+                </Button>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='xs'
+                  onClick={() => setConfirmingSwap(false)}
+                >
+                  {t('reference.swapCancel')}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       <div className='flex items-center gap-1'>
         <span className='text-[11px]'>{t('reference.offset')}</span>
         <Button
@@ -303,6 +463,7 @@ export function ReferencePanel() {
           variant='ghost'
           size='icon-xs'
           aria-label={t('reference.offsetLess')}
+          disabled={missing}
           onClick={() => shift(-1)}
         >
           <Minus className='size-3' />
@@ -313,6 +474,7 @@ export function ReferencePanel() {
           variant='ghost'
           size='icon-xs'
           aria-label={t('reference.offsetMore')}
+          disabled={missing}
           onClick={() => shift(1)}
         >
           <Plus className='size-3' />
@@ -383,15 +545,17 @@ export function ReferencePanel() {
         })}
       </ol>
 
-      <ReferenceBatch
-        pages={pages}
-        reference={reference}
-        history={project?.history}
-        passMode={passMode}
-        colorIntensity={colorIntensity}
-        colorKeepLines={colorKeepLines}
-      />
-      {row?.reference && page ? (
+      {!missing && (
+        <ReferenceBatch
+          pages={pages}
+          reference={reference}
+          history={project?.history}
+          passMode={passMode}
+          colorIntensity={colorIntensity}
+          colorKeepLines={colorKeepLines}
+        />
+      )}
+      {row?.reference && page && !missing ? (
         <section aria-label={t('reference.align')} className='grid gap-1.5'>
           <div className='flex flex-wrap items-center gap-1'>
             {(['work', 'reference', 'blend', 'blink'] as View[]).map((mode) => (
@@ -527,10 +691,10 @@ export function ReferencePanel() {
             <p className='text-[9px] leading-3 text-muted-foreground'>{t('reference.lowHint')}</p>
           )}
         </section>
-      ) : (
+      ) : missing ? null : (
         <p className='text-[11px] text-muted-foreground'>{t('reference.noPair')}</p>
       )}
-      {row?.reference && page && (
+      {row?.reference && page && !missing && (
         <ReferenceTransfer
           key={`${page.id}:${row.reference}`}
           page={page.id}
