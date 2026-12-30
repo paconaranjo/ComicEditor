@@ -231,7 +231,7 @@ pub(crate) fn color_for(project: &Project, page: PageId) -> anyhow::Result<Optio
     else {
         return Ok(None);
     };
-    if name != &color.reference {
+    if name.as_str() != color.reference.as_str() {
         return Ok(None);
     }
     let Some(alignment) = reference
@@ -277,7 +277,7 @@ fn cached_color(
         .join("ComicEditor")
         .join("reference-color");
     let file = dir.join(format!("{key}.png"));
-    if let Ok(bytes) = fs_err::read(&file)
+    if let Ok(bytes) = fs_err::read(file.as_path())
         && let Ok(image) = image::load_from_memory(&bytes)
         && image.width() == size.width
         && image.height() == size.height
@@ -292,7 +292,7 @@ fn cached_color(
     })?;
     let image = warp_color(&source, corners, size)?;
     // Best effort: a cache that can't be written still draws.
-    if fs_err::create_dir_all(&dir).is_ok() {
+    if fs_err::create_dir_all(dir.as_path()).is_ok() {
         let mut png = Vec::new();
         if PngEncoder::new(std::io::Cursor::new(&mut png))
             .write_image(
@@ -304,9 +304,9 @@ fn cached_color(
             .is_ok()
         {
             let temporary = dir.join(format!("{key}.{}.tmp", Uuid::now_v7()));
-            if fs_err::write(&temporary, &png).is_ok() && fs_err::rename(&temporary, &file).is_err()
+            if fs_err::write(temporary.as_path(), png.as_slice()).is_ok() && fs_err::rename(temporary.as_path(), file.as_path()).is_err()
             {
-                let _ = fs_err::remove_file(&temporary);
+                let _ = fs_err::remove_file(temporary.as_path());
             }
             purge_color_cache(&dir, &file);
         }
@@ -339,7 +339,7 @@ fn purge_color_cache(dir: &Path, held: &Path) {
         if total <= COLOR_CACHE_BYTES {
             break;
         }
-        if path != held && fs_err::remove_file(&path).is_ok() {
+        if path != held && fs_err::remove_file(path.as_path()).is_ok() {
             total = total.saturating_sub(len);
         }
     }

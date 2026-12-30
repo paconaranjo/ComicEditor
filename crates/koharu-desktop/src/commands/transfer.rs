@@ -327,7 +327,7 @@ fn batch_state(
     let color_passed = reference
         .colors
         .iter()
-        .any(|color| color.page == page && &color.reference == name && color.visible);
+        .any(|color| color.page == page && color.reference.as_str() == name.as_str() && color.visible);
     if (!want_texts || texts_passed) && (!want_color || color_passed) {
         return (BatchState::Passed, None);
     }
@@ -443,7 +443,7 @@ fn build_batch(
             page_report.color_intensity = color.intensity;
             page_report.color_keep_lines = color.keep_lines;
             report.color_pages += 1;
-            colored.push(color.entry(held.page, &name));
+            colored.push(color.entry(held.page, name.as_str()));
         }
         if page_report.editable + page_report.pixels + page_report.both > 0 || page_report.color {
             report.passed_pages += 1;

@@ -120,7 +120,7 @@ pub fn export_with_color(
         export.leaf(
             Some(drawn),
             Leaf {
-                name: &labels.color,
+                name: labels.color.as_str(),
                 visible: true,
                 opacity: alpha(opacity),
                 blend,
