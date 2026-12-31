@@ -1,32 +1,76 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+# Actualizaciones de versiones de Dependabot.
+# Documentación: https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+#
+# Ritmo semanal: los parches llegan agrupados en un solo PR por ecosistema;
+# las menores y mayores quedan en PR separados para revisarlas una a una.
+# El cooldown de 7 días solo retrasa actualizaciones de versión: las de
+# seguridad no se ven afectadas y siguen llegando de inmediato.
+# Excepción de agrupación: minijinja y vello/glifo se mueven juntos también
+# en menores, porque sus paquetes se necesitan entre sí en la misma versión.
 
 version: 2
 updates:
-- package-ecosystem: "cargo" # See documentation for possible values
-  directory: "/" # Location of package manifests
-  schedule:
-    interval: "daily"
-  groups:
-    minijinja:
-      patterns:
-        - "minijinja"
-        - "minijinja-contrib"
-    # vello_gpu and vello_cpu each depend on one glifo version, and the
-    # renderer hands glifo's glyphs to vello_gpu, so they bump together.
-    vello:
-      patterns:
-        - "vello_*"
-        - "glifo"
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Mexico_City"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencias"
+    groups:
+      parches-cargo:
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
+      minijinja:
+        patterns:
+          - "minijinja"
+          - "minijinja-contrib"
+      # vello_gpu y vello_cpu dependen cada uno de una versión de glifo, y el
+      # renderer entrega los glifos de glifo a vello_gpu: suben juntos.
+      vello:
+        patterns:
+          - "vello_*"
+          - "glifo"
 
-- package-ecosystem: "bun"
-  directory: "/"
-  schedule:
-    interval: "daily"
+  - package-ecosystem: "bun"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Mexico_City"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencias"
+    groups:
+      parches-bun:
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
 
-- package-ecosystem: "github-actions"
-  directory: "/"
-  schedule:
-    interval: "daily"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Mexico_City"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencias"
+      - "ci"
+    groups:
+      parches-acciones:
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
