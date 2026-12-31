@@ -304,7 +304,8 @@ fn cached_color(
             .is_ok()
         {
             let temporary = dir.join(format!("{key}.{}.tmp", Uuid::now_v7()));
-            if fs_err::write(temporary.as_path(), png.as_slice()).is_ok() && fs_err::rename(temporary.as_path(), file.as_path()).is_err()
+            if fs_err::write(temporary.as_path(), png.as_slice()).is_ok()
+                && fs_err::rename(temporary.as_path(), file.as_path()).is_err()
             {
                 let _ = fs_err::remove_file(temporary.as_path());
             }
