@@ -1,6 +1,6 @@
 'use client'
 
-import { Brush, Check, Lock, TriangleAlert, Undo2, Wand2 } from 'lucide-react'
+import { Brush, Check, Eye, EyeOff, Lock, Trash2, TriangleAlert, Undo2, Wand2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -11,6 +11,7 @@ import {
   type Box,
   type ConflictChoice,
   type Corners,
+  type PassMode,
   type TransferMode,
   defaultTransferMode,
   mappedBounds,
@@ -26,6 +27,7 @@ import {
   type History,
   type PageId,
   type ReferenceBlocks,
+  type ReferenceColor,
   type ReferenceTransfer as StoredReport,
   type TransferReport,
 } from '@koharu/ipc/protocol'
@@ -46,12 +48,16 @@ const MODE_HINT = {
   skip: 'reference.modeSkipHint',
 } as const
 
-/** Passing the paired reference page's texts onto the work page: read
- * them (the reference project's blocks, or detection and recognition
- * on the image), choose how each passes, paint the mask brush over
- * lettering on art, and pass the page as one undo step. Locked blocks
- * are never touched, and a different translation is kept unless the
- * reference's is chosen. */
+/** Passing the paired reference page onto the work page: its colour,
+ * its texts, or colour first and the texts above it, as one undo
+ * step. Texts are read first (the reference project's blocks, or
+ * detection and recognition on the image), each in its chosen mode,
+ * with the mask brush over lettering on art. Colour is intensity
+ * and keeping the work page's lines, previewed in the alignment
+ * frame and generated from the linked reference when drawn or
+ * exported, so the project holds only its settings. Locked blocks
+ * are never touched, the work background is never rewritten, and a
+ * different translation is kept unless the reference's is chosen. */
 export function ReferenceTransfer({
   page,
   pageNumber,
@@ -63,6 +69,15 @@ export function ReferenceTransfer({
   confirmed,
   enabled,
   stored,
+  storedColor,
+  passMode,
+  onPassMode,
+  colorIntensity,
+  onColorIntensity,
+  colorKeepLines,
+  onColorKeepLines,
+  onToggleColor,
+  onRemoveColor,
   history,
   onToggleStage,
   onBadges,
@@ -77,6 +92,15 @@ export function ReferenceTransfer({
   confirmed: boolean
   enabled: boolean
   stored: StoredReport | undefined
+  storedColor: ReferenceColor | undefined
+  passMode: PassMode
+  onPassMode: (mode: PassMode) => void
+  colorIntensity: number
+  onColorIntensity: (intensity: number) => void
+  colorKeepLines: boolean
+  onColorKeepLines: (keep: boolean) => void
+  onToggleColor: () => void
+  onRemoveColor: () => void
   history: History | undefined
   onToggleStage: () => void
   onBadges: (badges: { number: number; x: number; y: number }[]) => void
@@ -157,23 +181,28 @@ export function ReferenceTransfer({
     }
   }
 
+  const colorChoice =
+    passMode === 'texts' ? null : { intensity: colorIntensity, keep_lines: colorKeepLines }
   const apply = async () => {
-    if (!source || busy) return
+    if (busy || (passMode !== 'color' && !source)) return
     setBusy('applying')
     try {
       const answer = await commands.transferReferenceTexts(
         page,
         referenceIndex,
-        source.blocks.map((block, at) => ({
-          text: block.text,
-          source_text: block.source_text,
-          role: block.role,
-          bounds: block.bounds,
-          mode: modeOf(block.key, block.role),
-          conflict: conflicts[block.key] ?? 'keep_mine',
-          brush: brush[block.key] ?? [],
-          patch_name: t('reference.patchName', { number: at + 1 }),
-        })),
+        passMode === 'color'
+          ? []
+          : (source?.blocks ?? []).map((block, at) => ({
+              text: block.text,
+              source_text: block.source_text,
+              role: block.role,
+              bounds: block.bounds,
+              mode: modeOf(block.key, block.role),
+              conflict: conflicts[block.key] ?? 'keep_mine',
+              brush: brush[block.key] ?? [],
+              patch_name: t('reference.patchName', { number: at + 1 }),
+            })),
+        colorChoice,
       )
       setReport(answer)
     } catch (error) {
@@ -184,6 +213,11 @@ export function ReferenceTransfer({
   }
 
   const shown = report ?? stored
+  const colorShown = report?.color
+    ? { intensity: report.color_intensity, keepLines: report.color_keep_lines }
+    : storedColor
+      ? { intensity: storedColor.intensity, keepLines: storedColor.keep_lines ?? true }
+      : null
   const canUndo =
     history !== undefined &&
     history.current > 0 &&
@@ -201,41 +235,121 @@ export function ReferenceTransfer({
           role='group'
           aria-label={t('reference.pass')}
         >
-          <Button type='button' variant='secondary' size='xs' aria-pressed>
-            {t('reference.selectorTexts')}
-          </Button>
-          <Button
-            type='button'
-            variant='ghost'
-            size='xs'
-            disabled
-            title={t('reference.selectorColorHint')}
-          >
-            {t('reference.selectorColor')}
-          </Button>
-          <Button
-            type='button'
-            variant='ghost'
-            size='xs'
-            disabled
-            title={t('reference.selectorColorHint')}
-          >
-            {t('reference.selectorBoth')}
-          </Button>
+          {(
+            [
+              ['texts', 'reference.selectorTexts'],
+              ['color', 'reference.selectorColor'],
+              ['both', 'reference.selectorBoth'],
+            ] as [
+              PassMode,
+              'reference.selectorTexts' | 'reference.selectorColor' | 'reference.selectorBoth',
+            ][]
+          ).map(([mode, label]) => (
+            <Button
+              key={mode}
+              type='button'
+              variant={passMode === mode ? 'secondary' : 'ghost'}
+              size='xs'
+              aria-pressed={passMode === mode}
+              title={mode === 'texts' ? undefined : t('reference.selectorColorHint')}
+              onClick={() => onPassMode(mode)}
+            >
+              {t(label)}
+            </Button>
+          ))}
         </div>
       </div>
+      {passMode !== 'texts' && (
+        <div className='grid gap-1'>
+          <label className='flex items-center gap-2 text-[11px]'>
+            {t('reference.colorIntensity')}
+            <input
+              type='range'
+              min={0}
+              max={1}
+              step={0.05}
+              value={colorIntensity}
+              aria-label={t('reference.colorIntensity')}
+              className='min-w-0 flex-1'
+              onChange={(event) => onColorIntensity(Number(event.target.value))}
+            />
+            <span className='min-w-8 text-right tabular-nums'>
+              {Math.round(colorIntensity * 100)} %
+            </span>
+          </label>
+          <div className='flex flex-wrap items-center gap-1'>
+            <Button
+              type='button'
+              variant={colorKeepLines ? 'secondary' : 'ghost'}
+              size='xs'
+              aria-pressed={colorKeepLines}
+              title={t('reference.colorKeepLinesHint')}
+              onClick={() => onColorKeepLines(!colorKeepLines)}
+            >
+              {colorKeepLines ? <Check className='size-3' /> : null}
+              {t('reference.colorKeepLines')}
+            </Button>
+            {storedColor && (
+              <>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='xs'
+                  aria-pressed={storedColor.visible ?? true}
+                  title={t('reference.colorVisibleHint')}
+                  onClick={onToggleColor}
+                >
+                  {(storedColor.visible ?? true) ? (
+                    <Eye className='size-3' />
+                  ) : (
+                    <EyeOff className='size-3' />
+                  )}
+                  {t('reference.colorVisible')}
+                </Button>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='xs'
+                  className='text-muted-foreground'
+                  title={t('reference.colorRemoveHint')}
+                  onClick={onRemoveColor}
+                >
+                  <Trash2 className='size-3' /> {t('reference.colorRemove')}
+                </Button>
+              </>
+            )}
+          </div>
+          <p className='text-[9px] leading-3 text-muted-foreground'>
+            {t('reference.colorPreviewHint')}
+          </p>
+          {passMode === 'color' && (
+            <Button
+              type='button'
+              size='xs'
+              className='justify-self-end'
+              disabled={!confirmed || busy !== null}
+              title={confirmed ? undefined : t('reference.needAlignment')}
+              onClick={() => void apply()}
+            >
+              <Check className='size-3' /> {t('reference.apply')}
+            </Button>
+          )}
+        </div>
+      )}
       <div className='flex flex-wrap items-center gap-1'>
-        <Button
-          type='button'
-          variant='outline'
-          size='xs'
-          disabled={!confirmed || busy !== null}
-          title={confirmed ? undefined : t('reference.needAlignment')}
-          onClick={() => void read()}
-        >
-          <Wand2 className='size-3' />
-          {busy === 'reading' ? t('reference.reading') : t('reference.readBlocks')}
-        </Button>
+        {passMode !== 'color' && (
+          <Button
+            type='button'
+            variant='outline'
+            size='xs'
+            disabled={!confirmed || busy !== null}
+            title={confirmed ? undefined : t('reference.needAlignment')}
+            onClick={() => void read()}
+          >
+            <Wand2 className='size-3' />
+            {busy === 'reading' ? t('reference.reading') : t('reference.readBlocks')}
+          </Button>
+        )}
         <Button
           type='button'
           variant='ghost'
@@ -252,7 +366,7 @@ export function ReferenceTransfer({
       {!confirmed && (
         <p className='text-[9px] leading-3 text-muted-foreground'>{t('reference.needAlignment')}</p>
       )}
-      {source && (
+      {source && passMode !== 'color' && (
         <>
           <p className='text-[9px] leading-3 text-muted-foreground'>
             {source.from_project ? t('reference.fromProject') : t('reference.fromImage')}
@@ -455,42 +569,60 @@ export function ReferenceTransfer({
           )}
         </>
       )}
-      {shown && (
+      {(shown || colorShown) && (
         <div className='grid gap-0.5 rounded-md bg-foreground/[0.03] p-1.5' aria-live='polite'>
           <p className='text-[11px] font-medium'>
             {t('reference.report')} · {referenceName}
           </p>
-          <p className='text-[9px] leading-3 text-muted-foreground'>
-            {t('reference.reportConfidence', { confidence: Math.round(shown.confidence) })}
-            {' · '}
-            {t('reference.reportModes', {
-              editable: shown.editable,
-              pixels: shown.pixels,
-              both: shown.both,
-            })}
-          </p>
-          <p className='text-[9px] leading-3 text-muted-foreground'>
-            {t('reference.reportSkipped', { count: shown.skipped })}
-            {' · '}
-            {t('reference.reportLocked', { count: shown.locked })}
-            {' · '}
-            {t('reference.reportConflicts', { count: shown.conflicts_kept })}
-            {' · '}
-            {t('reference.reportPatch', { kb: Math.round(shown.patch_bytes / 1024) })}
-          </p>
-          {report && (
+          {colorShown && (
             <p className='text-[9px] leading-3 text-muted-foreground'>
-              {t('reference.reportCreated', {
-                created: report.created,
-                updated: report.updated,
+              {t('reference.reportColor', {
+                intensity: Math.round(colorShown.intensity * 100),
               })}
-              {report.background_warnings > 0 && (
-                <>
-                  {' · '}
-                  {t('reference.backgroundDrag')}
-                </>
-              )}
+              {' · '}
+              {colorShown.keepLines
+                ? t('reference.colorKeepLines')
+                : t('reference.reportColorAsIs')}
+              {storedColor && !(storedColor.visible ?? true)
+                ? ` · ${t('reference.colorHidden')}`
+                : ''}
             </p>
+          )}
+          {shown && (
+            <>
+              <p className='text-[9px] leading-3 text-muted-foreground'>
+                {t('reference.reportConfidence', { confidence: Math.round(shown.confidence) })}
+                {' · '}
+                {t('reference.reportModes', {
+                  editable: shown.editable,
+                  pixels: shown.pixels,
+                  both: shown.both,
+                })}
+              </p>
+              <p className='text-[9px] leading-3 text-muted-foreground'>
+                {t('reference.reportSkipped', { count: shown.skipped })}
+                {' · '}
+                {t('reference.reportLocked', { count: shown.locked })}
+                {' · '}
+                {t('reference.reportConflicts', { count: shown.conflicts_kept })}
+                {' · '}
+                {t('reference.reportPatch', { kb: Math.round(shown.patch_bytes / 1024) })}
+              </p>
+              {report && (
+                <p className='text-[9px] leading-3 text-muted-foreground'>
+                  {t('reference.reportCreated', {
+                    created: report.created,
+                    updated: report.updated,
+                  })}
+                  {report.background_warnings > 0 && (
+                    <>
+                      {' · '}
+                      {t('reference.backgroundDrag')}
+                    </>
+                  )}
+                </p>
+              )}
+            </>
           )}
           {canUndo && (
             <Button

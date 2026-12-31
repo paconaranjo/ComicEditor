@@ -16,6 +16,7 @@ use serde_json::{Value as Json, json};
 fn labels() -> Labels {
     Labels {
         background: "Background".into(),
+        color: "Color".into(),
         cleanup: "Clean-up".into(),
         outline: "Balloon outline".into(),
         panel: "Panel".into(),

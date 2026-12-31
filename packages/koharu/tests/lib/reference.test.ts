@@ -151,7 +151,7 @@ describe('batch planning', () => {
       { work: 4, reference: 'e', confidence: null, passed: false },
       { work: 5, reference: 'f', confidence: 99, passed: true },
     ]
-    expect(candidates.map(batchState)).toEqual([
+    expect(candidates.map((candidate) => batchState(candidate))).toEqual([
       'green',
       'amber',
       'red',
@@ -169,5 +169,21 @@ describe('batch planning', () => {
     })
     expect(batchReady(candidates, false).map((candidate) => candidate.work)).toEqual([0])
     expect(batchReady(candidates, true).map((candidate) => candidate.work)).toEqual([0, 1])
+  })
+
+  it('passes colour to a page whose texts already passed, in both and colour modes', async () => {
+    const { batchReady, batchState } = await import('@/lib/reference')
+    const candidates = [
+      { work: 0, reference: 'a', confidence: 97, passed: true, colorPassed: false },
+      { work: 1, reference: 'b', confidence: 97, passed: true, colorPassed: true },
+      { work: 2, reference: 'c', confidence: 60, passed: false, colorPassed: false },
+    ]
+    expect(candidates.map((candidate) => batchState(candidate, 'both'))).toEqual([
+      'green',
+      'passed',
+      'red',
+    ])
+    expect(batchReady(candidates, false, 'color').map((candidate) => candidate.work)).toEqual([0])
+    expect(batchReady(candidates, false, 'texts')).toEqual([])
   })
 })

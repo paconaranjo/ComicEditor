@@ -524,6 +524,7 @@
   },
   "psd": {
     "background": "배경",
+    "color": "Color",
     "cleanup": "정리",
     "outline": "윤곽선",
     "panel": "Panel",
@@ -661,7 +662,20 @@
     "batchReport": "Batch report",
     "batchReportPages": "Pages passed {{passed}} of {{total}}",
     "batchReportExcluded": "Left out: amber {{amber}} · red {{red}} · unpaired {{unpaired}} · unaligned {{unaligned}} · already passed {{passed}}",
-    "batchUndo": "Undo batch"
+    "batchUndo": "Undo batch",
+    "colorIntensity": "Color intensity",
+    "colorKeepLines": "Keep lines and halftone",
+    "colorKeepLinesHint": "Only the reference's hue and saturation pass; the work page's lines and halftone keep their luminosity. Without keeping them, the reference's pixels pass as they are.",
+    "colorPreviewHint": "The preview above shows the color over the work background. Once passed, it stays as a non-destructive layer over the background and under the texts; the project holds only its settings and the color is generated from the linked reference when drawn and exported, with a purgable cache.",
+    "colorVisible": "Color visible",
+    "colorVisibleHint": "Shows or hides the color already passed, without removing it.",
+    "colorRemove": "Remove color",
+    "colorRemoveHint": "Removes this page's passed color; the work background is untouched.",
+    "colorHidden": "hidden",
+    "reportColor": "Color {{intensity}}%",
+    "reportColorAsIs": "pixels as they are",
+    "batchColorHint": "The batch also passes color at {{intensity}}%, first, with the texts above it; a page whose texts already passed takes only the color.",
+    "batchReportColor": "Color on {{count}} pages"
   },
   "reasoning": {
     "high": "높음",

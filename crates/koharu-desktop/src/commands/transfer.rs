@@ -1,8 +1,11 @@
-//! Passing a reference page's texts onto its paired work page, in the
-//! mode each block was given: editable text, the reference's own
-//! lettering as pixels, both, or not at all. The whole page passes as
+//! Passing a reference page onto its paired work page: its colour,
+//! its texts in the mode each block was given (editable text, the
+//! reference's own lettering as pixels, both, or not at all), or
+//! colour first and the texts above it. The whole page passes as
 //! one edit, so one undo takes it back and the work background is
-//! never touched. A locked block is never written, and a translation
+//! never touched: colour is settings in the reference, generated
+//! over the background and under every layer when the page is drawn
+//! or exported. A locked block is never written, and a translation
 //! that differs from the reference's is kept unless the choice says
 //! to use the reference's.
 
@@ -19,7 +22,7 @@ use image::{
 use koharu_scene::{
     Attributes, Blend, Block, Bounds, CharStyle, Content, Edit, Frame, Hash, Image, Layer, LayerId,
     Mask, NewLayer, Op, PageId, Project, Projection, Raster, Ref, Reference, ReferenceAlignment,
-    ReferenceTransfer, RichText, Role, Span, Text, TextStyle, Transform, Uuid,
+    ReferenceColor, ReferenceTransfer, RichText, Role, Span, Text, TextStyle, Transform, Uuid,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -93,6 +96,34 @@ pub struct TransferChoice {
     pub patch_name: String,
 }
 
+/// Colour as it passes: how strong, and whether the work page's
+/// lines and halftone keep their luminosity under it.
+#[derive(Clone, Copy, Debug, Deserialize, Type)]
+pub struct ColorChoice {
+    pub intensity: f64,
+    pub keep_lines: bool,
+}
+
+impl ColorChoice {
+    fn check(self) -> anyhow::Result<Self> {
+        ensure!(
+            self.intensity.is_finite() && (0.0..=1.0).contains(&self.intensity),
+            "a colour intensity isn't between 0 and 1"
+        );
+        Ok(self)
+    }
+
+    fn entry(self, page: PageId, reference: &str) -> ReferenceColor {
+        ReferenceColor {
+            page,
+            reference: reference.to_owned(),
+            intensity: self.intensity,
+            keep_lines: self.keep_lines,
+            visible: true,
+        }
+    }
+}
+
 /// What a page's transfer did, for its report.
 #[derive(Clone, Debug, Default, Serialize, Type)]
 pub struct TransferReport {
@@ -110,12 +141,18 @@ pub struct TransferReport {
     pub sharpness_warning: bool,
     /// Pixel blocks whose lettering sat over art or a gradient.
     pub background_warnings: u32,
+    /// That colour passed onto the page, under its texts.
+    pub color: bool,
+    pub color_intensity: f64,
+    pub color_keep_lines: bool,
 }
 
-/// Passes reference page `index`'s chosen texts onto work `page`,
-/// which must pair with it under a confirmed alignment. Nothing
-/// passes without one, and a page where every block is skipped,
-/// locked, or kept leaves the project as it was.
+/// Passes reference page `index` onto work `page`, which must pair
+/// with it under a confirmed alignment: its colour when `color`
+/// says so, its chosen texts, or colour first and texts above it in
+/// the same undo step. Nothing passes without an alignment, and a
+/// page where every block is skipped, locked, or kept and no colour
+/// passes leaves the project as it was.
 #[tauri::command]
 #[specta::specta]
 pub async fn transfer_reference_texts(
@@ -123,6 +160,7 @@ pub async fn transfer_reference_texts(
     page: PageId,
     index: usize,
     choices: Vec<TransferChoice>,
+    color: Option<ColorChoice>,
 ) -> Result<TransferReport> {
     let app = Arc::clone(&app);
     Ok(tokio::task::spawn_blocking(move || {
@@ -141,23 +179,14 @@ pub async fn transfer_reference_texts(
             .clone();
         let image = reference_image(&app, index)?;
         let session = app.session()?;
-        let (project, page_number) = {
-            let session = session.lock();
-            let project = session.project();
-            let number = project
-                .pages()
-                .position(|candidate| candidate.id == page)
-                .context("the page is gone")?
-                + 1;
-            (project, number)
-        };
+        let project = session.lock().project();
         let (edit, report) = build_transfer(
             &project,
             page,
-            page_number,
             &alignment,
             &name,
             &choices,
+            color.map(ColorChoice::check).transpose()?,
             &image,
         )?;
         if let Some(edit) = edit {
@@ -211,21 +240,25 @@ pub struct BatchTransferReport {
     pub patch_bytes: u64,
     pub sharpness_warning: bool,
     pub background_warnings: u32,
+    /// Pages colour passed onto, under their texts where both went.
+    pub color_pages: u32,
 }
 
 /// Passes the batch's pages in project order as one edit, so one undo
 /// takes the whole batch back and a failure anywhere applies nothing.
 /// Green pages (confidence at least 95) pass; amber (80–94) only when
 /// `include_amber` says they were reviewed; red, unpaired, unaligned,
-/// and already-passed pages are refused, whatever was asked. Locked
-/// blocks are never written and a differing translation is kept, as
-/// page by page.
+/// and already-passed pages are refused, whatever was asked. Colour
+/// passes with the texts, or alone where a page's choices are empty
+/// because its texts already passed. Locked blocks are never
+/// written and a differing translation is kept, as page by page.
 #[tauri::command]
 #[specta::specta]
 pub async fn transfer_reference_batch(
     app: State<'_, Arc<App>>,
     pages: Vec<BatchPageChoice>,
     include_amber: bool,
+    color: Option<ColorChoice>,
 ) -> Result<BatchTransferReport> {
     let app = Arc::clone(&app);
     Ok(tokio::task::spawn_blocking(move || {
@@ -241,9 +274,15 @@ pub async fn transfer_reference_batch(
             let session = session.lock();
             session.project()
         };
-        let (edit, report) = build_batch(&project, &reference, &pages, include_amber, |index| {
-            reference_image(&app, index)
-        })?;
+        let color = color.map(ColorChoice::check).transpose()?;
+        let (edit, report) = build_batch(
+            &project,
+            &reference,
+            &pages,
+            include_amber,
+            color,
+            |index| reference_image(&app, index),
+        )?;
         if let Some(edit) = edit {
             app.edit(edit)?;
         }
@@ -264,11 +303,15 @@ enum BatchState {
 }
 
 /// A work page's batch state, with its paired reference page's name
-/// and confirmed alignment where it has them.
+/// and confirmed alignment where it has them. A page has passed
+/// when everything the batch would pass already has: its texts,
+/// its colour, or both.
 fn batch_state(
     reference: &Reference,
     position: usize,
     page: PageId,
+    want_texts: bool,
+    want_color: bool,
 ) -> (BatchState, Option<(String, ReferenceAlignment)>) {
     let index = position as i64 + i64::from(reference.offset);
     let Some(name) = usize::try_from(index)
@@ -277,11 +320,14 @@ fn batch_state(
     else {
         return (BatchState::Unpaired, None);
     };
-    if reference
+    let texts_passed = reference
         .transfers
         .iter()
-        .any(|transfer| transfer.page == page && &transfer.reference == name)
-    {
+        .any(|transfer| transfer.page == page && &transfer.reference == name);
+    let color_passed = reference.colors.iter().any(|color| {
+        color.page == page && color.reference.as_str() == name.as_str() && color.visible
+    });
+    if (!want_texts || texts_passed) && (!want_color || color_passed) {
         return (BatchState::Passed, None);
     }
     let Some(alignment) = reference
@@ -310,8 +356,13 @@ fn build_batch(
     reference: &Reference,
     requested: &[BatchPageChoice],
     include_amber: bool,
+    color: Option<ColorChoice>,
     image: impl Fn(usize) -> anyhow::Result<DynamicImage>,
 ) -> anyhow::Result<(Option<Edit>, BatchTransferReport)> {
+    // Colour alone asks no texts of any page; with texts, a page
+    // whose choices are empty is one whose texts already passed.
+    let want_texts = color.is_none() || requested.iter().any(|page| !page.choices.is_empty());
+    let want_color = color.is_some();
     let positions: HashMap<PageId, usize> = project
         .pages()
         .enumerate()
@@ -319,7 +370,15 @@ fn build_batch(
         .collect();
     let mut report = BatchTransferReport::default();
     for page in project.pages() {
-        match batch_state(reference, positions[&page.id], page.id).0 {
+        match batch_state(
+            reference,
+            positions[&page.id],
+            page.id,
+            want_texts,
+            want_color,
+        )
+        .0
+        {
             BatchState::Green => report.green += 1,
             BatchState::Amber => report.amber += 1,
             BatchState::Red => report.red += 1,
@@ -337,7 +396,7 @@ fn build_batch(
             position as i64 + i64::from(reference.offset) == held.index as i64,
             "the page doesn't pair with that reference page"
         );
-        match batch_state(reference, position, held.page).0 {
+        match batch_state(reference, position, held.page, want_texts, want_color).0 {
             BatchState::Green => {}
             BatchState::Amber if include_amber => {}
             BatchState::Amber => {
@@ -354,11 +413,12 @@ fn build_batch(
     ordered.sort_by_key(|held| positions[&held.page]);
     let mut ops: Vec<Op> = Vec::new();
     let mut passed: Vec<ReferenceTransfer> = Vec::new();
+    let mut colored: Vec<ReferenceColor> = Vec::new();
     for held in ordered {
         let position = positions[&held.page];
-        let (_, paired) = batch_state(reference, position, held.page);
+        let (_, paired) = batch_state(reference, position, held.page, want_texts, want_color);
         let (name, alignment) = paired.context("confirm the alignment before passing texts")?;
-        let (page_ops, page_report) = build_page_ops(
+        let (page_ops, mut page_report) = build_page_ops(
             project,
             held.page,
             &alignment,
@@ -377,20 +437,29 @@ fn build_batch(
         report.patch_bytes += page_report.patch_bytes;
         report.sharpness_warning |= page_report.sharpness_warning;
         report.background_warnings += page_report.background_warnings;
-        if page_report.editable + page_report.pixels + page_report.both > 0 {
+        if let Some(color) = color {
+            page_report.color = true;
+            page_report.color_intensity = color.intensity;
+            page_report.color_keep_lines = color.keep_lines;
+            report.color_pages += 1;
+            colored.push(color.entry(held.page, name.as_str()));
+        }
+        if page_report.editable + page_report.pixels + page_report.both > 0 || page_report.color {
             report.passed_pages += 1;
-            passed.push(ReferenceTransfer {
-                page: held.page,
-                reference: name.clone(),
-                confidence: page_report.confidence,
-                editable: page_report.editable,
-                pixels: page_report.pixels,
-                both: page_report.both,
-                skipped: page_report.skipped,
-                locked: page_report.locked,
-                conflicts_kept: page_report.conflicts_kept,
-                patch_bytes: page_report.patch_bytes,
-            });
+            if page_report.editable + page_report.pixels + page_report.both > 0 {
+                passed.push(ReferenceTransfer {
+                    page: held.page,
+                    reference: name.clone(),
+                    confidence: page_report.confidence,
+                    editable: page_report.editable,
+                    pixels: page_report.pixels,
+                    both: page_report.both,
+                    skipped: page_report.skipped,
+                    locked: page_report.locked,
+                    conflicts_kept: page_report.conflicts_kept,
+                    patch_bytes: page_report.patch_bytes,
+                });
+            }
             ops.extend(page_ops);
         }
         report.pages.push(BatchPageReport {
@@ -399,7 +468,7 @@ fn build_batch(
             report: page_report,
         });
     }
-    if passed.is_empty() {
+    if passed.is_empty() && colored.is_empty() {
         return Ok((None, report));
     }
     // The stage is on once texts pass, and every passed page's report
@@ -414,6 +483,10 @@ fn build_batch(
         .transfers
         .retain(|transfer| !passed.iter().any(|held| held.page == transfer.page));
     reference.transfers.extend(passed);
+    reference
+        .colors
+        .retain(|held| !colored.iter().any(|color| color.page == held.page));
+    reference.colors.extend(colored);
     ops.push(Op::UpdateMeta {
         patch: json!({ "reference": serde_json::to_value(&reference)? }),
     });
@@ -439,15 +512,25 @@ struct Target {
 fn build_transfer(
     project: &Project,
     page_id: PageId,
-    page_number: usize,
     alignment: &ReferenceAlignment,
     reference_name: &str,
     choices: &[TransferChoice],
+    color: Option<ColorChoice>,
     image: &DynamicImage,
 ) -> anyhow::Result<(Option<Edit>, TransferReport)> {
-    let (mut ops, report) =
+    let page_number = project
+        .pages()
+        .position(|candidate| candidate.id == page_id)
+        .context("the page is gone")?
+        + 1;
+    let (mut ops, mut report) =
         build_page_ops(project, page_id, alignment, reference_name, choices, image)?;
-    if report.editable + report.pixels + report.both == 0 {
+    if let Some(color) = color {
+        report.color = true;
+        report.color_intensity = color.intensity;
+        report.color_keep_lines = color.keep_lines;
+    }
+    if report.editable + report.pixels + report.both == 0 && !report.color {
         return Ok((None, report));
     }
     // The stage is on once texts pass, and the page's report is kept
@@ -458,21 +541,27 @@ fn build_transfer(
         .clone()
         .context("the project has no reference")?;
     reference.enabled = true;
-    reference
-        .transfers
-        .retain(|transfer| transfer.page != page_id);
-    reference.transfers.push(ReferenceTransfer {
-        page: page_id,
-        reference: reference_name.to_owned(),
-        confidence: report.confidence,
-        editable: report.editable,
-        pixels: report.pixels,
-        both: report.both,
-        skipped: report.skipped,
-        locked: report.locked,
-        conflicts_kept: report.conflicts_kept,
-        patch_bytes: report.patch_bytes,
-    });
+    if let Some(color) = color {
+        reference.colors.retain(|held| held.page != page_id);
+        reference.colors.push(color.entry(page_id, reference_name));
+    }
+    if report.editable + report.pixels + report.both > 0 {
+        reference
+            .transfers
+            .retain(|transfer| transfer.page != page_id);
+        reference.transfers.push(ReferenceTransfer {
+            page: page_id,
+            reference: reference_name.to_owned(),
+            confidence: report.confidence,
+            editable: report.editable,
+            pixels: report.pixels,
+            both: report.both,
+            skipped: report.skipped,
+            locked: report.locked,
+            conflicts_kept: report.conflicts_kept,
+            patch_bytes: report.patch_bytes,
+        });
+    }
     ops.push(Op::UpdateMeta {
         patch: json!({ "reference": serde_json::to_value(&reference)? }),
     });
@@ -1047,7 +1136,7 @@ fn extract_patch(
 }
 
 /// Bilinear RGBA at fractional crop coordinates, premultiplied.
-fn sample_premultiplied(crop: &RgbaImage, x: f64, y: f64) -> [u8; 4] {
+pub(crate) fn sample_premultiplied(crop: &RgbaImage, x: f64, y: f64) -> [u8; 4] {
     if x < -1.0 || y < -1.0 || x > f64::from(crop.width()) || y > f64::from(crop.height()) {
         return [0, 0, 0, 0];
     }
@@ -1273,6 +1362,7 @@ mod tests {
                     enabled: false,
                     alignments: vec![],
                     transfers: vec![],
+                    colors: vec![],
                 }),
                 ..Meta::default()
             },
@@ -1356,8 +1446,19 @@ mod tests {
                 ConflictChoice::KeepMine,
             ),
         ];
-        let (edit, report) =
-            build_transfer(&project, page, 1, &alignment, "001", &choices, &lettered()).unwrap();
+        let (edit, report) = build_transfer(
+            &project,
+            page,
+            &alignment,
+            "001",
+            &choices,
+            Some(ColorChoice {
+                intensity: 0.8,
+                keep_lines: true,
+            }),
+            &lettered(),
+        )
+        .unwrap();
         assert_eq!(report.conflicts_kept, 1);
         assert_eq!(report.locked, 1);
         assert_eq!(report.skipped, 1);
@@ -1365,6 +1466,8 @@ mod tests {
         assert_eq!(report.editable, 1);
         assert_eq!(report.created, 1);
         assert!(report.patch_bytes > 0);
+        assert!(report.color && report.color_keep_lines);
+        assert_eq!(report.color_intensity, 0.8);
         session.apply(edit.unwrap()).unwrap();
         let project = session.project();
         let texts: Vec<String> = project
@@ -1391,6 +1494,9 @@ mod tests {
         let reference = project.meta().reference.clone().unwrap();
         assert!(reference.enabled);
         assert_eq!(reference.transfers.len(), 1);
+        assert_eq!(reference.colors.len(), 1);
+        assert_eq!(reference.colors[0].intensity, 0.8);
+        assert!(reference.colors[0].keep_lines && reference.colors[0].visible);
         // One undo takes the whole page's transfer back.
         session.undo().unwrap();
         let project = session.project();
@@ -1443,6 +1549,7 @@ mod tests {
                 alignment(pages[2], "003", 60.0),
             ],
             transfers: vec![],
+            colors: vec![],
         };
         session
             .apply(Edit {
@@ -1472,6 +1579,7 @@ mod tests {
                     &reference,
                     &[held(page, index, "No")],
                     false,
+                    None,
                     |_| { Ok(lettered()) }
                 )
                 .is_err()
@@ -1483,6 +1591,10 @@ mod tests {
             &reference,
             &[held(pages[1], 1, "Ámbar"), held(pages[0], 0, "Verde")],
             true,
+            Some(ColorChoice {
+                intensity: 1.0,
+                keep_lines: true,
+            }),
             |_| Ok(lettered()),
         )
         .unwrap();
@@ -1498,6 +1610,7 @@ mod tests {
         );
         assert_eq!(report.passed_pages, 2);
         assert_eq!(report.editable, 2);
+        assert_eq!(report.color_pages, 2);
         assert_eq!(
             report
                 .pages
@@ -1511,6 +1624,7 @@ mod tests {
         let reference = project.meta().reference.clone().unwrap();
         assert!(reference.enabled);
         assert_eq!(reference.transfers.len(), 2);
+        assert_eq!(reference.colors.len(), 2);
         // A page that already passed is refused by a later batch, so
         // its review state is never reset by running the batch again.
         assert!(
@@ -1519,11 +1633,32 @@ mod tests {
                 &reference,
                 &[held(pages[0], 0, "Otra")],
                 true,
+                None,
                 |_| { Ok(lettered()) }
             )
             .is_err()
         );
-        // One undo takes the whole batch back.
+        // Colour alone on a page whose texts and colour already
+        // passed is refused too.
+        assert!(
+            build_batch(
+                &project,
+                &reference,
+                &[BatchPageChoice {
+                    page: pages[0],
+                    index: 0,
+                    choices: vec![],
+                }],
+                true,
+                Some(ColorChoice {
+                    intensity: 0.5,
+                    keep_lines: false,
+                }),
+                |_| { Ok(lettered()) }
+            )
+            .is_err()
+        );
+        // One undo takes the whole batch back, colour included.
         session.undo().unwrap();
         let project = session.project();
         assert_eq!(project.blocks(pages[0]).unwrap().len(), 0);
@@ -1535,6 +1670,81 @@ mod tests {
                 .clone()
                 .unwrap()
                 .transfers
+                .is_empty()
+        );
+        assert!(project.meta().reference.clone().unwrap().colors.is_empty());
+        drop(session);
+        let _ = fs_err::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn color_alone_passes_without_marking_texts_passed() {
+        let folder =
+            std::env::temp_dir().join(format!("comiceditor-color-test-{}", Uuid::now_v7()));
+        fs_err::create_dir_all(&folder).unwrap();
+        let mut session = Session::create(
+            folder.join("work.khr"),
+            Meta {
+                reference: Some(Reference {
+                    source: "/official".to_owned(),
+                    fingerprint: "1:1:1".to_owned(),
+                    pages: vec!["001".to_owned()],
+                    offset: 0,
+                    enabled: false,
+                    alignments: vec![],
+                    transfers: vec![],
+                    colors: vec![],
+                }),
+                ..Meta::default()
+            },
+        )
+        .unwrap();
+        session
+            .apply(
+                serde_json::from_value(json!({
+                    "label": "test",
+                    "ops": [{ "op": "add_page", "id": "$page", "index": 0,
+                              "size": { "width": 200, "height": 300 } }]
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+        let project = session.project();
+        let page = project.pages().next().unwrap().id;
+        let alignment = ReferenceAlignment {
+            page,
+            reference: "001".to_owned(),
+            corners: [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+            confidence: 97.0,
+        };
+        let (edit, report) = build_transfer(
+            &project,
+            page,
+            &alignment,
+            "001",
+            &[],
+            Some(ColorChoice {
+                intensity: 0.6,
+                keep_lines: false,
+            }),
+            &lettered(),
+        )
+        .unwrap();
+        assert!(report.color && !report.color_keep_lines);
+        session.apply(edit.unwrap()).unwrap();
+        let reference = session.project().meta().reference.clone().unwrap();
+        assert_eq!(reference.colors.len(), 1);
+        assert!(reference.transfers.is_empty());
+        assert!(reference.enabled);
+        session.undo().unwrap();
+        assert!(
+            session
+                .project()
+                .meta()
+                .reference
+                .clone()
+                .unwrap()
+                .colors
                 .is_empty()
         );
         drop(session);

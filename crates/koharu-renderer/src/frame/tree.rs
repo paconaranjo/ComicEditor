@@ -56,6 +56,9 @@ pub(crate) struct Node {
     /// page's background, the first node at the top, and a block's
     /// translation, among the block's children.
     pub layer: Option<LayerId>,
+    /// That this is generated colour over the background, drawing no
+    /// layer of the scene.
+    pub color: bool,
     pub visible: bool,
     pub opacity: f32,
     pub blend: Blend,
@@ -80,6 +83,7 @@ impl Node {
     ) -> Self {
         Self {
             layer,
+            color: false,
             visible,
             opacity: 1.0,
             blend: Blend::Normal,

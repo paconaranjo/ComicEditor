@@ -20,6 +20,7 @@ import { formatError } from '@/lib/errors'
 import { send, showError, useProject } from '@/lib/queries'
 import {
   type Corners,
+  type PassMode,
   IDENTITY_CORNERS,
   confidenceLevel,
   cornersMatrix,
@@ -63,6 +64,9 @@ export function ReferencePanel() {
     confidence: number | null
   } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [passMode, setPassMode] = useState<PassMode>('texts')
+  const [colorIntensity, setColorIntensity] = useState(1)
+  const [colorKeepLines, setColorKeepLines] = useState(true)
   const [images, setImages] = useState<{ work: string; reference: string; aspect: number } | null>(
     null,
   )
@@ -88,6 +92,19 @@ export function ReferencePanel() {
   const corners = active?.corners ?? IDENTITY_CORNERS
   const confidence = active?.confidence ?? null
   const confirmed = Boolean(stored) && !proposal
+  const storedColor = reference?.colors?.find(
+    (color) => color.page === page?.id && color.reference === row?.reference,
+  )
+
+  // The colour controls start from what the selected page already
+  // holds, so adjusting and passing again starts where it stands.
+  useEffect(() => {
+    if (storedColor) {
+      setColorIntensity(storedColor.intensity)
+      setColorKeepLines(storedColor.keep_lines ?? true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storedColor?.page, storedColor?.reference])
 
   // The blink judges the drawing: the reference page comes and goes
   // over the work page every 0.6 s. Balloons change because the
@@ -157,6 +174,7 @@ export function ReferencePanel() {
       enabled: false,
       alignments: [],
       transfers: [],
+      colors: [],
     }
     setProposal(null)
     setSelected(0)
@@ -186,7 +204,13 @@ export function ReferencePanel() {
     // A new pairing makes every stored alignment stale.
     setProposal(null)
     setBadges([])
-    send(setReference, { ...reference, offset: offset + by, alignments: [], transfers: [] })
+    send(setReference, {
+      ...reference,
+      offset: offset + by,
+      alignments: [],
+      transfers: [],
+      colors: [],
+    })
   }
   const remove = () => {
     send(setReference, null)
@@ -239,8 +263,21 @@ export function ReferencePanel() {
     ) as Corners
     setProposal({ page: page.id, corners: next, confidence })
   }
-  const referenceOpacity =
-    view === 'work' ? 0 : view === 'reference' ? 1 : view === 'blink' ? (blinkOn ? 1 : 0) : opacity
+  // In colour modes the frame previews the colour itself: the
+  // reference warped by the corners, blended as it will pass over
+  // the work background, at the chosen intensity.
+  const colorPreview = passMode !== 'texts'
+  const referenceOpacity = colorPreview
+    ? colorIntensity
+    : view === 'work'
+      ? 0
+      : view === 'reference'
+        ? 1
+        : view === 'blink'
+          ? blinkOn
+            ? 1
+            : 0
+          : opacity
 
   return (
     <div className='grid min-h-0 gap-2 overflow-y-auto p-3'>
@@ -346,7 +383,14 @@ export function ReferencePanel() {
         })}
       </ol>
 
-      <ReferenceBatch pages={pages} reference={reference} history={project?.history} />
+      <ReferenceBatch
+        pages={pages}
+        reference={reference}
+        history={project?.history}
+        passMode={passMode}
+        colorIntensity={colorIntensity}
+        colorKeepLines={colorKeepLines}
+      />
       {row?.reference && page ? (
         <section aria-label={t('reference.align')} className='grid gap-1.5'>
           <div className='flex flex-wrap items-center gap-1'>
@@ -400,6 +444,7 @@ export function ReferencePanel() {
                   className='absolute inset-0 h-full w-full origin-top-left'
                   style={{
                     opacity: referenceOpacity,
+                    mixBlendMode: colorPreview && colorKeepLines ? 'color' : 'normal',
                     transform: cornersMatrix(corners, frameSize.width, frameSize.height),
                   }}
                 />
@@ -500,6 +545,32 @@ export function ReferencePanel() {
           stored={reference.transfers?.find(
             (transfer) => transfer.page === page.id && transfer.reference === row.reference,
           )}
+          storedColor={storedColor}
+          passMode={passMode}
+          onPassMode={setPassMode}
+          colorIntensity={colorIntensity}
+          onColorIntensity={setColorIntensity}
+          colorKeepLines={colorKeepLines}
+          onColorKeepLines={setColorKeepLines}
+          onToggleColor={() =>
+            storedColor &&
+            send(setReference, {
+              ...reference,
+              colors: (reference.colors ?? []).map((color) =>
+                color.page === page.id && color.reference === row.reference
+                  ? { ...color, visible: !(color.visible ?? true) }
+                  : color,
+              ),
+            })
+          }
+          onRemoveColor={() =>
+            send(setReference, {
+              ...reference,
+              colors: (reference.colors ?? []).filter(
+                (color) => !(color.page === page.id && color.reference === row.reference),
+              ),
+            })
+          }
           history={project?.history}
           onToggleStage={() =>
             send(setReference, { ...reference, enabled: !(reference.enabled ?? false) })

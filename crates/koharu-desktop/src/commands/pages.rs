@@ -6,7 +6,7 @@ use anyhow::{Context as _, anyhow, ensure};
 use koharu_scene::{LayerId, PageId, Rect};
 use tauri::State;
 
-use super::{Bytes, Result};
+use super::{Bytes, Result, reference::color_for};
 use crate::{
     app::{App, FacingPage},
     events,
@@ -33,7 +33,13 @@ pub async fn get_page_thumbnail(app: State<'_, Arc<App>>, page: PageId) -> Resul
 /// panel alike. Drawn on the caller's blocking thread.
 pub(crate) fn thumbnail(app: &App, page: PageId) -> anyhow::Result<Vec<u8>> {
     let session = app.session()?;
-    let frame = app.renderer.passing().render(&session.lock(), page)?;
+    let frame = {
+        let session = session.lock();
+        let color = color_for(&session.project(), page).unwrap_or_default();
+        app.renderer
+            .passing()
+            .render_with_color(&session, page, color)?
+    };
     let area = frame.area();
     ensure!(!area.is_zero_area(), "the page is empty");
     // A page wider than `WEBP_WIDEST` at `HEIGHT` shrinks to fit it, as
@@ -67,7 +73,13 @@ pub async fn get_page_preview(app: State<'_, Arc<App>>, page: PageId) -> Result<
     let app = Arc::clone(&app);
     Ok(tokio::task::spawn_blocking(move || {
         let session = app.session()?;
-        let frame = app.renderer.passing().render(&session.lock(), page)?;
+        let frame = {
+            let session = session.lock();
+            let color = color_for(&session.project(), page).unwrap_or_default();
+            app.renderer
+                .passing()
+                .render_with_color(&session, page, color)?
+        };
         let area = frame.area();
         ensure!(!area.is_zero_area(), "the page is empty");
         let height = area.height().min(f64::from(PREVIEW_HEIGHT));

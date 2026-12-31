@@ -15,7 +15,7 @@ pub(crate) mod pages;
 mod preferences;
 mod processing;
 mod project;
-mod reference;
+pub(crate) mod reference;
 mod scene;
 pub(crate) mod servers;
 mod transfer;

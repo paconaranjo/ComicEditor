@@ -12,11 +12,15 @@ use std::{
 };
 
 use anyhow::{Context as _, ensure};
-use image::{DynamicImage, GrayImage};
+use image::{
+    DynamicImage, ExtendedColorType, GrayImage, ImageEncoder as _, RgbaImage,
+    codecs::png::PngEncoder,
+};
 use koharu_pipeline::{Event, Outcome, Request, Stage, Target};
+use koharu_renderer::ColorLayer;
 use koharu_scene::{
-    Content, Edit, Hash, Layer, Meta, Op, PageId, Project, Ref, Reference, Role, Session, Text,
-    Uuid,
+    Blend, Content, Edit, Hash, Layer, Meta, Op, PageId, Project, Projection, Ref, Reference, Role,
+    Session, Text, Uuid,
 };
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -26,7 +30,7 @@ use tauri::State;
 use super::{
     Bytes, Result,
     import::{Budget, MAX_IMAGE_BYTES, check_image, is_project, raster, read_limited, reader},
-    transfer::background_drag,
+    transfer::{background_drag, sample_premultiplied},
 };
 use crate::{app::App, profile};
 
@@ -125,8 +129,16 @@ pub(crate) fn linked_reference(app: &App) -> anyhow::Result<Reference> {
 /// edition the user linked. A project reference is opened read only
 /// and its page's background is what shows.
 pub(crate) fn reference_image(app: &App, index: usize) -> anyhow::Result<DynamicImage> {
-    let source = linked_reference(app)?.source;
-    let path = Path::new(&source);
+    reference_image_of(&linked_reference(app)?, index)
+}
+
+/// `reference`'s page `index`, decoded, as `reference_image` reads
+/// the open project's.
+pub(crate) fn reference_image_of(
+    reference: &Reference,
+    index: usize,
+) -> anyhow::Result<DynamicImage> {
+    let path = Path::new(&reference.source);
     if is_project(path) {
         let session = Session::open_read_only(path, Meta::default())?;
         return project_page_image(&session, index);
@@ -178,6 +190,199 @@ fn reference_bytes(path: &Path, index: usize) -> anyhow::Result<Vec<u8>> {
             .with_context(|| format!("the reference has no page {}", index + 1))?
             .1)
     }
+}
+
+/// The most the generated colour cache holds before its oldest
+/// pages are purged. It lives in the OS cache folder, outside every
+/// project: deleting it only makes the next draw generate again.
+const COLOR_CACHE_BYTES: u64 = 512 * 1024 * 1024;
+
+/// The colour passed onto `page`, generated from the linked
+/// reference by the pair's confirmed alignment, or `None` when the
+/// page holds none, it is hidden, or its pairing or alignment no
+/// longer matches what passed. The project stores only the
+/// settings; the warped page is cached outside it, purged past
+/// `COLOR_CACHE_BYTES`, and regenerated whenever the cache is gone.
+/// Keeping the work page's lines is the Color blend — the
+/// reference's hue and saturation over the work page's luminosity —
+/// and not keeping them is the reference's pixels as they are, both
+/// at the passed intensity. Fails when the reference can't be read,
+/// so an export never silently drops the colour; a draw that can
+/// carry on without it says so itself.
+pub(crate) fn color_for(project: &Project, page: PageId) -> anyhow::Result<Option<ColorLayer>> {
+    let Some(reference) = &project.meta().reference else {
+        return Ok(None);
+    };
+    let Some(color) = reference
+        .colors
+        .iter()
+        .find(|color| color.page == page && color.visible)
+    else {
+        return Ok(None);
+    };
+    let position = project
+        .pages()
+        .position(|candidate| candidate.id == page)
+        .context("the page is gone")?;
+    let index = position as i64 + i64::from(reference.offset);
+    let Some((index, name)) = usize::try_from(index)
+        .ok()
+        .and_then(|index| reference.pages.get(index).map(|name| (index, name)))
+    else {
+        return Ok(None);
+    };
+    if name.as_str() != color.reference.as_str() {
+        return Ok(None);
+    }
+    let Some(alignment) = reference
+        .alignments
+        .iter()
+        .find(|alignment| alignment.page == page && &alignment.reference == name)
+    else {
+        return Ok(None);
+    };
+    let view = project.page(page)?;
+    let image = cached_color(reference, index, alignment.corners, view.size)?;
+    Ok(Some(ColorLayer {
+        image,
+        blend: if color.keep_lines {
+            Blend::Color
+        } else {
+            Blend::Normal
+        },
+        opacity: color.intensity.clamp(0.0, 1.0) as f32,
+    }))
+}
+
+/// The reference page warped onto a work page of `size`, from the
+/// purgable cache when it holds it and generated into it when not.
+/// The cache key names the source, its fingerprint, the page, the
+/// alignment, and the work size, so a moved or changed reference, a
+/// new alignment, or a resized page generates afresh.
+fn cached_color(
+    reference: &Reference,
+    index: usize,
+    corners: [[f64; 2]; 4],
+    size: koharu_scene::Size,
+) -> anyhow::Result<RgbaImage> {
+    let key = Hash::of(
+        format!(
+            "{}\0{}\0{index}\0{corners:?}\0{}x{}",
+            reference.source, reference.fingerprint, size.width, size.height
+        )
+        .as_bytes(),
+    );
+    let dir = dirs::cache_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("ComicEditor")
+        .join("reference-color");
+    let file = dir.join(format!("{key}.png"));
+    if let Ok(bytes) = fs_err::read(file.as_path())
+        && let Ok(image) = image::load_from_memory(&bytes)
+        && image.width() == size.width
+        && image.height() == size.height
+    {
+        return Ok(image.to_rgba8());
+    }
+    let source = reference_image_of(reference, index).with_context(|| {
+        format!(
+            "the reference at {} can't be read for its colour",
+            reference.source
+        )
+    })?;
+    let image = warp_color(&source, corners, size)?;
+    // Best effort: a cache that can't be written still draws.
+    if fs_err::create_dir_all(dir.as_path()).is_ok() {
+        let mut png = Vec::new();
+        if PngEncoder::new(std::io::Cursor::new(&mut png))
+            .write_image(
+                image.as_raw(),
+                image.width(),
+                image.height(),
+                ExtendedColorType::Rgba8,
+            )
+            .is_ok()
+        {
+            let temporary = dir.join(format!("{key}.{}.tmp", Uuid::now_v7()));
+            if fs_err::write(temporary.as_path(), png.as_slice()).is_ok()
+                && fs_err::rename(temporary.as_path(), file.as_path()).is_err()
+            {
+                let _ = fs_err::remove_file(temporary.as_path());
+            }
+            purge_color_cache(&dir, &file);
+        }
+    }
+    Ok(image)
+}
+
+/// Deletes the cache's oldest pages past its size, keeping `held`.
+fn purge_color_cache(dir: &Path, held: &Path) {
+    let Ok(entries) = fs_err::read_dir(dir) else {
+        return;
+    };
+    let mut files = entries
+        .flatten()
+        .filter_map(|entry| {
+            let meta = entry.metadata().ok()?;
+            if !meta.is_file() {
+                return None;
+            }
+            Some((
+                meta.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH),
+                meta.len(),
+                entry.path(),
+            ))
+        })
+        .collect::<Vec<_>>();
+    let mut total: u64 = files.iter().map(|(_, len, _)| *len).sum();
+    files.sort_unstable();
+    for (_, len, path) in files {
+        if total <= COLOR_CACHE_BYTES {
+            break;
+        }
+        if path != held && fs_err::remove_file(path.as_path()).is_ok() {
+            total = total.saturating_sub(len);
+        }
+    }
+}
+
+/// `source` warped by the confirmed `corners` onto a work page of
+/// `size`: each work pixel reads the reference through the
+/// alignment's inverse, premultiplied, and outside the reference
+/// page nothing lands.
+fn warp_color(
+    source: &DynamicImage,
+    corners: [[f64; 2]; 4],
+    size: koharu_scene::Size,
+) -> anyhow::Result<RgbaImage> {
+    ensure!(size.width > 0 && size.height > 0, "the page is empty");
+    let homography = Projection::rect_onto(
+        kurbo::Rect::new(0.0, 0.0, 1.0, 1.0),
+        corners
+            .map(|[x, y]| kurbo::Point::new(x * f64::from(size.width), y * f64::from(size.height))),
+    )
+    .context("the confirmed alignment can't place the reference")?;
+    let inverse = homography
+        .inverse()
+        .context("the confirmed alignment can't place the reference")?;
+    let rgba = source.to_rgba8();
+    let mut out = RgbaImage::new(size.width, size.height);
+    for y in 0..size.height {
+        for x in 0..size.width {
+            let Some(point) =
+                inverse.map(kurbo::Point::new(f64::from(x) + 0.5, f64::from(y) + 0.5))
+            else {
+                continue;
+            };
+            let sample = sample_premultiplied(
+                &rgba,
+                point.x * f64::from(rgba.width()) - 0.5,
+                point.y * f64::from(rgba.height()) - 0.5,
+            );
+            out.put_pixel(x, y, image::Rgba(sample));
+        }
+    }
+    Ok(out)
 }
 
 /// One text of a reference page, as transfer offers it: the lettering
@@ -653,9 +858,9 @@ fn propose(work_image: &DynamicImage, reference_image: &DynamicImage) -> Alignme
 
 #[cfg(test)]
 mod tests {
-    use image::{DynamicImage, GrayImage, Luma};
+    use image::{DynamicImage, GrayImage, Luma, Rgba, RgbaImage};
 
-    use super::propose;
+    use super::{propose, warp_color};
 
     /// A page-like drawing: panel frames and strokes, no lettering.
     fn page(width: u32, height: u32) -> DynamicImage {
@@ -710,5 +915,31 @@ mod tests {
         let blank = DynamicImage::ImageLuma8(GrayImage::from_pixel(200, 300, Luma([255])));
         let proposal = propose(&page(200, 300), &blank);
         assert!(proposal.confidence < 80.0, "{}", proposal.confidence);
+    }
+
+    #[test]
+    fn color_warps_by_the_confirmed_corners() {
+        let source =
+            DynamicImage::ImageRgba8(RgbaImage::from_pixel(20, 30, Rgba([200, 30, 30, 255])));
+        let size = koharu_scene::Size {
+            width: 20,
+            height: 30,
+        };
+        let held = warp_color(
+            &source,
+            [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+            size,
+        )
+        .unwrap();
+        assert_eq!(held.get_pixel(10, 15).0, [200, 30, 30, 255]);
+        // Shifted half a page right, the left half lands nothing.
+        let held = warp_color(
+            &source,
+            [[0.5, 0.0], [1.5, 0.0], [1.5, 1.0], [0.5, 1.0]],
+            size,
+        )
+        .unwrap();
+        assert_eq!(held.get_pixel(2, 15).0[3], 0);
+        assert_eq!(held.get_pixel(15, 15).0, [200, 30, 30, 255]);
     }
 }

@@ -221,6 +221,21 @@ impl Frame {
         })
     }
 
+    /// The generated colour over the background, when the render
+    /// was given one.
+    #[must_use]
+    pub fn color(&self) -> Option<Drawn<'_>> {
+        self.0
+            .nodes
+            .iter()
+            .find(|node| node.color)
+            .map(|node| Drawn {
+                frame: self,
+                node,
+                shown: node.visible,
+            })
+    }
+
     /// Block `block`'s translation, its one child drawing no layer.
     #[must_use]
     pub fn translation(&self, block: LayerId) -> Option<Drawn<'_>> {

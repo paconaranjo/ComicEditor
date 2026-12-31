@@ -40,7 +40,7 @@ use specta::Type;
 use tauri::{State, Window};
 use tauri_runtime_cef::CefRuntime;
 
-use super::{Result, import::PDF_SCALE};
+use super::{Result, import::PDF_SCALE, reference::color_for};
 use crate::app::App;
 
 /// What the pages go out as: a folder of images or of PSDs, a CBZ of
@@ -51,7 +51,7 @@ pub enum ExportFormat {
     Images(ImageFormat),
     /// With the names of the layers the scene names nothing, in the
     /// interface's language.
-    Psd(Labels),
+    Psd(Box<Labels>),
     Cbz(ImageFormat),
     Pdf,
 }
@@ -473,7 +473,12 @@ fn write(
         .map(|(index, &page)| (format!("{:0digits$}", index + 1), page));
     let passing = renderer.passing();
     let draw = |page| -> anyhow::Result<RgbaImage> {
-        let frame = passing.render(&session.lock(), page)?;
+        // Colour passed from the reference is generated here, at
+        // export, from the linked reference; a reference that can't
+        // be read fails the export rather than dropping it.
+        let session = session.lock();
+        let color = color_for(&session.project(), page)?;
+        let frame = passing.render_with_color(&session, page, color)?;
         Ok(frame.rasterize()?.image)
     };
     let join = |run: &Run| -> anyhow::Result<RgbaImage> {
@@ -527,11 +532,14 @@ fn write(
             let mut taken = HashSet::new();
             for (number, page) in pages {
                 let name = project.page(page)?.name.as_deref();
-                let psd = koharu_psd::export(&session.lock(), renderer, page, &labels);
-                file(
-                    page_file(&number, name, "psd", &mut taken),
-                    psd.map_err(Into::into),
-                )?;
+                let psd = {
+                    let session = session.lock();
+                    color_for(&session.project(), page).and_then(|color| {
+                        koharu_psd::export_with_color(&session, renderer, page, &labels, color)
+                            .map_err(anyhow::Error::from)
+                    })
+                };
+                file(page_file(&number, name, "psd", &mut taken), psd)?;
             }
         }
         ExportFormat::Cbz(format) => {
