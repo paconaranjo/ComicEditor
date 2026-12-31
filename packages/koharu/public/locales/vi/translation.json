@@ -551,7 +551,11 @@
     "pagesOne": "Single",
     "previous": "Trang trước",
     "read": "Đọc",
-    "rtl": "Từ phải sang trái"
+    "rtl": "Từ phải sang trái",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Reset zoom"
   },
   "reference": {
     "title": "Reference",

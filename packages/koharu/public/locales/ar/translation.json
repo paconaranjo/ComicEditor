@@ -551,7 +551,11 @@
     "pagesOne": "Single",
     "previous": "الصفحة السابقة",
     "read": "قراءة",
-    "rtl": "من اليمين إلى اليسار"
+    "rtl": "من اليمين إلى اليسار",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Reset zoom"
   },
   "reference": {
     "title": "Reference",

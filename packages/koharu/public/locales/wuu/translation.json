@@ -551,7 +551,11 @@
     "pagesOne": "Single",
     "previous": "上一页",
     "read": "看",
-    "rtl": "从右到左"
+    "rtl": "从右到左",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Reset zoom"
   },
   "reference": {
     "title": "Reference",

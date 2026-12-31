@@ -551,7 +551,11 @@
     "pagesOne": "Una",
     "previous": "Página anterior",
     "read": "Leer",
-    "rtl": "De derecha a izquierda"
+    "rtl": "De derecha a izquierda",
+    "zoom": "Zoom",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "zoomReset": "Restablecer zoom"
   },
   "reference": {
     "title": "Referencia",
