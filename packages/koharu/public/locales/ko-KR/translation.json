@@ -551,7 +551,11 @@
     "pagesOne": "Single",
     "previous": "이전 페이지",
     "read": "읽기",
-    "rtl": "오른쪽에서 왼쪽"
+    "rtl": "오른쪽에서 왼쪽",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Reset zoom"
   },
   "reference": {
     "title": "Reference",

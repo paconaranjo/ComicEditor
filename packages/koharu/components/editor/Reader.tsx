@@ -1,7 +1,7 @@
 'use client'
 
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { ArrowLeftRight, BookOpen, Maximize, Minimize } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, Maximize, Minimize, Minus, Plus } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -18,9 +18,16 @@ import { useCanvasViewport } from '@/components/editor/CanvasWorkspace'
 import { useGallery } from '@/lib/gallery'
 import { send, usePreferences, useProject } from '@/lib/queries'
 import {
+  clampReaderZoom,
+  nextReaderZoom,
+  readerCentre,
   readerDirection,
+  readerPan,
+  readerSwipe,
+  readerZoomAt,
   spreadingPages,
   wheelTurn,
+  type ReaderCamera,
   type ReaderDirection,
   type ReaderPages,
 } from '@/lib/reader'
@@ -156,10 +163,55 @@ export function Reader() {
     },
     [],
   )
+  // Zoom as a multiple of the fit zoom (100–400 %); turning a page restores the fit.
+  const [zoomRatio, setZoomRatio] = useState(1)
+  const zoomRef = useRef(1)
+  const fitCamera = useRef<ReaderCamera | null>(null)
+  const [zoomShown, setZoomShown] = useState(false)
+  const zoomTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const applyZoom = useCallback((ratio: number, point?: { x: number; y: number }) => {
+    const current = useKoharuStore.getState().camera
+    const element = surface.current
+    if (!current || !element) return
+    const to = clampReaderZoom(ratio)
+    if (zoomRef.current === 1 && to > 1) fitCamera.current = current
+    const rect = element.getBoundingClientRect()
+    const at = point ?? { x: rect.width / 2, y: rect.height / 2 }
+    if (to === 1) {
+      send(commands.fit)
+      fitCamera.current = null
+    } else {
+      send(commands.setCamera, readerZoomAt(current, zoomRef.current, to, at))
+    }
+    zoomRef.current = to
+    setZoomRatio(to)
+    setZoomShown(true)
+    clearTimeout(zoomTimer.current)
+    zoomTimer.current = setTimeout(() => setZoomShown(false), 1500)
+  }, [])
+  const panBy = useCallback((dx: number, dy: number) => {
+    const current = useKoharuStore.getState().camera
+    const element = surface.current
+    if (!current || !element || zoomRef.current <= 1) return
+    const rect = element.getBoundingClientRect()
+    const fit = fitCamera.current ?? current
+    send(
+      commands.setCamera,
+      readerPan(current, fit, zoomRef.current, { width: rect.width, height: rect.height }, dx, dy),
+    )
+  }, [])
   // The page shown fits the window, as a reader shows each page whole.
   useEffect(() => {
-    if (project?.page) send(commands.fit)
+    if (project?.page) {
+      zoomRef.current = 1
+      setZoomRatio(1)
+      fitCamera.current = null
+      send(commands.fit)
+    }
   }, [project?.page])
+  useHotkeys('=', () => applyZoom(zoomRef.current * 1.25), { preventDefault: true })
+  useHotkeys('-', () => applyZoom(zoomRef.current / 1.25), { preventDefault: true })
+  useHotkeys('0', () => applyZoom(1), { preventDefault: true })
 
   const forwardKey = direction === 'rtl' ? 'arrowleft' : 'arrowright'
   const backwardKey = direction === 'rtl' ? 'arrowright' : 'arrowleft'
@@ -172,10 +224,135 @@ export function Reader() {
   // One turn for each wheel gesture, not each of its events.
   const wheeling = useRef(0)
   const wheel = (event: WheelEvent) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const point = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+    // Ctrl+wheel, which is also how a trackpad pinch arrives, zooms at the pointer.
+    if (event.ctrlKey) {
+      applyZoom(zoomRef.current * Math.exp(-event.deltaY * 0.0015), point)
+      return
+    }
+    // Zoomed in, the wheel pans instead of turning.
+    if (zoomRef.current > 1) {
+      panBy(-event.deltaX, -event.deltaY)
+      return
+    }
     const now = performance.now()
     if (now - wheeling.current < 250 || Math.abs(event.deltaY) < 4) return
     wheeling.current = now
     turn(wheelTurn(event.deltaY, direction))
+  }
+
+  // Pointer gestures: tap a side to turn, double-tap to step the zoom, drag to pan while
+  // zoomed or to turn at fit, two fingers to pinch. The centre never turns (miniatures, 2B).
+  const pointers = useRef(new Map<number, { x: number; y: number }>())
+  const gesture = useRef<{
+    startX: number
+    startY: number
+    lastX: number
+    lastY: number
+    pinch?: { distance: number; ratio: number }
+    moved: boolean
+  } | null>(null)
+  const lastTap = useRef<{ time: number; x: number; y: number } | null>(null)
+  const pendingTap = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const suppressClick = useRef(0)
+  const localPoint = (event: PointerEvent) => {
+    const rect = (surface.current as HTMLDivElement).getBoundingClientRect()
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top, width: rect.width }
+  }
+  const pointerDown = (event: PointerEvent) => {
+    const point = localPoint(event)
+    pointers.current.set(event.pointerId, point)
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()]
+      gesture.current = {
+        startX: point.x,
+        startY: point.y,
+        lastX: point.x,
+        lastY: point.y,
+        moved: true,
+        pinch: { distance: Math.hypot(a.x - b.x, a.y - b.y), ratio: zoomRef.current },
+      }
+      clearTimeout(pendingTap.current)
+    } else {
+      gesture.current = {
+        startX: point.x,
+        startY: point.y,
+        lastX: point.x,
+        lastY: point.y,
+        moved: false,
+      }
+    }
+  }
+  const pointerMove = (event: PointerEvent) => {
+    const point = localPoint(event)
+    if (!pointers.current.has(event.pointerId)) return
+    pointers.current.set(event.pointerId, point)
+    const current = gesture.current
+    if (!current) return
+    if (current.pinch && pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()]
+      const distance = Math.hypot(a.x - b.x, a.y - b.y)
+      if (current.pinch.distance > 0) {
+        applyZoom(current.pinch.ratio * (distance / current.pinch.distance), {
+          x: (a.x + b.x) / 2,
+          y: (a.y + b.y) / 2,
+        })
+      }
+      return
+    }
+    const dx = point.x - current.lastX
+    const dy = point.y - current.lastY
+    current.lastX = point.x
+    current.lastY = point.y
+    if (Math.hypot(point.x - current.startX, point.y - current.startY) > 8) current.moved = true
+    if (current.moved && zoomRef.current > 1) panBy(dx, dy)
+  }
+  const pointerUp = (event: PointerEvent) => {
+    const point = localPoint(event)
+    pointers.current.delete(event.pointerId)
+    const current = gesture.current
+    if (pointers.current.size > 0) return
+    gesture.current = null
+    if (!current || current.pinch) return
+    suppressClick.current = performance.now()
+    if (current.moved) {
+      if (zoomRef.current <= 1) {
+        const by = readerSwipe(
+          point.x - current.startX,
+          point.y - current.startY,
+          point.width,
+          direction,
+        )
+        if (by) turn(by)
+      }
+      return
+    }
+    const now = performance.now()
+    const previous = lastTap.current
+    if (
+      previous &&
+      now - previous.time < 300 &&
+      Math.hypot(point.x - previous.x, point.y - previous.y) < 40
+    ) {
+      lastTap.current = null
+      clearTimeout(pendingTap.current)
+      applyZoom(nextReaderZoom(zoomRef.current), point)
+      return
+    }
+    lastTap.current = { time: now, x: point.x, y: point.y }
+    clearTimeout(pendingTap.current)
+    pendingTap.current = setTimeout(() => {
+      lastTap.current = null
+      if (readerCentre(point.x, point.width)) {
+        setZoomShown(true)
+        clearTimeout(zoomTimer.current)
+        zoomTimer.current = setTimeout(() => setZoomShown(false), 1500)
+        return
+      }
+      if (zoomRef.current > 1) return
+      turn(point.x < point.width / 2 ? left : right)
+    }, 260)
   }
 
   const flip = () => {
@@ -330,26 +507,38 @@ export function Reader() {
       onPointerMove={point}
       onPointerLeave={() => setIndicating(false)}
     >
-      <div ref={surface} className='absolute inset-0' onWheel={wheel}>
+      <div
+        ref={surface}
+        className='absolute inset-0 touch-none'
+        onWheel={wheel}
+        onPointerDown={pointerDown}
+        onPointerMove={pointerMove}
+        onPointerUp={pointerUp}
+        onPointerCancel={pointerUp}
+      >
         {/* The halves turn pages. Painted all but invisibly, so the pointer is the interface's,
             not the canvas's, and reading never edits. */}
         <button
           type='button'
           aria-label={left > 0 ? t('reader.next') : t('reader.previous')}
           className='absolute inset-y-0 left-0 w-1/2 cursor-default bg-black/[0.004] outline-none'
-          onClick={() => turn(left)}
+          onClick={() => {
+            if (performance.now() - suppressClick.current > 400) turn(left)
+          }}
         />
         <button
           type='button'
           aria-label={right > 0 ? t('reader.next') : t('reader.previous')}
           className='absolute inset-y-0 right-0 w-1/2 cursor-default bg-black/[0.004] outline-none'
-          onClick={() => turn(right)}
+          onClick={() => {
+            if (performance.now() - suppressClick.current > 400) turn(right)
+          }}
         />
       </div>
       <div
         className={cn(
           'pointer-events-none absolute inset-x-0 bottom-3 flex justify-center transition-opacity duration-150',
-          indicating ? 'opacity-100' : 'opacity-0 focus-within:opacity-100',
+          indicating || zoomShown ? 'opacity-100' : 'opacity-0 focus-within:opacity-100',
         )}
       >
         <div
@@ -357,7 +546,7 @@ export function Reader() {
             'flex items-center gap-2 rounded-full border border-border/60 bg-[var(--surface-panel)]/90 px-3 py-1 text-[10px] text-muted-foreground shadow-sm backdrop-blur',
             // Hidden controls must not swallow page-turn clicks; they take
             // the pointer only while shown or keyboard-focused.
-            indicating
+            indicating || zoomShown
               ? 'pointer-events-auto'
               : 'pointer-events-none focus-within:pointer-events-auto',
           )}
@@ -367,6 +556,38 @@ export function Reader() {
               ? t('reader.noPages')
               : `${spread && spread.length > 1 ? `${spread[0] + 1}–${spread[1] + 1}` : index + 1} / ${pages.length}`}
           </span>
+          <div className='flex items-center' role='group' aria-label={t('reader.zoom')}>
+            <Button
+              size='sm'
+              variant='ghost'
+              className='h-6 px-1.5 text-[10px]'
+              aria-label={t('reader.zoomOut')}
+              title={t('reader.zoomOut')}
+              onClick={() => applyZoom(zoomRatio / 1.25)}
+            >
+              <Minus className='size-3' />
+            </Button>
+            <Button
+              size='sm'
+              variant='ghost'
+              className='h-6 min-w-10 px-1 text-[10px] tabular-nums'
+              aria-label={t('reader.zoomReset')}
+              title={t('reader.zoomReset')}
+              onClick={() => applyZoom(1)}
+            >
+              {Math.round(zoomRatio * 100)}%
+            </Button>
+            <Button
+              size='sm'
+              variant='ghost'
+              className='h-6 px-1.5 text-[10px]'
+              aria-label={t('reader.zoomIn')}
+              title={t('reader.zoomIn')}
+              onClick={() => applyZoom(zoomRatio * 1.25)}
+            >
+              <Plus className='size-3' />
+            </Button>
+          </div>
           {spreading && (
             <Button
               size='sm'
