@@ -1,13 +1,14 @@
 name: Reintento macOS (cola)
 
-# Reintenta SOLO el job de macOS de «Build» cuando GitHub lo cancela en
-# cola sin asignarle runner (anotación «The job was not acquired by Runner
-# of type hosted even after multiple attempts»). Nunca reintenta fallos de
-# código, cancelaciones manuales ni commits ya sustituidos, y como máximo
-# dos veces por corrida. No repite los builds de Windows/Ubuntu.
+# Reintenta SOLO el job de macOS de «Build» o de «Nightly macOS» cuando
+# GitHub lo cancela en cola sin asignarle runner (anotación «The job was
+# not acquired by Runner of type hosted even after multiple attempts»).
+# Nunca reintenta fallos de código, cancelaciones manuales ni commits ya
+# sustituidos, y como máximo dos veces por corrida. No repite los builds
+# de Windows/Ubuntu ni la puerta «¿Cambió main?» de la nightly.
 on:
   workflow_run:
-    workflows: ['Build']
+    workflows: ['Build', 'Nightly macOS']
     types: [completed]
 
 permissions:
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   reintentar:
     name: Reintentar macOS si no tuvo runner
-    if: >-
+    if: >
       github.event.workflow_run.conclusion == 'failure' ||
       github.event.workflow_run.conclusion == 'cancelled'
     runs-on: ubuntu-latest
@@ -52,8 +53,8 @@ jobs:
 
           jobs_json="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100")"
 
-          # El job de macOS de Build, sea cual sea su etiqueta
-          # (macos-26-intel hoy; macos-latest antes del cambio).
+          # El job de macOS, sea cual sea su etiqueta (macos-26-intel en
+          # Build hoy; macos-latest en la nightly y antes en Build).
           mac_job="$(jq -c '[.jobs[] | select(.labels | any(startswith("macos-")))] | first // empty' <<<"$jobs_json")"
           if [ -z "$mac_job" ]; then
             echo "La corrida no tiene job de macOS; no se reintenta."
@@ -61,6 +62,7 @@ jobs:
           fi
 
           # Si cualquier otro job no pasó, es un fallo real: no ocultar nada.
+          # En la nightly esto exige la puerta «¿Cambió main?» en verde.
           otros_malos="$(jq '[.jobs[] | select((.labels | any(startswith("macos-"))) | not)
             | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")] | length' <<<"$jobs_json")"
           if [ "$otros_malos" -ne 0 ]; then
@@ -86,6 +88,8 @@ jobs:
 
           # No reintentar commits obsoletos: el PR debe seguir abierto con
           # este mismo head, o la rama debe seguir apuntando a este commit.
+          # En la nightly la rama es main: si main ya avanzó, no se reintenta
+          # y la noche siguiente compila el commit nuevo.
           sigue_vigente() {
             if [ "$RUN_EVENT" = "pull_request" ]; then
               gh api "repos/$REPO/commits/$HEAD_SHA/pulls" \
