@@ -94,6 +94,12 @@ pub struct Reference {
     /// outside the project, so passing colour doesn't inflate it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<ReferenceColor>,
+    /// The reference pages copied into the project, one stored file
+    /// per page in `pages` order, when the user opted in. Empty while
+    /// the reference stays linked where it lives; once copied, reads
+    /// come from here and the external source may move or vanish.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub embedded: Vec<Hash>,
 }
 
 /// Colour passed from the paired reference page onto one work page:
@@ -606,6 +612,7 @@ mod tests {
                     keep_lines: true,
                     visible: false,
                 }],
+                embedded: Vec::new(),
                 alignments: vec![ReferenceAlignment {
                     page: PageId(Uuid::nil()),
                     reference: "001".to_owned(),

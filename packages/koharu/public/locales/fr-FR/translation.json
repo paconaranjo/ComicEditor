@@ -243,7 +243,9 @@
       "use_default_styles": "Utiliser les styles par défaut",
       "transfer_texts": "Transférer les textes"
     },
-    "title": "Historique"
+    "title": "Historique",
+    "embed_reference": "Copier la référence dedans",
+    "swap_reference_roles": "Échanger les rôles"
   },
   "inference": {
     "entireProject": "Projet entier",
@@ -675,7 +677,21 @@
     "reportColor": "Couleur {{intensity}} %",
     "reportColorAsIs": "pixels tels quels",
     "batchColorHint": "Le lot passe aussi la couleur à {{intensity}} %, d’abord, avec les textes par-dessus ; une page dont les textes sont déjà passés ne reçoit que la couleur.",
-    "batchReportColor": "Couleur sur {{count}} pages"
+    "batchReportColor": "Couleur sur {{count}} pages",
+    "swap": "Échanger les rôles",
+    "swapHint": "Les pages de la référence deviennent les pages de travail et les pages de travail restent comme référence copiée dedans. L'appariement et les alignements sont conservés, inversés ; les calques des pages actuelles ne traversent pas (annuler les ramène) et les transferts et la couleur déjà passés sont effacés.",
+    "swapConfirm": "Échanger",
+    "swapCancel": "Annuler",
+    "swapFailed": "Impossible d'échanger les rôles",
+    "missing": "Référence introuvable",
+    "missingHint": "Le projet s'ouvre et reste modifiable ; l'appariement et le transfert attendent qu'elle soit localisée. On vérifie qu'elle contient les mêmes pages dans le même ordre.",
+    "locateFile": "Localiser la référence (fichier)…",
+    "locateFolder": "Localiser la référence (dossier)…",
+    "locateMismatch": "Cette édition ne contient pas les mêmes pages que la référence liée ; rien n'a été relié.",
+    "embedded": "Copiée dans le projet",
+    "embed": "Copier dedans (≈{{size}})",
+    "embedHint": "Le projet passerait de {{project}} à ≈{{total}} et ne dépendrait plus du fichier externe. C'est facultatif et annulable.",
+    "embedFailed": "Impossible de copier la référence dedans"
   },
   "reasoning": {
     "high": "Élevé",
