@@ -31,7 +31,7 @@ pub enum Query {
 #[derive(Clone, Debug, Serialize, Type)]
 #[serde(untagged)]
 pub enum Answer {
-    Project(ProjectAnswer),
+    Project(Box<ProjectAnswer>),
     Page(Page),
     Layer(Box<Layer>),
     Story(Vec<LayerId>),
@@ -67,7 +67,7 @@ impl Session {
     pub fn query(&self, query: Query) -> Result<Answer> {
         let project = self.project();
         Ok(match query {
-            Query::GetProject => Answer::Project(ProjectAnswer {
+            Query::GetProject => Answer::Project(Box::new(ProjectAnswer {
                 id: project.id(),
                 version: self.version()?,
                 pages: project
@@ -88,7 +88,7 @@ impl Session {
                     })
                     .collect::<Result<_>>()?,
                 meta: project.meta().clone(),
-            }),
+            })),
             Query::GetPage { page } => Answer::Page(project.page(page)?.clone()),
             Query::GetLayer { layer } => Answer::Layer(Box::new(project.layer(layer)?.clone())),
             Query::GetStory { page } => Answer::Story(project.story(page)?),

@@ -187,3 +187,20 @@ describe('batch planning', () => {
     expect(batchReady(candidates, false, 'texts')).toEqual([])
   })
 })
+
+describe('formatBytes and sameReferencePages', () => {
+  it('shows sizes in KB, then MB with one decimal', async () => {
+    const { formatBytes } = await import('@/lib/reference')
+    expect(formatBytes(0)).toBe('1 KB')
+    expect(formatBytes(512 * 1024)).toBe('512 KB')
+    expect(formatBytes(3 * 1024 * 1024)).toBe('3.0 MB')
+  })
+
+  it('locates only the same pages in the same order', async () => {
+    const { sameReferencePages } = await import('@/lib/reference')
+    expect(sameReferencePages(['a', 'b'], ['a', 'b'])).toBe(true)
+    expect(sameReferencePages(['a', 'b'], ['b', 'a'])).toBe(false)
+    expect(sameReferencePages(['a', 'b'], ['a'])).toBe(false)
+    expect(sameReferencePages([], [])).toBe(true)
+  })
+})

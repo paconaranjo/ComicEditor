@@ -1277,7 +1277,7 @@ async fn psd(State(app): State<Arc<App>>, headers: HeaderMap, Path(raw): Path<St
             text: "Texto".to_owned(),
         };
         let session = session.lock();
-        let color = crate::commands::reference::color_for(&session.project(), page)?;
+        let color = crate::commands::reference::color_for(&session, page)?;
         koharu_psd::export_with_color(&session, &renderer, page, &labels, color)
             .map_err(anyhow::Error::from)
     })
