@@ -3,8 +3,13 @@ import { describe, expect, it } from 'vitest'
 import {
   clampReaderZoom,
   nextReaderZoom,
+  readerCameraBetween,
   readerCentre,
   readerDirection,
+  readerGuidedCamera,
+  readerGuidedStep,
+  readerPanels,
+  readerPathBounds,
   readerPageAtProgress,
   readerProgress,
   readerReadingTime,
@@ -115,5 +120,40 @@ describe('reader thumbnails', () => {
     expect(readerReadingTime(0)).toBe('0:00')
     expect(readerReadingTime(65)).toBe('1:05')
     expect(readerReadingTime(3661)).toBe('1:01:01')
+  })
+})
+
+describe('reader guided', () => {
+  it('bounds paths and widens a panel to its balloons', () => {
+    expect(readerPathBounds('M10 20 H110 V80 H10 Z')).toEqual({ x0: 10, y0: 20, x1: 110, y1: 80 })
+    const panels = readerPanels(
+      [
+        {
+          kind: 'panel',
+          outline: 'M0 0 H100 V100 H0 Z',
+          children: [{ kind: 'balloon', outline: 'M80 -10 H130 V40 H80 Z' }],
+        },
+        { kind: 'panel', outline: 'M0 0 H1000 V1000 H0 Z' },
+      ],
+      { width: 1000, height: 1000 },
+    )
+    expect(panels).toEqual([{ x0: 0, y0: -10, x1: 130, y1: 100 }])
+  })
+
+  it('centres a panel with margin and steps across pages', () => {
+    const camera = readerGuidedCamera(
+      { x0: 100, y0: 50, x1: 300, y1: 150 },
+      { width: 1000, height: 800 },
+      0,
+    )
+    expect(camera.zoom).toBe(5)
+    expect(200 * camera.zoom + camera.x).toBe(500)
+    expect(100 * camera.zoom + camera.y).toBe(400)
+    expect(readerGuidedStep(0, 3, 1)).toEqual({ panel: 1, pageBy: 0, land: null })
+    expect(readerGuidedStep(2, 3, 1)).toEqual({ panel: null, pageBy: 1, land: 'first' })
+    expect(readerGuidedStep(0, 3, -1)).toEqual({ panel: null, pageBy: -1, land: 'last' })
+    expect(readerGuidedStep(null, 0, 1).pageBy).toBe(1)
+    const between = readerCameraBetween(camera, { ...camera, zoom: 10, x: 0 }, 0.5)
+    expect(between.zoom).toBeCloseTo(Math.sqrt(50))
   })
 })

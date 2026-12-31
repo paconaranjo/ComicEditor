@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { ArrowLeftRight, BookOpen, Maximize, Minimize, Minus, Plus } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, Frame, Maximize, Minimize, Minus, Plus } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -21,8 +21,12 @@ import { send, thumbnailKey, usePreferences, useProject } from '@/lib/queries'
 import {
   clampReaderZoom,
   nextReaderZoom,
+  readerCameraBetween,
   readerCentre,
   readerDirection,
+  readerGuidedCamera,
+  readerGuidedStep,
+  readerPanels,
   readerPageAtProgress,
   readerPan,
   readerProgress,
@@ -32,13 +36,20 @@ import {
   readerZoomAt,
   spreadingPages,
   wheelTurn,
+  type ReaderBounds,
   type ReaderCamera,
   type ReaderDirection,
   type ReaderPages,
 } from '@/lib/reader'
 import { pressesSpace } from '@/lib/shortcuts'
 import { useKoharuStore } from '@/lib/store'
-import { commands, type FacingPage, type PageId, type PageSide } from '@koharu/ipc/protocol'
+import {
+  commands,
+  type FacingPage,
+  type Page,
+  type PageId,
+  type PageSide,
+} from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import { cn } from '@koharu/ui/lib/utils'
 
@@ -48,6 +59,8 @@ const indicatorReach = 80
 /** The way pages turn when the chapter doesn't say, a viewer's own choice. */
 const directionKey = 'koharu.reader.direction'
 const pagesKey = 'koharu.reader.pages'
+const guidedKey = 'koharu.reader.guided'
+const contextKey = 'koharu.reader.guidedContext'
 type Turning = ReaderDirection
 
 /** A spread: the indexes of the pages it shows side by side, in reading order. */
@@ -77,6 +90,15 @@ function storedDirection(): Turning | null {
     return stored === 'ltr' || stored === 'rtl' ? stored : null
   } catch {
     return null
+  }
+}
+
+function storedFlag(key: string, fallback: boolean): boolean {
+  try {
+    const stored = window.localStorage.getItem(key)
+    return stored === null ? fallback : stored === '1'
+  } catch {
+    return fallback
   }
 }
 
@@ -146,7 +168,9 @@ export function Reader() {
     sent.current = { page: page.id, facing: beside && `${beside.page}:${beside.side}` }
     send(commands.show, page.id, beside)
   }
-  const turn = (by: number) => show(spreadsShown[at + by])
+  const guidedTurn = useRef<((by: number) => void) | null>(null)
+  const turn = (by: number) =>
+    guidedTurn.current ? guidedTurn.current(by) : show(spreadsShown[at + by])
   // The spread holding the page shown, which another page shown from elsewhere moves to; the
   // canvas's facing page goes with any other show.
   const spread = spreadsShown[at]
@@ -168,6 +192,160 @@ export function Reader() {
     },
     [],
   )
+
+  // Guided reading (96 phase 3): each panel enlarged and centred, with no
+  // frame and no panel numbers; the context around it dims, or goes clean.
+  const [guided, setGuided] = useState(() => storedFlag(guidedKey, false))
+  const [guidedContext, setGuidedContext] = useState(() => storedFlag(contextKey, true))
+  const [guidedMargin, setGuidedMargin] = useState(0.06)
+  const [panelAt, setPanelAt] = useState<number | null>(null)
+  const panelAtRef = useRef<number | null>(null)
+  const pendingPanel = useRef<'first' | 'last' | null>(null)
+  const guidedCamera = useRef<ReaderCamera | null>(null)
+  const [guidedCameraShown, setGuidedCameraShown] = useState<ReaderCamera | null>(null)
+  const [guidedAnimating, setGuidedAnimating] = useState(false)
+  const guidedAnimation = useRef(0)
+  const spreadIds = spread?.map((pageIndex) => pages[pageIndex]?.id).filter(Boolean) as
+    | PageId[]
+    | undefined
+  const guidedPages = useQuery({
+    queryKey: [
+      'reader-guided',
+      spreadIds?.join(','),
+      spreadIds?.map((id) => project?.revisions[id]).join(','),
+    ],
+    queryFn: async () =>
+      Promise.all(
+        (spreadIds ?? []).map(
+          async (page) => (await commands.query({ query: 'get_page', page })) as Page,
+        ),
+      ),
+    enabled: guided && Boolean(spreadIds?.length),
+  })
+  const guidedPanels: ReaderBounds[] = (() => {
+    if (!guided || !spread || !guidedPages.data) return []
+    const result: ReaderBounds[] = []
+    spread.forEach((pageIndex, place) => {
+      const summary = pages[pageIndex]
+      const page = guidedPages.data[place]
+      if (!summary || !page) return
+      // Where this page lies in the spread, as the canvas places it: the
+      // facing page beside the shown one, each centred on its height.
+      const other = spread.length > 1 ? pages[spread[1 - place]] : undefined
+      const height = Math.max(summary.size.height, other?.size.height ?? 0)
+      const offsetX =
+        spread.length < 2
+          ? 0
+          : place === 0
+            ? direction === 'rtl'
+              ? (other?.size.width ?? 0)
+              : 0
+            : direction === 'rtl'
+              ? 0
+              : (pages[spread[0]]?.size.width ?? 0)
+      const offsetY = (height - summary.size.height) / 2
+      for (const bounds of readerPanels(page.layers, summary.size)) {
+        result.push({
+          x0: bounds.x0 + offsetX,
+          y0: bounds.y0 + offsetY,
+          x1: bounds.x1 + offsetX,
+          y1: bounds.y1 + offsetY,
+        })
+      }
+    })
+    return result
+  })()
+  const guidedReady = guided && !guidedPages.isLoading
+  const guidedReliable = guidedReady && guidedPanels.length > 0
+  const activePanel =
+    guidedReliable && panelAt !== null
+      ? guidedPanels[Math.min(panelAt, guidedPanels.length - 1)]
+      : undefined
+  const moveGuidedCamera = useCallback((target: ReaderCamera) => {
+    guidedCamera.current = target
+    setGuidedCameraShown(target)
+    const from = useKoharuStore.getState().camera
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    cancelAnimationFrame(guidedAnimation.current)
+    if (!from || reduced || from.zoom <= 0) {
+      setGuidedAnimating(false)
+      send(commands.setCamera, target)
+      return
+    }
+    setGuidedAnimating(true)
+    const started = performance.now()
+    const step = (now: number) => {
+      const fraction = (now - started) / 380
+      send(commands.setCamera, readerCameraBetween(from, target, fraction))
+      if (fraction < 1) guidedAnimation.current = requestAnimationFrame(step)
+      else setGuidedAnimating(false)
+    }
+    guidedAnimation.current = requestAnimationFrame(step)
+  }, [])
+  // Landing on a spread in guided mode: first panel, or the last when
+  // stepping back across pages; no reliable panels falls back to the page.
+  const guidedSpreadKey = spread?.join('-') ?? ''
+  const lastGuidedSpread = useRef('')
+  useEffect(() => {
+    if (!guided) {
+      lastGuidedSpread.current = ''
+      return
+    }
+    if (!guidedReady) return
+    if (lastGuidedSpread.current === guidedSpreadKey && panelAtRef.current !== null) return
+    lastGuidedSpread.current = guidedSpreadKey
+    const land = pendingPanel.current
+    pendingPanel.current = null
+    const next = guidedPanels.length === 0 ? null : land === 'last' ? guidedPanels.length - 1 : 0
+    panelAtRef.current = next
+    setPanelAt(next)
+    if (next === null) {
+      guidedCamera.current = null
+      setGuidedCameraShown(null)
+      send(commands.fit)
+    }
+    // guidedPanels is rebuilt each render; its length is the signal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guided, guidedReady, guidedSpreadKey, guidedPanels.length])
+  useEffect(() => {
+    if (!guided || !activePanel) return
+    const element = surface.current
+    const rect = element?.getBoundingClientRect()
+    const viewport = {
+      width: rect?.width || window.innerWidth,
+      height: rect?.height || window.innerHeight,
+    }
+    moveGuidedCamera(readerGuidedCamera(activePanel, viewport, guidedMargin))
+    // activePanel is rebuilt each render; panelAt and the spread name it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guided, panelAt, guidedSpreadKey, guidedMargin, wide, moveGuidedCamera])
+  useEffect(() => () => cancelAnimationFrame(guidedAnimation.current), [])
+  const chooseGuided = (next: boolean) => {
+    setGuided(next)
+    try {
+      window.localStorage.setItem(guidedKey, next ? '1' : '0')
+    } catch {
+      // A viewer without storage keeps it for now only.
+    }
+    lastGuidedSpread.current = ''
+    pendingPanel.current = 'first'
+    if (!next) {
+      panelAtRef.current = null
+      setPanelAt(null)
+      guidedCamera.current = null
+      setGuidedCameraShown(null)
+      send(commands.fit)
+    }
+  }
+  const chooseContext = (next: boolean) => {
+    setGuidedContext(next)
+    try {
+      window.localStorage.setItem(contextKey, next ? '1' : '0')
+    } catch {
+      // A viewer without storage keeps it for now only.
+    }
+  }
+
   // Zoom as a multiple of the fit zoom (100–400 %); turning a page restores the fit.
   const [zoomRatio, setZoomRatio] = useState(1)
   const zoomRef = useRef(1)
@@ -179,11 +357,12 @@ export function Reader() {
     const element = surface.current
     if (!current || !element) return
     const to = clampReaderZoom(ratio)
-    if (zoomRef.current === 1 && to > 1) fitCamera.current = current
+    if (zoomRef.current === 1 && to > 1) fitCamera.current = guidedCamera.current ?? current
     const rect = element.getBoundingClientRect()
     const at = point ?? { x: rect.width / 2, y: rect.height / 2 }
     if (to === 1) {
-      send(commands.fit)
+      if (guidedCamera.current) send(commands.setCamera, guidedCamera.current)
+      else send(commands.fit)
       fitCamera.current = null
     } else {
       send(commands.setCamera, readerZoomAt(current, zoomRef.current, to, at))
@@ -211,12 +390,36 @@ export function Reader() {
       zoomRef.current = 1
       setZoomRatio(1)
       fitCamera.current = null
-      send(commands.fit)
+      if (!guided) send(commands.fit)
     }
+    // guided is read as it stands when the page changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project?.page])
   useHotkeys('=', () => applyZoom(zoomRef.current * 1.25), { preventDefault: true })
   useHotkeys('-', () => applyZoom(zoomRef.current / 1.25), { preventDefault: true })
   useHotkeys('0', () => applyZoom(1), { preventDefault: true })
+  guidedTurn.current = guided
+    ? (by: number) => {
+        zoomRef.current = 1
+        setZoomRatio(1)
+        fitCamera.current = null
+        if (!guidedReliable) {
+          pendingPanel.current = by > 0 ? 'first' : 'last'
+          show(spreadsShown[at + by])
+          return
+        }
+        const step = readerGuidedStep(panelAtRef.current, guidedPanels.length, by)
+        if (step.pageBy === 0 && step.panel !== null) {
+          panelAtRef.current = step.panel
+          setPanelAt(step.panel)
+          return
+        }
+        pendingPanel.current = step.land
+        panelAtRef.current = null
+        setPanelAt(null)
+        show(spreadsShown[at + step.pageBy])
+      }
+    : null
 
   // The thumbnail bar: hidden until a centre tap or M, over a dimmed page, with
   // nothing permanent on the page while it is closed.
@@ -254,13 +457,21 @@ export function Reader() {
   }, [thumbnails, spreadKey, direction])
   const jumpToPage = (page: number) => {
     const target = spreadsShown.find((candidate) => candidate.includes(page))
-    if (target) show(target)
+    if (!target) return
+    if (guided) {
+      pendingPanel.current = 'first'
+      lastGuidedSpread.current = ''
+      panelAtRef.current = null
+      setPanelAt(null)
+    }
+    show(target)
   }
 
   const forwardKey = direction === 'rtl' ? 'arrowleft' : 'arrowright'
   const backwardKey = direction === 'rtl' ? 'arrowright' : 'arrowleft'
   useHotkeys([forwardKey, 'arrowdown', 'pagedown'], () => turn(1), { preventDefault: true })
   useHotkeys('space', () => turn(1), { preventDefault: true, ignoreEventWhen: pressesSpace })
+  useHotkeys('shift+space', () => turn(-1), { preventDefault: true, ignoreEventWhen: pressesSpace })
   useHotkeys([backwardKey, 'arrowup', 'pageup'], () => turn(-1), { preventDefault: true })
   useHotkeys('home', () => show(spreadsShown[0]), { preventDefault: true })
   useHotkeys('end', () => show(spreadsShown.at(-1)), { preventDefault: true })
@@ -600,6 +811,7 @@ export function Reader() {
               ? t('reader.noPages')
               : `${spread && spread.length > 1 ? `${spread[0] + 1}–${spread[1] + 1}` : index + 1} / ${pages.length}`}
           </span>
+          {guidedReady && !guidedReliable && <span>{t('reader.noPanels')}</span>}
           <div className='flex items-center' role='group' aria-label={t('reader.zoom')}>
             <Button
               size='sm'
@@ -667,6 +879,41 @@ export function Reader() {
           <Button
             size='sm'
             variant='ghost'
+            className='h-6 gap-1 px-2 text-[10px] aria-pressed:bg-foreground/[0.07] aria-pressed:text-foreground'
+            aria-pressed={guided}
+            title={t('reader.guided')}
+            onClick={() => chooseGuided(!guided)}
+          >
+            <Frame className='size-3' />
+            {t('reader.guided')}
+          </Button>
+          {guided && (
+            <>
+              <Button
+                size='sm'
+                variant='ghost'
+                className='h-6 px-2 text-[10px] aria-pressed:bg-foreground/[0.07] aria-pressed:text-foreground'
+                aria-pressed={guidedContext}
+                title={t('reader.guidedContext')}
+                onClick={() => chooseContext(!guidedContext)}
+              >
+                {t('reader.guidedContext')}
+              </Button>
+              <input
+                type='range'
+                min={0}
+                max={20}
+                value={Math.round(guidedMargin * 100)}
+                aria-label={t('reader.guidedMargin')}
+                title={t('reader.guidedMargin')}
+                className='h-1 w-16 cursor-pointer accent-primary'
+                onChange={(event) => setGuidedMargin(Number(event.target.value) / 100)}
+              />
+            </>
+          )}
+          <Button
+            size='sm'
+            variant='ghost'
             className='h-6 px-2 text-[10px]'
             aria-label={fullscreen ? t('reader.exitFullscreen') : t('reader.fullscreen')}
             title={fullscreen ? t('reader.exitFullscreen') : t('reader.fullscreen')}
@@ -682,6 +929,24 @@ export function Reader() {
           )}
         </div>
       </div>
+      {/* Guided context: everything outside the active panel dims, or goes
+          clean, with no frame drawn around the panel itself. */}
+      {guided && zoomRatio === 1 && activePanel && guidedCameraShown && (
+        <div
+          aria-hidden='true'
+          className={cn(
+            'pointer-events-none absolute transition-opacity duration-200',
+            guidedAnimating ? 'opacity-0' : 'opacity-100',
+          )}
+          style={{
+            left: activePanel.x0 * guidedCameraShown.zoom + guidedCameraShown.x,
+            top: activePanel.y0 * guidedCameraShown.zoom + guidedCameraShown.y,
+            width: (activePanel.x1 - activePanel.x0) * guidedCameraShown.zoom,
+            height: (activePanel.y1 - activePanel.y0) * guidedCameraShown.zoom,
+            boxShadow: `0 0 0 9999px ${guidedContext ? 'rgba(0,0,0,0.55)' : 'rgb(0,0,0)'}`,
+          }}
+        />
+      )}
       {/* The page dims behind the thumbnail bar; the dimming itself takes no
           pointer, so centre and side taps keep working around the bar. */}
       <div
