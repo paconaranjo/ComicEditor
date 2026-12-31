@@ -148,3 +148,256 @@ export function readerReadingTime(seconds: number): string {
   const pad = (value: number) => String(value).padStart(2, '0')
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(rest)}` : `${minutes}:${pad(rest)}`
 }
+
+/** A rectangle in page coordinates, as guided reading frames it. */
+export interface ReaderBounds {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+function unionBounds(a: ReaderBounds | null, b: ReaderBounds | null): ReaderBounds | null {
+  if (!a) return b
+  if (!b) return a
+  return {
+    x0: Math.min(a.x0, b.x0),
+    y0: Math.min(a.y0, b.y0),
+    x1: Math.max(a.x1, b.x1),
+    y1: Math.max(a.y1, b.y1),
+  }
+}
+
+/** The bounds of an SVG path in page coordinates. Control points count, so a
+ * curve's bounds may be a little generous; guided reading would rather show
+ * air than crop a balloon crossing its panel. */
+export function readerPathBounds(path: string): ReaderBounds | null {
+  const tokens = path.match(/[MLHVCSTQAZmlhvcstqaz]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? []
+  let bounds = null as ReaderBounds | null
+  let command = ''
+  let x = 0
+  let y = 0
+  let startX = 0
+  let startY = 0
+  let index = 0
+  const number = () => Number(tokens[index++])
+  const point = (px: number, py: number) => {
+    if (!Number.isFinite(px) || !Number.isFinite(py)) return
+    bounds = unionBounds(bounds, { x0: px, y0: py, x1: px, y1: py })
+  }
+  const pair = (relative: boolean) => {
+    const px = number()
+    const py = number()
+    x = relative ? x + px : px
+    y = relative ? y + py : py
+    point(x, y)
+  }
+  while (index < tokens.length) {
+    const token = tokens[index]
+    if (/^[a-z]$/i.test(token)) {
+      command = token
+      index += 1
+      if (command === 'Z' || command === 'z') {
+        x = startX
+        y = startY
+        point(x, y)
+        continue
+      }
+    }
+    if (!command) break
+    const relative = command === command.toLowerCase()
+    switch (command.toUpperCase()) {
+      case 'M':
+        pair(relative)
+        startX = x
+        startY = y
+        command = relative ? 'l' : 'L'
+        break
+      case 'L':
+      case 'T':
+        pair(relative)
+        break
+      case 'H':
+        x = relative ? x + number() : number()
+        point(x, y)
+        break
+      case 'V':
+        y = relative ? y + number() : number()
+        point(x, y)
+        break
+      case 'C':
+        pair(relative)
+        pair(relative)
+        pair(relative)
+        break
+      case 'S':
+      case 'Q':
+        pair(relative)
+        pair(relative)
+        break
+      case 'A': {
+        number()
+        number()
+        number()
+        number()
+        number()
+        pair(relative)
+        break
+      }
+      default:
+        index += 1
+    }
+  }
+  return bounds !== null && bounds.x1 > bounds.x0 && bounds.y1 > bounds.y0 ? bounds : null
+}
+
+interface GuidedLayer {
+  kind: string
+  outline?: string
+  children?: GuidedLayer[]
+  source?: { frame?: GuidedFrame; transform?: [number, number, number][] }
+  translation?: { frame?: GuidedFrame; transform?: [number, number, number][] } | null
+  frame?: GuidedFrame
+  transform?: [number, number, number][]
+}
+
+type GuidedFrame =
+  | 'point'
+  | { box: { bounds: { x: number; y: number; width: number; height: number } } }
+  | { path: { path: string } }
+
+function transformed(bounds: ReaderBounds, transform?: [number, number, number][]): ReaderBounds {
+  if (!transform?.length) return bounds
+  const [[a = 1, b = 0, c = 0], [d = 0, e = 1, f = 0], [g = 0, h = 0, i = 1]] = transform
+  let result: ReaderBounds | null = null
+  for (const [px, py] of [
+    [bounds.x0, bounds.y0],
+    [bounds.x1, bounds.y0],
+    [bounds.x0, bounds.y1],
+    [bounds.x1, bounds.y1],
+  ]) {
+    const w = g * px + h * py + i
+    if (!w) continue
+    result = unionBounds(result, {
+      x0: (a * px + b * py + c) / w,
+      y0: (d * px + e * py + f) / w,
+      x1: (a * px + b * py + c) / w,
+      y1: (d * px + e * py + f) / w,
+    })
+  }
+  return result ?? bounds
+}
+
+function textBounds(text?: {
+  frame?: GuidedFrame
+  transform?: [number, number, number][]
+}): ReaderBounds | null {
+  const frame = text?.frame
+  if (!frame || frame === 'point') return null
+  const bounds =
+    'box' in frame
+      ? {
+          x0: frame.box.bounds.x,
+          y0: frame.box.bounds.y,
+          x1: frame.box.bounds.x + frame.box.bounds.width,
+          y1: frame.box.bounds.y + frame.box.bounds.height,
+        }
+      : readerPathBounds(frame.path.path)
+  return bounds ? transformed(bounds, text?.transform) : null
+}
+
+function layerBounds(layer: GuidedLayer): ReaderBounds | null {
+  let bounds: ReaderBounds | null =
+    (layer.kind === 'panel' || layer.kind === 'balloon') && layer.outline
+      ? readerPathBounds(layer.outline)
+      : null
+  if (layer.kind === 'block') {
+    bounds = unionBounds(bounds, textBounds(layer.source))
+    bounds = unionBounds(bounds, textBounds(layer.translation ?? undefined))
+  }
+  if (layer.kind === 'text') bounds = unionBounds(bounds, textBounds(layer))
+  for (const child of layer.children ?? []) bounds = unionBounds(bounds, layerBounds(child))
+  return bounds
+}
+
+/** A page's panels in scene (reading) order, each widened to hold the balloons
+ * and lettering inside it, so nothing crossing a panel edge is cropped.
+ * Panels covering nearly the whole page are not reliable guided stops. */
+export function readerPanels(
+  layers: GuidedLayer[],
+  page: { width: number; height: number },
+): ReaderBounds[] {
+  const panels: ReaderBounds[] = []
+  const walk = (items: GuidedLayer[]) => {
+    for (const layer of items) {
+      if (layer.kind === 'panel') {
+        const bounds = layerBounds(layer)
+        if (
+          bounds &&
+          (bounds.x1 - bounds.x0) * (bounds.y1 - bounds.y0) < page.width * page.height * 0.92
+        ) {
+          panels.push(bounds)
+        }
+      } else {
+        walk(layer.children ?? [])
+      }
+    }
+  }
+  walk(layers)
+  return panels
+}
+
+/** The camera framing a panel in the middle of the viewport, with `margin`
+ * of the panel's own size as air around it. */
+export function readerGuidedCamera(
+  bounds: ReaderBounds,
+  viewport: { width: number; height: number },
+  margin: number,
+): ReaderCamera {
+  const width = Math.max(1, bounds.x1 - bounds.x0)
+  const height = Math.max(1, bounds.y1 - bounds.y0)
+  const air = 1 + 2 * Math.min(0.25, Math.max(0, margin))
+  const zoom = Math.min(viewport.width / (width * air), viewport.height / (height * air))
+  return {
+    zoom,
+    x: viewport.width / 2 - ((bounds.x0 + bounds.x1) / 2) * zoom,
+    y: viewport.height / 2 - ((bounds.y0 + bounds.y1) / 2) * zoom,
+    turn: 0,
+    about_x: viewport.width / 2,
+    about_y: viewport.height / 2,
+  }
+}
+
+/** Between two cameras, eased, for the guided pan/zoom transition. */
+export function readerCameraBetween(
+  from: ReaderCamera,
+  to: ReaderCamera,
+  fraction: number,
+): ReaderCamera {
+  const t = Math.min(1, Math.max(0, fraction))
+  const eased = t * t * (3 - 2 * t)
+  const mix = (a: number, b: number) => a + (b - a) * eased
+  return {
+    zoom: Math.exp(mix(Math.log(from.zoom), Math.log(to.zoom))),
+    x: mix(from.x, to.x),
+    y: mix(from.y, to.y),
+    turn: mix(from.turn, to.turn),
+    about_x: to.about_x,
+    about_y: to.about_y,
+  }
+}
+
+/** One guided step: the next panel, or crossing to the next or previous
+ * spread (`pageBy`), landing on its first or last panel. */
+export function readerGuidedStep(
+  panel: number | null,
+  count: number,
+  by: number,
+): { panel: number | null; pageBy: number; land: 'first' | 'last' | null } {
+  if (count <= 0 || panel === null) {
+    return { panel: null, pageBy: by, land: by > 0 ? 'first' : 'last' }
+  }
+  const next = panel + by
+  if (next >= 0 && next < count) return { panel: next, pageBy: 0, land: null }
+  return { panel: null, pageBy: by, land: by > 0 ? 'first' : 'last' }
+}
