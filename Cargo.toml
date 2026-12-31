@@ -123,7 +123,7 @@ oauth2 = { version = "5.0.0", default-features = false }
 # linked: the prebuilt static library is MD_DynamicRelease, and every static
 # C++ library in the app links CEF's MT_StaticRelease (see jxl-codec above),
 # so linking it fails with LNK2038 on Windows.
-ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "load-dynamic", "half"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "half"] }
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "std",
@@ -147,9 +147,9 @@ reqwest = { version = "0.13.5", features = ["stream", "json", "form", "blocking"
 rfd = "0.18.0"
 # rig breaks its API in every release.
 rig-agent = { version = "=0.48.0-rc.1", default-features = false }
-rig-core = { version = "=0.48.0-rc.1", default-features = false }
-rig-memory = { version = "=0.48.0-rc.1", default-features = false }
-rig-reqwest = { version = "=0.48.0-rc.1", default-features = false }
+rig-core = { version = "=0.48.0-rc.3", default-features = false }
+rig-memory = { version = "=0.48.0-rc.3", default-features = false }
+rig-reqwest = { version = "=0.48.0-rc.3", default-features = false }
 rmcp = { version = "3.10.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 safetensors = "0.8.0"
