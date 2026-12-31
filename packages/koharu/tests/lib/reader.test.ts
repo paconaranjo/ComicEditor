@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   clampReaderZoom,
   nextReaderZoom,
+  readerAdaptiveBackground,
   readerCameraBetween,
   readerCentre,
   readerDirection,
@@ -11,12 +12,14 @@ import {
   readerPanels,
   readerPathBounds,
   readerPageAtProgress,
+  readerProfileSettings,
   readerProgress,
   readerReadingTime,
   readerThumbnailOrder,
   readerPan,
   readerSwipe,
   readerZoomAt,
+  sanitizeReaderSettings,
   spreadingPages,
   wheelTurn,
 } from '@/lib/reader'
@@ -155,5 +158,51 @@ describe('reader guided', () => {
     expect(readerGuidedStep(null, 0, 1).pageBy).toBe(1)
     const between = readerCameraBetween(camera, { ...camera, zoom: 10, x: 0 }, 0.5)
     expect(between.zoom).toBeCloseTo(Math.sqrt(50))
+  })
+})
+
+describe('reader settings', () => {
+  it('sanitizes persisted settings and applies profiles', () => {
+    const settings = sanitizeReaderSettings({
+      profile: 'nope',
+      direction: 'sideways',
+      pages: 'many',
+      guided: true,
+      guidedMargin: 9,
+      brightness: 1,
+      background: 'plaid',
+    })
+    expect(settings.profile).toBe('custom')
+    expect(settings.direction).toBeNull()
+    expect(settings.pages).toBe('auto')
+    expect(settings.guided).toBe(true)
+    expect(settings.guidedMargin).toBe(0.2)
+    expect(settings.brightness).toBe(40)
+    expect(settings.background).toBe('auto')
+    expect(readerProfileSettings('manga')).toMatchObject({ direction: 'rtl', pages: 'auto' })
+    expect(readerProfileSettings('strip')).toMatchObject({ direction: 'ltr', pages: 'one' })
+    expect(readerProfileSettings('guided')).toMatchObject({ guided: true })
+  })
+
+  it('takes the adaptive background from the page borders, softened', () => {
+    const width = 20
+    const height = 20
+    const pixels = new Uint8ClampedArray(width * height * 4)
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const at = (y * width + x) * 4
+        const border = x === 0 || y === 0 || x === width - 1 || y === height - 1
+        pixels[at] = border ? 200 : 0
+        pixels[at + 1] = border ? 100 : 0
+        pixels[at + 2] = border ? 50 : 0
+        pixels[at + 3] = 255
+      }
+    }
+    const [r, g, b, a] = readerAdaptiveBackground(pixels, width, height)
+    expect(r).toBeGreaterThan(g)
+    expect(g).toBeGreaterThan(b)
+    expect(r).toBeLessThan(200 / 255)
+    expect(a).toBe(1)
+    expect(readerAdaptiveBackground([], 0, 0)).toEqual([0.07, 0.07, 0.07, 1])
   })
 })

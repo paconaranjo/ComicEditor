@@ -5,6 +5,13 @@ import { persist } from 'zustand/middleware'
 
 import type { LabelId } from '@/lib/labels'
 import { toggleLabel } from '@/lib/labels'
+import {
+  defaultReaderSettings,
+  readerProfileSettings,
+  sanitizeReaderSettings,
+  type ReaderProfile,
+  type ReaderSettings,
+} from '@/lib/reader'
 import type { Keys } from '@/lib/shortcuts'
 import { sanitizeTypeBarGroups, type TypeBarGroups, type TypeBarProfile } from '@/lib/typeBar'
 import {
@@ -222,6 +229,9 @@ interface KoharuStore {
   reading: boolean
   /** Whether Leer is in its fullscreen presentation, with the app chrome hidden. Never persisted. */
   readerFullscreen: boolean
+  /** Ajustes → Leer, general; a comic's own overrides sit beside it. */
+  readerSettings: ReaderSettings
+  readerProjectSettings: Record<string, Partial<ReaderSettings>>
   /** Whether the Reference tab shows: opened from Stages → Transfer, or
    * kept by a project that already holds a reference. Never persisted. */
   referenceOpen: boolean
@@ -252,6 +262,10 @@ interface KoharuStore {
   setTypeBarProfile: (profile: TypeBarProfile | null) => void
   setReading: (reading: boolean) => void
   setReaderFullscreen: (fullscreen: boolean) => void
+  setReaderSettings: (settings: Partial<ReaderSettings>) => void
+  setReaderProjectSettings: (project: string, settings: Partial<ReaderSettings>) => void
+  applyReaderProfile: (project: string | null, profile: Exclude<ReaderProfile, 'custom'>) => void
+  resetReaderSettings: (project: string | null) => void
   setReferenceOpen: (open: boolean) => void
   selectLayers: (layers: LayerId[]) => void
   setTool: (tool: CanvasTool) => void
@@ -309,6 +323,8 @@ export const useKoharuStore = create<KoharuStore>()(
       typeBarProfile: null,
       reading: false,
       readerFullscreen: false,
+      readerSettings: defaultReaderSettings,
+      readerProjectSettings: {},
       referenceOpen: false,
       loading: null,
       selectPages: (selectedPages) => set({ selectedPages: [...new Set(selectedPages)] }),
@@ -343,6 +359,37 @@ export const useKoharuStore = create<KoharuStore>()(
       setReading: (reading) =>
         set({ reading, readerFullscreen: reading ? get().readerFullscreen : false }),
       setReaderFullscreen: (readerFullscreen) => set({ readerFullscreen }),
+      setReaderSettings: (settings) =>
+        set((state) => ({
+          readerSettings: sanitizeReaderSettings({
+            ...state.readerSettings,
+            ...settings,
+            profile: settings.profile ?? 'custom',
+          }),
+        })),
+      setReaderProjectSettings: (project, settings) =>
+        set((state) => ({
+          readerProjectSettings: {
+            ...state.readerProjectSettings,
+            [project]: {
+              ...state.readerProjectSettings[project],
+              ...settings,
+              profile: settings.profile ?? 'custom',
+            },
+          },
+        })),
+      applyReaderProfile: (project, profile) => {
+        const settings = readerProfileSettings(profile)
+        if (project) get().setReaderProjectSettings(project, settings)
+        else get().setReaderSettings(settings)
+      },
+      resetReaderSettings: (project) =>
+        set((state) => {
+          if (!project) return { readerSettings: defaultReaderSettings }
+          const readerProjectSettings = { ...state.readerProjectSettings }
+          delete readerProjectSettings[project]
+          return { readerProjectSettings }
+        }),
       setReferenceOpen: (referenceOpen) => set({ referenceOpen }),
       selectLayers: (selectedLayers) => set({ selectedLayers: [...new Set(selectedLayers)] }),
       setTool: (tool) => set({ tool }),
@@ -389,6 +436,8 @@ export const useKoharuStore = create<KoharuStore>()(
         hiddenLabels,
         typeBarGroups,
         typeBarProfile,
+        readerSettings,
+        readerProjectSettings,
       }) => ({
         tool,
         brush,
@@ -410,6 +459,8 @@ export const useKoharuStore = create<KoharuStore>()(
         hiddenLabels,
         typeBarGroups,
         typeBarProfile,
+        readerSettings,
+        readerProjectSettings,
       }),
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<KoharuStore>
@@ -420,6 +471,21 @@ export const useKoharuStore = create<KoharuStore>()(
           ...saved,
           processingStages,
           typeBarGroups: sanitizeTypeBarGroups(saved.typeBarGroups),
+          readerSettings: sanitizeReaderSettings(saved.readerSettings),
+          readerProjectSettings: Object.fromEntries(
+            Object.entries(saved.readerProjectSettings ?? {}).map(([project, settings]) => {
+              const clean = sanitizeReaderSettings({ ...defaultReaderSettings, ...settings })
+              return [
+                project,
+                Object.fromEntries(
+                  Object.keys(settings ?? {}).map((key) => [
+                    key,
+                    clean[key as keyof ReaderSettings],
+                  ]),
+                ),
+              ]
+            }),
+          ),
         }
       },
     },

@@ -536,6 +536,10 @@
     "text": "Text"
   },
   "reader": {
+    "background": "Fond",
+    "backgroundAuto": "Automatique",
+    "backgroundDark": "Sombre",
+    "backgroundLight": "Clair",
     "coverAlone": "Couverture seule",
     "edit": "Modifier",
     "exitFullscreen": "Quitter le plein écran",
@@ -965,6 +969,33 @@
       "subscription": "Abonnement",
       "title": "Fournisseurs"
     },
+    "reader": {
+      "appearanceSection": "Aspect et gestes",
+      "backgroundDescription": "Automatique prend la couleur adoucie des bords de la page.",
+      "brightness": "Luminosité nocturne",
+      "contextLevel": "Niveau de contexte",
+      "description": "Profils, pages, lecture guidée et fond du lecteur. Rien ne reste en permanence sur la page.",
+      "direction": "Direction",
+      "directionAuto": "Selon la BD",
+      "general": "Général",
+      "guidedSection": "Lecture guidée",
+      "pagesSection": "Profil et pages",
+      "profile": "Profil",
+      "profiles": {
+        "guided": "Guidée",
+        "manga": "Manga",
+        "strip": "Bande verticale",
+        "western": "Occidental"
+      },
+      "reset": "Réinitialiser",
+      "resetProject": "Revenir aux valeurs générales",
+      "scope": "Portée",
+      "scopeDescription": "Général pour tout, ou seulement pour la bande dessinée ouverte ; les contrôles rapides enregistrent pour celle-ci.",
+      "scrollSensitivity": "Sensibilité de la molette",
+      "thisComic": "Cette BD seulement",
+      "title": "Lecture",
+      "transition": "Vitesse de transition"
+    },
     "tabs": {
       "appearance": "Apparence",
       "canvas": "Zone de travail",
@@ -973,6 +1004,7 @@
       "keyboard": "Clavier",
       "pipeline": "Pipeline",
       "providers": "Fournisseurs",
+      "reader": "Lecture",
       "typesetting": "Moteur de rendu",
       "fonts": "Fonts",
       "models": "Models",

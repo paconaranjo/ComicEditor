@@ -536,6 +536,10 @@
     "text": "Text"
   },
   "reader": {
+    "background": "Background",
+    "backgroundAuto": "Automatic",
+    "backgroundDark": "Dark",
+    "backgroundLight": "Light",
     "coverAlone": "Capa sozinha",
     "edit": "Editar",
     "exitFullscreen": "Exit fullscreen",
@@ -965,6 +969,33 @@
       "subscription": "Assinatura",
       "title": "Provedores"
     },
+    "reader": {
+      "appearanceSection": "Appearance and gestures",
+      "backgroundDescription": "Automatic takes the softened colour of the page borders.",
+      "brightness": "Night brightness",
+      "contextLevel": "Context level",
+      "description": "Profiles, pages, guided reading and the viewer background. Nothing stays permanently on the page.",
+      "direction": "Direction",
+      "directionAuto": "From the comic",
+      "general": "General",
+      "guidedSection": "Guided reading",
+      "pagesSection": "Profile and pages",
+      "profile": "Profile",
+      "profiles": {
+        "guided": "Guided",
+        "manga": "Manga",
+        "strip": "Vertical strip",
+        "western": "Western"
+      },
+      "reset": "Reset values",
+      "resetProject": "Reset to the general ones",
+      "scope": "Scope",
+      "scopeDescription": "General for everything, or only for the open comic; the reader quick controls save to this comic.",
+      "scrollSensitivity": "Wheel sensitivity",
+      "thisComic": "Only this comic",
+      "title": "Reader",
+      "transition": "Transition speed"
+    },
     "tabs": {
       "appearance": "Aparência",
       "canvas": "Tela",
@@ -973,6 +1004,7 @@
       "keyboard": "Teclado",
       "pipeline": "Pipeline",
       "providers": "Provedores",
+      "reader": "Reader",
       "typesetting": "Renderizador",
       "fonts": "Fonts",
       "models": "Models",
