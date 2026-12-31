@@ -7541,9 +7541,9 @@ dependencies = [
 
 [[package]]
 name = "opencl-sys"
-version = "0.6.7"
+version = "0.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "724440ed7501c237cf9c2ef1b61d7ca8e5ab5d33780832d995d297a89ca8badb"
+checksum = "78abd8704e842194d59c122fbb77b3a5e74158659a7b9111c120bdd7e102a92b"
 dependencies = [
  "libc",
 ]
