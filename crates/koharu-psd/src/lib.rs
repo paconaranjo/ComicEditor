@@ -116,12 +116,11 @@ pub fn export_with_color(
         export.background(background)?;
     }
     if let Some((blend, opacity)) = color_properties {
-        let name = labels.color.clone();
         let drawn = drawn(frame.color(), || "color".to_owned())?;
         export.leaf(
             Some(drawn),
             Leaf {
-                name: &name,
+                name: labels.color.as_str(),
                 visible: true,
                 opacity: alpha(opacity),
                 blend,

@@ -179,20 +179,10 @@ pub async fn transfer_reference_texts(
             .clone();
         let image = reference_image(&app, index)?;
         let session = app.session()?;
-        let (project, page_number) = {
-            let session = session.lock();
-            let project = session.project();
-            let number = project
-                .pages()
-                .position(|candidate| candidate.id == page)
-                .context("the page is gone")?
-                + 1;
-            (project, number)
-        };
+        let project = session.lock().project();
         let (edit, report) = build_transfer(
             &project,
             page,
-            page_number,
             &alignment,
             &name,
             &choices,
@@ -334,10 +324,9 @@ fn batch_state(
         .transfers
         .iter()
         .any(|transfer| transfer.page == page && &transfer.reference == name);
-    let color_passed = reference
-        .colors
-        .iter()
-        .any(|color| color.page == page && &color.reference == name && color.visible);
+    let color_passed = reference.colors.iter().any(|color| {
+        color.page == page && color.reference.as_str() == name.as_str() && color.visible
+    });
     if (!want_texts || texts_passed) && (!want_color || color_passed) {
         return (BatchState::Passed, None);
     }
@@ -429,7 +418,7 @@ fn build_batch(
         let position = positions[&held.page];
         let (_, paired) = batch_state(reference, position, held.page, want_texts, want_color);
         let (name, alignment) = paired.context("confirm the alignment before passing texts")?;
-        let (page_ops, page_report) = build_page_ops(
+        let (page_ops, mut page_report) = build_page_ops(
             project,
             held.page,
             &alignment,
@@ -448,13 +437,12 @@ fn build_batch(
         report.patch_bytes += page_report.patch_bytes;
         report.sharpness_warning |= page_report.sharpness_warning;
         report.background_warnings += page_report.background_warnings;
-        let mut page_report = page_report;
         if let Some(color) = color {
             page_report.color = true;
             page_report.color_intensity = color.intensity;
             page_report.color_keep_lines = color.keep_lines;
             report.color_pages += 1;
-            colored.push(color.entry(held.page, &name));
+            colored.push(color.entry(held.page, name.as_str()));
         }
         if page_report.editable + page_report.pixels + page_report.both > 0 || page_report.color {
             report.passed_pages += 1;
@@ -524,13 +512,17 @@ struct Target {
 fn build_transfer(
     project: &Project,
     page_id: PageId,
-    page_number: usize,
     alignment: &ReferenceAlignment,
     reference_name: &str,
     choices: &[TransferChoice],
     color: Option<ColorChoice>,
     image: &DynamicImage,
 ) -> anyhow::Result<(Option<Edit>, TransferReport)> {
+    let page_number = project
+        .pages()
+        .position(|candidate| candidate.id == page_id)
+        .context("the page is gone")?
+        + 1;
     let (mut ops, mut report) =
         build_page_ops(project, page_id, alignment, reference_name, choices, image)?;
     if let Some(color) = color {
@@ -1459,7 +1451,6 @@ mod tests {
         let (edit, report) = build_transfer(
             &project,
             page,
-            1,
             &alignment,
             "001",
             &choices,
@@ -1735,7 +1726,6 @@ mod tests {
         let (edit, report) = build_transfer(
             &project,
             page,
-            1,
             &alignment,
             "001",
             &[],

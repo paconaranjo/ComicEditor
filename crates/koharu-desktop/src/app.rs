@@ -611,8 +611,7 @@ fn draw(
     // export refuses instead of dropping it silently.
     let color = crate::commands::reference::color_for(session, page)
         .inspect_err(|error| tracing::warn!("reference colour not drawn: {error:#}"))
-        .ok()
-        .flatten();
+        .unwrap_or_default();
     let frame = renderer.render_project_with_color(session, &project, page, color)?;
     Snapshot::new(frame, session, project).context("the page is gone")
 }
