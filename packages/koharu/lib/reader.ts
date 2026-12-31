@@ -401,3 +401,124 @@ export function readerGuidedStep(
   if (next >= 0 && next < count) return { panel: next, pageBy: 0, land: null }
   return { panel: null, pageBy: by, land: by > 0 ? 'first' : 'last' }
 }
+
+/** Ajustes → Leer (96 phase 4): one shape for the general settings and for
+ * a comic's own overrides, so the quick controls and the panel agree. */
+export type ReaderProfile = 'western' | 'manga' | 'guided' | 'strip' | 'custom'
+export type ReaderBackground = 'auto' | 'dark' | 'light'
+
+export interface ReaderSettings {
+  profile: ReaderProfile
+  /** Null follows the chapter, then Etapas' reading order. */
+  direction: ReaderDirection | null
+  pages: ReaderPages
+  guided: boolean
+  guidedContext: boolean
+  /** How dark the context around a guided panel goes, 0–0.85. */
+  guidedContextLevel: number
+  guidedMargin: number
+  guidedTransitionMs: number
+  background: ReaderBackground
+  /** Night brightness of the viewer only, 40–100 %. */
+  brightness: number
+  scrollSensitivity: number
+}
+
+export const defaultReaderSettings: ReaderSettings = {
+  profile: 'custom',
+  direction: null,
+  pages: 'auto',
+  guided: false,
+  guidedContext: true,
+  guidedContextLevel: 0.55,
+  guidedMargin: 0.06,
+  guidedTransitionMs: 380,
+  background: 'auto',
+  brightness: 100,
+  scrollSensitivity: 1,
+}
+
+const clamp = (value: unknown, fallback: number, min: number, max: number) =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, value))
+    : fallback
+
+/** A persisted reader setting, made safe to use: known choices only,
+ * numbers clamped, anything else back to the default. */
+export function sanitizeReaderSettings(value: unknown): ReaderSettings {
+  const saved = (value ?? {}) as Partial<ReaderSettings>
+  const profiles: ReaderProfile[] = ['western', 'manga', 'guided', 'strip', 'custom']
+  return {
+    profile: profiles.includes(saved.profile as ReaderProfile)
+      ? (saved.profile as ReaderProfile)
+      : 'custom',
+    direction: saved.direction === 'ltr' || saved.direction === 'rtl' ? saved.direction : null,
+    pages: saved.pages === 'one' || saved.pages === 'double' ? saved.pages : 'auto',
+    guided: saved.guided === true,
+    guidedContext: saved.guidedContext !== false,
+    guidedContextLevel: clamp(saved.guidedContextLevel, 0.55, 0, 0.85),
+    guidedMargin: clamp(saved.guidedMargin, 0.06, 0, 0.2),
+    guidedTransitionMs: clamp(saved.guidedTransitionMs, 380, 0, 900),
+    background:
+      saved.background === 'dark' || saved.background === 'light' ? saved.background : 'auto',
+    brightness: clamp(saved.brightness, 100, 40, 100),
+    scrollSensitivity: clamp(saved.scrollSensitivity, 1, 0.5, 2),
+  }
+}
+
+/** A reading profile as the settings it sets; the rest stays as chosen. */
+export function readerProfileSettings(
+  profile: Exclude<ReaderProfile, 'custom'>,
+): Partial<ReaderSettings> {
+  switch (profile) {
+    case 'western':
+      return { profile, direction: 'ltr', pages: 'auto', guided: false }
+    case 'manga':
+      return { profile, direction: 'rtl', pages: 'auto', guided: false }
+    case 'guided':
+      return { profile, pages: 'auto', guided: true, guidedContext: true }
+    case 'strip':
+      return { profile, direction: 'ltr', pages: 'one', guided: false }
+  }
+}
+
+/** The adaptive viewer background from a page thumbnail's pixels: the
+ * outer border band, trimmed of its extremes, softened toward its own
+ * grey so the page melts into the room without a hard frame or glare.
+ * Returns straight RGBA 0–1, as the canvas takes it. */
+export function readerAdaptiveBackground(
+  pixels: ArrayLike<number>,
+  width: number,
+  height: number,
+): [number, number, number, number] {
+  const fallback: [number, number, number, number] = [0.07, 0.07, 0.07, 1]
+  if (width < 4 || height < 4 || pixels.length < width * height * 4) return fallback
+  const bandX = Math.max(1, Math.round(width * 0.04))
+  const bandY = Math.max(1, Math.round(height * 0.04))
+  const channels: number[][] = [[], [], []]
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (x >= bandX && x < width - bandX && y >= bandY && y < height - bandY) continue
+      const at = (y * width + x) * 4
+      if (pixels[at + 3] < 128) continue
+      for (let channel = 0; channel < 3; channel += 1) {
+        channels[channel].push(pixels[at + channel] / 255)
+      }
+    }
+  }
+  if (channels[0].length === 0) return fallback
+  const trimmed = channels.map((values) => {
+    values.sort((a, b) => a - b)
+    const cut = Math.floor(values.length * 0.1)
+    const kept = values.slice(cut, values.length - cut || undefined)
+    return kept.reduce((sum, value) => sum + value, 0) / kept.length
+  })
+  const grey = trimmed[0] * 0.2126 + trimmed[1] * 0.7152 + trimmed[2] * 0.0722
+  // Halfway to grey, then eased away from pure white/black so controls
+  // and the page edge both stay readable.
+  const softened = trimmed.map((value) => {
+    const mixed = value * 0.55 + grey * 0.45
+    return Math.min(0.92, Math.max(0.04, mixed * 0.94 + 0.03))
+  })
+  return [softened[0], softened[1], softened[2], 1]
+}

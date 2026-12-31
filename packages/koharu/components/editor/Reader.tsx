@@ -2,7 +2,18 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { ArrowLeftRight, BookOpen, Frame, Maximize, Minimize, Minus, Plus } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  BookOpen,
+  Contrast,
+  Frame,
+  Maximize,
+  Minimize,
+  Minus,
+  Moon,
+  Plus,
+  Sun,
+} from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -16,11 +27,13 @@ import { useHotkeys } from 'react-hotkeys-hook'
 import { useTranslation } from 'react-i18next'
 
 import { useCanvasViewport } from '@/components/editor/CanvasWorkspace'
+import { toRgba } from '@/lib/color'
 import { useGallery } from '@/lib/gallery'
 import { send, thumbnailKey, usePreferences, useProject } from '@/lib/queries'
 import {
   clampReaderZoom,
   nextReaderZoom,
+  readerAdaptiveBackground,
   readerCameraBetween,
   readerCentre,
   readerDirection,
@@ -39,7 +52,9 @@ import {
   type ReaderBounds,
   type ReaderCamera,
   type ReaderDirection,
+  type ReaderBackground,
   type ReaderPages,
+  type ReaderSettings,
 } from '@/lib/reader'
 import { pressesSpace } from '@/lib/shortcuts'
 import { useKoharuStore } from '@/lib/store'
@@ -56,11 +71,6 @@ import { cn } from '@koharu/ui/lib/utils'
 /** How near the bottom, in pixels, the pointer brings up the page indicator. */
 const indicatorReach = 80
 
-/** The way pages turn when the chapter doesn't say, a viewer's own choice. */
-const directionKey = 'koharu.reader.direction'
-const pagesKey = 'koharu.reader.pages'
-const guidedKey = 'koharu.reader.guided'
-const contextKey = 'koharu.reader.guidedContext'
 type Turning = ReaderDirection
 
 /** A spread: the indexes of the pages it shows side by side, in reading order. */
@@ -84,33 +94,6 @@ function standsAlone(side: PageSide | null | undefined, direction: Turning): boo
   return direction === 'rtl' ? side === 'left' : side === 'right'
 }
 
-function storedDirection(): Turning | null {
-  try {
-    const stored = window.localStorage.getItem(directionKey)
-    return stored === 'ltr' || stored === 'rtl' ? stored : null
-  } catch {
-    return null
-  }
-}
-
-function storedFlag(key: string, fallback: boolean): boolean {
-  try {
-    const stored = window.localStorage.getItem(key)
-    return stored === null ? fallback : stored === '1'
-  } catch {
-    return fallback
-  }
-}
-
-function storedPages(): ReaderPages {
-  try {
-    const stored = window.localStorage.getItem(pagesKey)
-    return stored === 'one' || stored === 'double' ? stored : 'auto'
-  } catch {
-    return 'auto'
-  }
-}
-
 /** The reader: the open project's pages fit to the window, two at a time as a book's spread while
  * the window is wider than tall, with no editing. Keys, clicks on either half, and the wheel turn
  * pages, in the chapter's direction. */
@@ -122,10 +105,26 @@ export function Reader() {
   const pages = project?.pages ?? []
   const index = pages.findIndex((page) => page.id === project?.page)
   const reading = useGallery((state) => (project ? state.readings[project.name] : undefined))
+  const generalSettings = useKoharuStore((state) => state.readerSettings)
+  const projectSettings = useKoharuStore((state) =>
+    project ? state.readerProjectSettings[project.name] : undefined,
+  )
+  const settings: ReaderSettings = { ...generalSettings, ...projectSettings }
+  const setGeneralSettings = useKoharuStore((state) => state.setReaderSettings)
+  const setProjectSettings = useKoharuStore((state) => state.setReaderProjectSettings)
+  // Quick controls inside a comic are that comic's own, over the general
+  // Ajustes → Leer; the panel can reset them back to the general ones.
+  const updateSettings = useCallback(
+    (next: Partial<ReaderSettings>) => {
+      if (project) setProjectSettings(project.name, next)
+      else setGeneralSettings(next)
+    },
+    [project, setGeneralSettings, setProjectSettings],
+  )
   // A webtoon's strip: a chapter its site calls vertical, or an imported image cut into pages,
   // which show its regions.
   const strip = reading?.direction === 'vertical' || pages.some((page) => page.background?.region)
-  const [chosen, setChosen] = useState<Turning | null>(storedDirection)
+  const chosen = settings.direction
   const readingOrder = usePreferences().data?.pipeline?.detector?.reading_order
   const preferred = readerDirection(undefined, chosen, readingOrder)
   const direction: Turning = readerDirection(reading?.direction, chosen, readingOrder)
@@ -146,7 +145,7 @@ export function Reader() {
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
-  const [pagesMode, setPagesMode] = useState<ReaderPages>(storedPages)
+  const pagesMode = settings.pages
   const spreading = spreadingPages(pagesMode, wide, strip)
   const [shifted, setShifted] = useState(false)
   const firstAlone = standsAlone(reading?.firstPage, direction) !== shifted
@@ -195,9 +194,9 @@ export function Reader() {
 
   // Guided reading (96 phase 3): each panel enlarged and centred, with no
   // frame and no panel numbers; the context around it dims, or goes clean.
-  const [guided, setGuided] = useState(() => storedFlag(guidedKey, false))
-  const [guidedContext, setGuidedContext] = useState(() => storedFlag(contextKey, true))
-  const [guidedMargin, setGuidedMargin] = useState(0.06)
+  const guided = settings.guided
+  const guidedContext = settings.guidedContext
+  const guidedMargin = settings.guidedMargin
   const [panelAt, setPanelAt] = useState<number | null>(null)
   const panelAtRef = useRef<number | null>(null)
   const pendingPanel = useRef<'first' | 'last' | null>(null)
@@ -261,13 +260,15 @@ export function Reader() {
     guidedReliable && panelAt !== null
       ? guidedPanels[Math.min(panelAt, guidedPanels.length - 1)]
       : undefined
+  const guidedTransitionRef = useRef(settings.guidedTransitionMs)
+  guidedTransitionRef.current = settings.guidedTransitionMs
   const moveGuidedCamera = useCallback((target: ReaderCamera) => {
     guidedCamera.current = target
     setGuidedCameraShown(target)
     const from = useKoharuStore.getState().camera
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     cancelAnimationFrame(guidedAnimation.current)
-    if (!from || reduced || from.zoom <= 0) {
+    if (!from || reduced || guidedTransitionRef.current <= 0 || from.zoom <= 0) {
       setGuidedAnimating(false)
       send(commands.setCamera, target)
       return
@@ -275,7 +276,7 @@ export function Reader() {
     setGuidedAnimating(true)
     const started = performance.now()
     const step = (now: number) => {
-      const fraction = (now - started) / 380
+      const fraction = (now - started) / guidedTransitionRef.current
       send(commands.setCamera, readerCameraBetween(from, target, fraction))
       if (fraction < 1) guidedAnimation.current = requestAnimationFrame(step)
       else setGuidedAnimating(false)
@@ -321,12 +322,7 @@ export function Reader() {
   }, [guided, panelAt, guidedSpreadKey, guidedMargin, wide, moveGuidedCamera])
   useEffect(() => () => cancelAnimationFrame(guidedAnimation.current), [])
   const chooseGuided = (next: boolean) => {
-    setGuided(next)
-    try {
-      window.localStorage.setItem(guidedKey, next ? '1' : '0')
-    } catch {
-      // A viewer without storage keeps it for now only.
-    }
+    updateSettings({ guided: next })
     lastGuidedSpread.current = ''
     pendingPanel.current = 'first'
     if (!next) {
@@ -337,14 +333,7 @@ export function Reader() {
       send(commands.fit)
     }
   }
-  const chooseContext = (next: boolean) => {
-    setGuidedContext(next)
-    try {
-      window.localStorage.setItem(contextKey, next ? '1' : '0')
-    } catch {
-      // A viewer without storage keeps it for now only.
-    }
-  }
+  const chooseContext = (next: boolean) => updateSettings({ guidedContext: next })
 
   // Zoom as a multiple of the fit zoom (100–400 %); turning a page restores the fit.
   const [zoomRatio, setZoomRatio] = useState(1)
@@ -467,6 +456,98 @@ export function Reader() {
     show(target)
   }
 
+  // Fondo Automático/Oscuro/Claro: the workspace around the page takes
+  // the page borders' softened colour, sampled from the thumbnails the
+  // strip already fetches, and eases between pages. The native canvas
+  // paints it; nothing opaque is drawn over the page here.
+  const backgroundCache = useRef(new Map<string, [number, number, number, number]>())
+  const backgroundShown = useRef<[number, number, number, number] | null>(null)
+  const backgroundAnimation = useRef(0)
+  const spreadPageIds = spread?.map((pageIndex) => pages[pageIndex]?.id).join(',') ?? ''
+  useEffect(() => {
+    let disposed = false
+    const theme = (variable: string) =>
+      toRgba(getComputedStyle(document.documentElement).getPropertyValue(variable))
+    const paint = (workspace: [number, number, number, number]) => {
+      const from = backgroundShown.current
+      cancelAnimationFrame(backgroundAnimation.current)
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const sendColors = (color: [number, number, number, number]) => {
+        backgroundShown.current = color
+        send(commands.setColors, {
+          workspace: color,
+          selection: theme('--canvas-selection'),
+          ruler: theme('--surface-toolbar'),
+          ruler_ink: theme('--muted-foreground'),
+        })
+      }
+      if (!from || reduced) {
+        sendColors(workspace)
+        return
+      }
+      const started = performance.now()
+      const step = (now: number) => {
+        if (disposed) return
+        const fraction = Math.min(1, (now - started) / 380)
+        const eased = fraction * fraction * (3 - 2 * fraction)
+        sendColors(
+          from.map((value, channel) => value + (workspace[channel] - value) * eased) as [
+            number,
+            number,
+            number,
+            number,
+          ],
+        )
+        if (fraction < 1) backgroundAnimation.current = requestAnimationFrame(step)
+      }
+      backgroundAnimation.current = requestAnimationFrame(step)
+    }
+    if (settings.background === 'dark') paint(toRgba('#111111'))
+    else if (settings.background === 'light') paint(toRgba('#f2f2f2'))
+    else {
+      const ids = spreadPageIds ? spreadPageIds.split(',') : []
+      void Promise.all(
+        ids.map(async (id) => {
+          const cached = backgroundCache.current.get(id)
+          if (cached) return cached
+          try {
+            const bytes = new Uint8Array(await commands.getPageThumbnail(id))
+            const bitmap = await createImageBitmap(new Blob([bytes.buffer], { type: 'image/webp' }))
+            const canvas = document.createElement('canvas')
+            canvas.width = bitmap.width
+            canvas.height = bitmap.height
+            const context = canvas.getContext('2d')
+            if (!context) return null
+            context.drawImage(bitmap, 0, 0)
+            bitmap.close()
+            const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+            const color = readerAdaptiveBackground(pixels, canvas.width, canvas.height)
+            backgroundCache.current.set(id, color)
+            return color
+          } catch {
+            return null
+          }
+        }),
+      ).then((colors) => {
+        if (disposed) return
+        const found = colors.filter(Boolean) as [number, number, number, number][]
+        if (found.length === 0) {
+          paint(toRgba('#111111'))
+          return
+        }
+        paint(
+          [0, 1, 2, 3].map(
+            (channel) => found.reduce((sum, color) => sum + color[channel], 0) / found.length,
+          ) as [number, number, number, number],
+        )
+      })
+    }
+    return () => {
+      disposed = true
+      cancelAnimationFrame(backgroundAnimation.current)
+    }
+  }, [settings.background, spreadPageIds])
+
   const forwardKey = direction === 'rtl' ? 'arrowleft' : 'arrowright'
   const backwardKey = direction === 'rtl' ? 'arrowright' : 'arrowleft'
   useHotkeys([forwardKey, 'arrowdown', 'pagedown'], () => turn(1), { preventDefault: true })
@@ -492,7 +573,11 @@ export function Reader() {
       return
     }
     const now = performance.now()
-    if (now - wheeling.current < 250 || Math.abs(event.deltaY) < 4) return
+    if (
+      now - wheeling.current < 250 / settings.scrollSensitivity ||
+      Math.abs(event.deltaY) < 4 / settings.scrollSensitivity
+    )
+      return
     wheeling.current = now
     turn(wheelTurn(event.deltaY, direction))
   }
@@ -608,24 +693,9 @@ export function Reader() {
     }, 260)
   }
 
-  const flip = () => {
-    const next: Turning = preferred === 'rtl' ? 'ltr' : 'rtl'
-    setChosen(next)
-    try {
-      window.localStorage.setItem(directionKey, next)
-    } catch {
-      // A viewer without storage keeps it for now only.
-    }
-  }
+  const flip = () => updateSettings({ direction: preferred === 'rtl' ? 'ltr' : 'rtl' })
 
-  const choosePages = (next: ReaderPages) => {
-    setPagesMode(next)
-    try {
-      window.localStorage.setItem(pagesKey, next)
-    } catch {
-      // A viewer without storage keeps it for now only.
-    }
-  }
+  const choosePages = (next: ReaderPages) => updateSettings({ pages: next })
 
   const [fullscreen, setFullscreen] = useState(false)
   const setReaderFullscreen = useKoharuStore((state) => state.setReaderFullscreen)
@@ -788,6 +858,14 @@ export function Reader() {
           }}
         />
       </div>
+      {/* Night brightness dims the viewer only, never the page file. */}
+      {settings.brightness < 100 && (
+        <div
+          aria-hidden='true'
+          className='pointer-events-none absolute inset-0 bg-black'
+          style={{ opacity: (100 - settings.brightness) / 100 }}
+        />
+      )}
       <div
         className={cn(
           'pointer-events-none absolute inset-x-0 bottom-3 flex justify-center transition-opacity duration-150',
@@ -907,10 +985,34 @@ export function Reader() {
                 aria-label={t('reader.guidedMargin')}
                 title={t('reader.guidedMargin')}
                 className='h-1 w-16 cursor-pointer accent-primary'
-                onChange={(event) => setGuidedMargin(Number(event.target.value) / 100)}
+                onChange={(event) =>
+                  updateSettings({ guidedMargin: Number(event.target.value) / 100 })
+                }
               />
             </>
           )}
+          <div className='flex items-center' role='group' aria-label={t('reader.background')}>
+            {(
+              [
+                ['auto', Contrast, t('reader.backgroundAuto')],
+                ['dark', Moon, t('reader.backgroundDark')],
+                ['light', Sun, t('reader.backgroundLight')],
+              ] as const
+            ).map(([value, Icon, label]) => (
+              <Button
+                key={value}
+                size='sm'
+                variant='ghost'
+                className='h-6 px-1.5 text-[10px] aria-pressed:bg-foreground/[0.07] aria-pressed:text-foreground'
+                aria-pressed={settings.background === value}
+                aria-label={label}
+                title={label}
+                onClick={() => updateSettings({ background: value as ReaderBackground })}
+              >
+                <Icon className='size-3' />
+              </Button>
+            ))}
+          </div>
           <Button
             size='sm'
             variant='ghost'
@@ -943,7 +1045,7 @@ export function Reader() {
             top: activePanel.y0 * guidedCameraShown.zoom + guidedCameraShown.y,
             width: (activePanel.x1 - activePanel.x0) * guidedCameraShown.zoom,
             height: (activePanel.y1 - activePanel.y0) * guidedCameraShown.zoom,
-            boxShadow: `0 0 0 9999px ${guidedContext ? 'rgba(0,0,0,0.55)' : 'rgb(0,0,0)'}`,
+            boxShadow: `0 0 0 9999px ${guidedContext ? `rgba(0,0,0,${settings.guidedContextLevel})` : 'rgb(0,0,0)'}`,
           }}
         />
       )}

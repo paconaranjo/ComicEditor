@@ -536,6 +536,10 @@
     "text": "Texto"
   },
   "reader": {
+    "background": "Fondo",
+    "backgroundAuto": "Automático",
+    "backgroundDark": "Oscuro",
+    "backgroundLight": "Claro",
     "coverAlone": "Portada sola",
     "edit": "Editar",
     "exitFullscreen": "Salir de pantalla completa",
@@ -965,6 +969,33 @@
       "subscription": "Suscripción",
       "title": "Proveedores"
     },
+    "reader": {
+      "appearanceSection": "Aspecto y gestos",
+      "backgroundDescription": "Automático toma el color suavizado de los bordes de la página.",
+      "brightness": "Brillo nocturno",
+      "contextLevel": "Nivel de contexto",
+      "description": "Perfiles, páginas, lectura guiada y fondo del visor. Nada queda permanente sobre la página.",
+      "direction": "Dirección",
+      "directionAuto": "Según el cómic",
+      "general": "General",
+      "guidedSection": "Lectura guiada",
+      "pagesSection": "Perfil y páginas",
+      "profile": "Perfil",
+      "profiles": {
+        "guided": "Guiada",
+        "manga": "Manga",
+        "strip": "Tira vertical",
+        "western": "Occidental"
+      },
+      "reset": "Restablecer valores",
+      "resetProject": "Restablecer a los generales",
+      "scope": "Alcance",
+      "scopeDescription": "General para todo, o solo para el cómic abierto; los controles rápidos de Leer guardan en este cómic.",
+      "scrollSensitivity": "Sensibilidad de rueda",
+      "thisComic": "Solo este cómic",
+      "title": "Leer",
+      "transition": "Velocidad de transición"
+    },
     "tabs": {
       "appearance": "Apariencia",
       "canvas": "Lienzo",
@@ -973,6 +1004,7 @@
       "keyboard": "Teclado",
       "pipeline": "Etapas",
       "providers": "Proveedores",
+      "reader": "Leer",
       "typesetting": "Renderizador",
       "fonts": "Fuentes",
       "models": "Modelos",

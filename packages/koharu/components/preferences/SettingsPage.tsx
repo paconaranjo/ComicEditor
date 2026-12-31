@@ -8,6 +8,7 @@ import {
   Keyboard,
   KeyRound,
   Library,
+  BookOpen,
   Boxes,
   ChevronDown,
   Info,
@@ -40,6 +41,7 @@ import {
   PreferenceSection,
 } from '@/components/preferences/PreferenceFields'
 import { ProviderPreferences } from '@/components/preferences/ProviderPreferences'
+import { ReaderPreferences } from '@/components/preferences/ReaderPreferences'
 import { ServersPreferences } from '@/components/preferences/ServersPreferences'
 import { TypesettingPreferences } from '@/components/preferences/TypesettingPreferences'
 import { nativeNames } from '@/lib/i18n'
@@ -52,6 +54,7 @@ import {
   useEditPreferences,
   useModels,
   usePreferences,
+  useProject,
 } from '@/lib/queries'
 import { reportsConfigured } from '@/lib/sentry'
 import { useKoharuStore, type CanvasColor } from '@/lib/store'
@@ -67,6 +70,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/t
 const tabs = [
   ['appearance', Palette],
   ['canvas', Pencil],
+  ['reader', BookOpen],
   ['keyboard', Keyboard],
   ['hardware', Gpu],
   ['pipeline', Cpu],
@@ -83,6 +87,7 @@ export function SettingsPage() {
   const setOpen = useKoharuStore((state) => state.setSettingsOpen)
   const tab = useKoharuStore((state) => state.settingsTab)
   const preferences = usePreferences().data
+  const project = useProject().data
   const models = useModels().data ?? []
   const { edit, flush } = useEditPreferences()
 
@@ -150,6 +155,9 @@ export function SettingsPage() {
             </TabsContent>
             <TabsContent value='canvas'>
               <CanvasPreferences />
+            </TabsContent>
+            <TabsContent value='reader'>
+              <ReaderPreferences project={project?.name ?? null} />
             </TabsContent>
             <TabsContent value='keyboard'>
               <KeyboardPreferences />
