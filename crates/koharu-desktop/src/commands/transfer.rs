@@ -324,12 +324,9 @@ fn batch_state(
         .transfers
         .iter()
         .any(|transfer| transfer.page == page && &transfer.reference == name);
-    let color_passed = reference
-        .colors
-        .iter()
-        .any(|color| {
-            color.page == page && color.reference.as_str() == name.as_str() && color.visible
-        });
+    let color_passed = reference.colors.iter().any(|color| {
+        color.page == page && color.reference.as_str() == name.as_str() && color.visible
+    });
     if (!want_texts || texts_passed) && (!want_color || color_passed) {
         return (BatchState::Passed, None);
     }

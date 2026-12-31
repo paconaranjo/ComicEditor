@@ -51,7 +51,7 @@ pub enum ExportFormat {
     Images(ImageFormat),
     /// With the names of the layers the scene names nothing, in the
     /// interface's language.
-    Psd(Labels),
+    Psd(Box<Labels>),
     Cbz(ImageFormat),
     Pdf,
 }
@@ -539,10 +539,7 @@ fn write(
                             .map_err(anyhow::Error::from)
                     })
                 };
-                file(
-                    page_file(&number, name, "psd", &mut taken),
-                    psd.map_err(Into::into),
-                )?;
+                file(page_file(&number, name, "psd", &mut taken), psd)?;
             }
         }
         ExportFormat::Cbz(format) => {
