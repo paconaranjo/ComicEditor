@@ -5,6 +5,10 @@ import {
   nextReaderZoom,
   readerCentre,
   readerDirection,
+  readerPageAtProgress,
+  readerProgress,
+  readerReadingTime,
+  readerThumbnailOrder,
   readerPan,
   readerSwipe,
   readerZoomAt,
@@ -87,5 +91,29 @@ describe('reader gestures', () => {
     expect(readerCentre(500, 1000)).toBe(true)
     expect(readerCentre(100, 1000)).toBe(false)
     expect(readerCentre(900, 1000)).toBe(false)
+  })
+})
+
+describe('reader thumbnails', () => {
+  it('lays the strip out in reading order, right to left for manga', () => {
+    expect(readerThumbnailOrder(4, 'ltr')).toEqual([0, 1, 2, 3])
+    expect(readerThumbnailOrder(4, 'rtl')).toEqual([3, 2, 1, 0])
+    expect(readerThumbnailOrder(0, 'ltr')).toEqual([])
+  })
+
+  it('maps progress to pages and back', () => {
+    expect(readerProgress(0, 5)).toBe(0)
+    expect(readerProgress(2, 5)).toBe(0.5)
+    expect(readerProgress(4, 5)).toBe(1)
+    expect(readerPageAtProgress(0, 5)).toBe(0)
+    expect(readerPageAtProgress(0.5, 5)).toBe(2)
+    expect(readerPageAtProgress(1, 5)).toBe(4)
+    expect(readerPageAtProgress(2, 5)).toBe(4)
+  })
+
+  it('shows reading time as minutes and seconds, hours when it passes one', () => {
+    expect(readerReadingTime(0)).toBe('0:00')
+    expect(readerReadingTime(65)).toBe('1:05')
+    expect(readerReadingTime(3661)).toBe('1:01:01')
   })
 })

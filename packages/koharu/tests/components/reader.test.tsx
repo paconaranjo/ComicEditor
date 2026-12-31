@@ -111,3 +111,57 @@ describe('Reader fullscreen', () => {
     expect(exitFullscreen).toHaveBeenCalled()
   })
 })
+
+describe('Reader thumbnails', () => {
+  it('opens with M, marks the current page without a frame, and jumps on a thumbnail', async () => {
+    const project: ProjectView = {
+      name: 'Book',
+      page: 'p2',
+      pages: [summary('p1'), summary('p2'), summary('p3'), summary('p4')],
+      history: { steps: [], current: 0 },
+      meta: {},
+      revisions: {},
+    }
+    queryClient.setQueryData(projectKey, project)
+    queryClient.setQueryData(preferencesKey, { pipeline: { detector: {} } })
+    const show = vi.spyOn(commands, 'show').mockResolvedValue(undefined as never)
+    vi.spyOn(commands, 'fit').mockResolvedValue(undefined as never)
+    vi.spyOn(commands, 'setViewport').mockResolvedValue(undefined as never)
+    vi.spyOn(commands, 'getPageThumbnail').mockResolvedValue([1, 2, 3] as never)
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Reader />
+      </QueryClientProvider>,
+    )
+    expect(screen.queryByRole('group', { name: 'Page thumbnails' })).not.toBeInTheDocument()
+
+    fireEvent.keyDown(document, { key: 'm', code: 'KeyM' })
+    const strip = await screen.findByRole('group', { name: 'Page thumbnails' })
+    expect(strip).toBeInTheDocument()
+    expect(screen.getByText('Page 2 of 4')).toBeInTheDocument()
+    const current = screen.getByRole('button', { name: 'Go to page 2' })
+    expect(current).toHaveAttribute('aria-current', 'page')
+    expect(current.className).toContain('opacity-100')
+    expect(current.className).toContain('scale-105')
+    expect(current.className).not.toContain('border')
+    expect(screen.getByRole('button', { name: 'Go to page 1' }).className).toContain('opacity-45')
+    await waitFor(() => expect(commands.getPageThumbnail).toHaveBeenCalled())
+
+    show.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Go to page 4' }))
+    await waitFor(() => expect(show).toHaveBeenCalledWith('p4', null))
+    // The bar stays open after the jump.
+    expect(screen.getByRole('group', { name: 'Page thumbnails' })).toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('slider', { name: 'Reading progress' }), {
+      target: { value: '0' },
+    })
+    await waitFor(() => expect(show).toHaveBeenLastCalledWith('p1', null))
+
+    fireEvent.keyDown(document, { key: 'm', code: 'KeyM' })
+    await waitFor(() =>
+      expect(screen.queryByRole('group', { name: 'Page thumbnails' })).not.toBeInTheDocument(),
+    )
+  })
+})
