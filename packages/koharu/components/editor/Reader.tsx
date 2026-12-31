@@ -1,5 +1,6 @@
 'use client'
 
+import { useQuery } from '@tanstack/react-query'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ArrowLeftRight, BookOpen, Maximize, Minimize, Minus, Plus } from 'lucide-react'
 import {
@@ -16,14 +17,18 @@ import { useTranslation } from 'react-i18next'
 
 import { useCanvasViewport } from '@/components/editor/CanvasWorkspace'
 import { useGallery } from '@/lib/gallery'
-import { send, usePreferences, useProject } from '@/lib/queries'
+import { send, thumbnailKey, usePreferences, useProject } from '@/lib/queries'
 import {
   clampReaderZoom,
   nextReaderZoom,
   readerCentre,
   readerDirection,
+  readerPageAtProgress,
   readerPan,
+  readerProgress,
+  readerReadingTime,
   readerSwipe,
+  readerThumbnailOrder,
   readerZoomAt,
   spreadingPages,
   wheelTurn,
@@ -213,6 +218,45 @@ export function Reader() {
   useHotkeys('-', () => applyZoom(zoomRef.current / 1.25), { preventDefault: true })
   useHotkeys('0', () => applyZoom(1), { preventDefault: true })
 
+  // The thumbnail bar: hidden until a centre tap or M, over a dimmed page, with
+  // nothing permanent on the page while it is closed.
+  const [thumbnails, setThumbnails] = useState(false)
+  const [readingSeconds, setReadingSeconds] = useState(0)
+  const readingStarted = useRef(0)
+  useEffect(() => {
+    readingStarted.current = Date.now()
+    setReadingSeconds(0)
+  }, [project?.name])
+  useEffect(() => {
+    if (!thumbnails) return
+    const tick = () => setReadingSeconds(Math.floor((Date.now() - readingStarted.current) / 1000))
+    tick()
+    const timer = setInterval(tick, 1000)
+    return () => clearInterval(timer)
+  }, [thumbnails])
+  useHotkeys('m', () => setThumbnails((open) => !open), { preventDefault: true })
+  const stripRef = useRef<HTMLDivElement>(null)
+  const stripDrag = useRef<{ x: number; scroll: number; moved: boolean } | null>(null)
+  const stripSuppressClick = useRef(Number.NEGATIVE_INFINITY)
+  const thumbnailRefs = useRef(new Map<number, HTMLButtonElement>())
+  const spreadKey = spread?.join('-') ?? ''
+  useEffect(() => {
+    if (!thumbnails || !spread) return
+    const current = thumbnailRefs.current.get(spread[0])
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    current?.scrollIntoView({
+      inline: 'center',
+      block: 'nearest',
+      behavior: reduced ? 'auto' : 'smooth',
+    })
+    // spreadKey stands for the spread's pages; recentre when they change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thumbnails, spreadKey, direction])
+  const jumpToPage = (page: number) => {
+    const target = spreadsShown.find((candidate) => candidate.includes(page))
+    if (target) show(target)
+  }
+
   const forwardKey = direction === 'rtl' ? 'arrowleft' : 'arrowright'
   const backwardKey = direction === 'rtl' ? 'arrowright' : 'arrowleft'
   useHotkeys([forwardKey, 'arrowdown', 'pagedown'], () => turn(1), { preventDefault: true })
@@ -243,7 +287,7 @@ export function Reader() {
   }
 
   // Pointer gestures: tap a side to turn, double-tap to step the zoom, drag to pan while
-  // zoomed or to turn at fit, two fingers to pinch. The centre never turns (miniatures, 2B).
+  // zoomed or to turn at fit, two fingers to pinch. The centre never turns: it toggles the thumbnail bar.
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const gesture = useRef<{
     startX: number
@@ -345,9 +389,7 @@ export function Reader() {
     pendingTap.current = setTimeout(() => {
       lastTap.current = null
       if (readerCentre(point.x, point.width)) {
-        setZoomShown(true)
-        clearTimeout(zoomTimer.current)
-        zoomTimer.current = setTimeout(() => setZoomShown(false), 1500)
+        setThumbnails((open) => !open)
         return
       }
       if (zoomRef.current > 1) return
@@ -538,7 +580,9 @@ export function Reader() {
       <div
         className={cn(
           'pointer-events-none absolute inset-x-0 bottom-3 flex justify-center transition-opacity duration-150',
-          indicating || zoomShown ? 'opacity-100' : 'opacity-0 focus-within:opacity-100',
+          !thumbnails && (indicating || zoomShown)
+            ? 'opacity-100'
+            : 'opacity-0 focus-within:opacity-100',
         )}
       >
         <div
@@ -546,7 +590,7 @@ export function Reader() {
             'flex items-center gap-2 rounded-full border border-border/60 bg-[var(--surface-panel)]/90 px-3 py-1 text-[10px] text-muted-foreground shadow-sm backdrop-blur',
             // Hidden controls must not swallow page-turn clicks; they take
             // the pointer only while shown or keyboard-focused.
-            indicating || zoomShown
+            !thumbnails && (indicating || zoomShown)
               ? 'pointer-events-auto'
               : 'pointer-events-none focus-within:pointer-events-auto',
           )}
@@ -638,6 +682,168 @@ export function Reader() {
           )}
         </div>
       </div>
+      {/* The page dims behind the thumbnail bar; the dimming itself takes no
+          pointer, so centre and side taps keep working around the bar. */}
+      <div
+        aria-hidden='true'
+        className={cn(
+          'pointer-events-none absolute inset-0 bg-black/45 transition-opacity duration-200',
+          thumbnails ? 'opacity-100' : 'opacity-0',
+        )}
+      />
+      {thumbnails && pages.length > 0 && (
+        <div className='absolute inset-x-3 bottom-3 rounded-2xl border border-border/60 bg-[var(--surface-panel)]/92 px-3 py-2 shadow-sm backdrop-blur'>
+          <div
+            ref={stripRef}
+            role='group'
+            aria-label={t('reader.thumbnails')}
+            className='flex touch-pan-x [scrollbar-width:none] items-end gap-2 overflow-x-auto px-1 py-1 [&::-webkit-scrollbar]:hidden'
+            onWheel={(event) => {
+              const strip = stripRef.current
+              if (!strip) return
+              strip.scrollLeft += event.deltaY + event.deltaX
+            }}
+            onPointerDown={(event) => {
+              const strip = stripRef.current
+              if (!strip || event.pointerType !== 'mouse') return
+              stripDrag.current = { x: event.clientX, scroll: strip.scrollLeft, moved: false }
+            }}
+            onPointerMove={(event) => {
+              const strip = stripRef.current
+              const drag = stripDrag.current
+              if (!strip || !drag) return
+              const dx = event.clientX - drag.x
+              if (Math.abs(dx) > 5) drag.moved = true
+              if (drag.moved) strip.scrollLeft = drag.scroll - dx
+            }}
+            onPointerUp={() => {
+              if (stripDrag.current?.moved) stripSuppressClick.current = performance.now()
+              stripDrag.current = null
+            }}
+            onPointerCancel={() => {
+              stripDrag.current = null
+            }}
+          >
+            {readerThumbnailOrder(pages.length, direction).map((pageIndex) => {
+              const page = pages[pageIndex]
+              const current = spread?.includes(pageIndex) ?? false
+              return (
+                <button
+                  key={page.id}
+                  ref={(element) => {
+                    if (element) thumbnailRefs.current.set(pageIndex, element)
+                    else thumbnailRefs.current.delete(pageIndex)
+                  }}
+                  type='button'
+                  aria-label={t('reader.goToPage', { page: pageIndex + 1 })}
+                  aria-current={current ? 'page' : undefined}
+                  title={t('reader.goToPage', { page: pageIndex + 1 })}
+                  className={cn(
+                    'h-24 w-[4.5rem] shrink-0 overflow-hidden rounded-md bg-[var(--surface-well)] transition duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary/70',
+                    // No frame on the current page: full brightness and a
+                    // subtle scale against the dimmed rest, nothing more.
+                    current ? 'scale-105 opacity-100' : 'opacity-45 hover:opacity-75',
+                  )}
+                  onClick={() => {
+                    if (performance.now() - stripSuppressClick.current > 400) {
+                      jumpToPage(pageIndex)
+                    }
+                  }}
+                >
+                  <ReaderThumbnail
+                    page={page.id}
+                    version={project?.revisions[page.id] ?? page.background?.file ?? page.id}
+                    root={stripRef}
+                  />
+                </button>
+              )
+            })}
+          </div>
+          <div className='mt-1 flex items-center gap-3 text-[10px] text-muted-foreground tabular-nums'>
+            <span>
+              {t('reader.pageOf', {
+                page: spread && spread.length > 1 ? `${spread[0] + 1}–${spread[1] + 1}` : index + 1,
+                total: pages.length,
+              })}
+            </span>
+            <input
+              type='range'
+              min={0}
+              max={1000}
+              value={Math.round(readerProgress(index, pages.length) * 1000)}
+              dir={direction === 'rtl' ? 'rtl' : 'ltr'}
+              aria-label={t('reader.progress')}
+              className='h-1 min-w-0 flex-1 cursor-pointer accent-primary'
+              onChange={(event) =>
+                jumpToPage(readerPageAtProgress(Number(event.target.value) / 1000, pages.length))
+              }
+            />
+            <span aria-label={t('reader.readingTime')}>{readerReadingTime(readingSeconds)}</span>
+          </div>
+        </div>
+      )}
     </div>
+  )
+}
+
+/** A page's thumbnail in the reader's strip, fetched only once it nears the
+ * visible part of the strip, so a long chapter loads a few at a time. */
+function ReaderThumbnail({
+  page,
+  version,
+  root,
+}: {
+  page: string
+  version: string
+  root: React.RefObject<HTMLDivElement | null>
+}) {
+  const [near, setNear] = useState(false)
+  const [source, setSource] = useState<string | null>(null)
+  const holder = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    const element = holder.current
+    if (!element || near) return
+    if (typeof IntersectionObserver === 'undefined') {
+      setNear(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setNear(true)
+      },
+      { root: root.current, rootMargin: '240px' },
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [near, root])
+
+  const query = useQuery({
+    queryKey: [...thumbnailKey, page, version],
+    queryFn: async () => new Uint8Array(await commands.getPageThumbnail(page)),
+    enabled: near,
+    staleTime: Number.POSITIVE_INFINITY,
+    notifyOnChangeProps: ['data', 'isError'],
+  })
+  const thumbnail = query.data
+
+  useEffect(() => {
+    if (!thumbnail) return
+    const url = URL.createObjectURL(new Blob([thumbnail.buffer], { type: 'image/webp' }))
+    setSource(url)
+    return () => {
+      URL.revokeObjectURL(url)
+    }
+  }, [thumbnail])
+
+  return (
+    <span ref={holder} className='grid size-full place-items-center'>
+      {source ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={source} alt='' draggable={false} className='size-full object-contain' />
+      ) : (
+        <span aria-hidden='true' className='size-full bg-foreground/[0.04]' />
+      )}
+    </span>
   )
 }

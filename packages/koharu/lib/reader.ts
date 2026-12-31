@@ -111,8 +111,40 @@ export function readerSwipe(
   return direction === 'ltr' ? (left ? 1 : -1) : left ? -1 : 1
 }
 
-/** The centre strip of the surface, reserved for the thumbnail bar (phase 2B): a tap
- * there never turns a page. */
+/** The centre strip of the surface: a tap there shows or hides the thumbnail bar and
+ * never turns a page. */
 export function readerCentre(x: number, width: number): boolean {
   return width > 0 && x > width * 0.4 && x < width * 0.6
+}
+
+/** Page indexes as the thumbnail strip lays them out: a manga strip runs right to
+ * left, so its first page sits at the right end. */
+export function readerThumbnailOrder(count: number, direction: ReaderDirection): number[] {
+  const order = Array.from({ length: Math.max(0, count) }, (_, index) => index)
+  return direction === 'rtl' ? order.reverse() : order
+}
+
+/** How far through the chapter a page is, 0 at the first page and 1 at the last. */
+export function readerProgress(index: number, count: number): number {
+  if (count <= 1) return count === 1 ? 1 : 0
+  return Math.min(1, Math.max(0, index / (count - 1)))
+}
+
+/** The page a point of the progress line stands for, its fraction measured along
+ * the reading direction (the line itself runs right to left in manga). */
+export function readerPageAtProgress(fraction: number, count: number): number {
+  if (count <= 0) return 0
+  const clamped = Math.min(1, Math.max(0, fraction))
+  return Math.round(clamped * (count - 1))
+}
+
+/** Elapsed reading time as the thumbnail bar shows it: minutes and seconds, with
+ * hours once it passes one. */
+export function readerReadingTime(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds))
+  const hours = Math.floor(whole / 3600)
+  const minutes = Math.floor((whole % 3600) / 60)
+  const rest = whole % 60
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(rest)}` : `${minutes}:${pad(rest)}`
 }
