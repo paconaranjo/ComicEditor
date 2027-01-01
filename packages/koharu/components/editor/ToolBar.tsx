@@ -13,12 +13,17 @@ import {
   Pipette,
   Plus,
   RotateCw,
+  Captions,
+  MessageCircle,
   ScanText,
+  Shapes,
+  Square,
   SplinePointer,
   SquareDashed,
   Stamp,
   Type,
   WandSparkles,
+  Zap,
   ZoomIn,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -98,6 +103,7 @@ const tools = [
   ['magic_wand', WandSparkles],
   ['text', Type],
   ['block', ScanText],
+  ['manual', Shapes],
   ['draw', Brush],
   ['eraser', Eraser],
   ['color_picker', Pipette],
@@ -183,6 +189,8 @@ export function ToolBar() {
       >
         {active === 'magic_wand' ? (
           <WandOptions side={side} />
+        ) : active === 'manual' ? (
+          <ManualOptions side={side} />
         ) : active === 'zoom' ? (
           <ZoomOptions side={side} />
         ) : (
@@ -446,6 +454,68 @@ function WandOptions({ side }: { side: 'left' | 'right' }) {
           />
           {t('tools.antialias')}
         </label>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+const manualKinds = [
+  ['panel', Square],
+  ['balloon', MessageCircle],
+  ['caption', Captions],
+  ['sfx', Zap],
+  ['text', Type],
+] as const
+
+/** The manual tool's options: which of the detector's classes a drag draws.
+ * A balloon holds a normal text block, as a detected one does. */
+function ManualOptions({ side }: { side: 'left' | 'right' }) {
+  const { t } = useTranslation()
+  const manual = useKoharuStore((state) => state.manual)
+  const setManual = useKoharuStore((state) => state.setManual)
+  const Icon = manualKinds.find(([kind]) => kind === manual)?.[1] ?? Shapes
+
+  return (
+    <Popover>
+      <Tooltip>
+        <PopoverTrigger
+          render={
+            <TooltipTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon'
+                  aria-label={t(`tools.manual_${manual}`)}
+                  className='size-8 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground'
+                />
+              }
+            >
+              <Icon className='size-[18px]' />
+            </TooltipTrigger>
+          }
+        />
+        <TooltipContent side={side}>{t(`tools.manual_${manual}`)}</TooltipContent>
+      </Tooltip>
+      <PopoverContent side={side} align='center' sideOffset={8} className='w-44'>
+        <PopoverTitle className='text-[11px]'>{t('tools.manual')}</PopoverTitle>
+        <div className='flex flex-col gap-0.5' role='radiogroup' aria-label={t('tools.manual')}>
+          {manualKinds.map(([kind, KindIcon]) => (
+            <Button
+              key={kind}
+              type='button'
+              variant='ghost'
+              role='radio'
+              aria-checked={manual === kind}
+              data-active={manual === kind}
+              className='h-7 justify-start gap-2 px-2 text-[11px] font-normal text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground data-[active=true]:bg-accent data-[active=true]:text-accent-foreground'
+              onClick={() => setManual(kind)}
+            >
+              <KindIcon className='size-3.5' />
+              {t(`tools.manual_${kind}`)}
+            </Button>
+          ))}
+        </div>
       </PopoverContent>
     </Popover>
   )

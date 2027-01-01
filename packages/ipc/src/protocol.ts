@@ -842,6 +842,13 @@ export type Loading = {
  *  Grey pixels that limit its parent's visibility, as Photoshop's and Clip
  *  Studio Paint's layer masks do; never drawn. Masks apply in order.
  */
+/**
+ * What the manual tool draws: the detector's own classes. A balloon holds a
+ * normal text block; a caption is a narration block and a sound effect an
+ * sfx block, so all three read in the Story like detected ones.
+ */
+export type ManualKind = 'panel' | 'balloon' | 'caption' | 'sfx' | 'text'
+
 export type Mask = {
   mode?: MaskMode
   offset?: Offset
@@ -1946,6 +1953,11 @@ export type Tool =
   | 'text'
   /**  Draws a text block, for a text detection missed. */
   | 'block'
+  /**
+   *  Draws a panel, balloon, caption, sound effect, or text the detector
+   *  missed, as `ManualKind` says.
+   */
+  | 'manual'
   | 'draw'
   | 'eraser'
   | 'color_picker'
@@ -2392,6 +2404,12 @@ export const commands = {
     runner('set_wand', (options) => invoke<null>('set_wand', { wand }, options)),
   setStamp: (stamp: Stamp) =>
     runner('set_stamp', (options) => invoke<null>('set_stamp', { stamp }, options)),
+  /**
+   * What the manual tool draws: a panel, balloon, caption, sound effect, or
+   * text, as its options set it.
+   */
+  setManual: (manual: ManualKind) =>
+    runner('set_manual', (options) => invoke<null>('set_manual', { manual }, options)),
   /** Whether editing a balloon's outline moves the selected text's path frame with it, as the type bar's switch sets it. */
   setVectorLink: (link: boolean) =>
     runner('set_vector_link', (options) => invoke<null>('set_vector_link', { link }, options)),

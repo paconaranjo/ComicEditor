@@ -72,6 +72,7 @@ export const toolKeys: Record<Tool, string> = {
   magic_wand: 'w',
   text: 't',
   block: 'k',
+  manual: 'shift+k',
   draw: 'b',
   eraser: 'e',
   color_picker: 'i',

@@ -26,7 +26,7 @@ use ui_events::pointer::{
 use vello_gpu::peniko::Color;
 
 use crate::{
-    Brush, Camera, Colors, Effect, Grid, Stamp, Story, Tool, VectorAction, Wand,
+    Brush, Camera, Colors, Effect, Grid, ManualKind, Stamp, Story, Tool, VectorAction, Wand,
     area::{Area, Mode},
     control::{Control, REACH},
     draw::{Target, color, overlay::Overlay},
@@ -90,6 +90,7 @@ pub struct Canvas {
     brush: Brush,
     wand: Wand,
     stamp: Stamp,
+    manual: ManualKind,
     grid: Grid,
     story: Story,
     original: bool,
@@ -182,6 +183,7 @@ impl Canvas {
             brush: Brush::default(),
             wand: Wand::default(),
             stamp: Stamp::default(),
+            manual: ManualKind::default(),
             grid: Grid::default(),
             story: Story::default(),
             original: false,
@@ -397,6 +399,10 @@ impl Canvas {
 
     pub fn set_stamp(&mut self, stamp: Stamp) {
         self.stamp = stamp;
+    }
+
+    pub fn set_manual(&mut self, manual: ManualKind) {
+        self.manual = manual;
     }
 
     /// The selection the host made, such as the Layers panel's. A gesture
@@ -917,6 +923,7 @@ impl Canvas {
             brush: self.brush,
             wand: self.wand,
             stamp: self.stamp,
+            manual: self.manual,
             vector_link: self.vector_link,
             source: self.source,
             grid: self.grid,
@@ -1021,6 +1028,9 @@ impl Canvas {
             }
             (Tool::Block, Some(PointerButton::Primary)) => {
                 Press::starts(Gesture::Block(Draft::new(&cx, sample)))
+            }
+            (Tool::Manual, Some(PointerButton::Primary)) => {
+                Press::starts(Gesture::Manual(Draft::new(&cx, sample)))
             }
             (Tool::ColorPicker, Some(PointerButton::Primary)) => {
                 Press::answers(tools::picker::pick(&cx, sample)?)

@@ -20,6 +20,7 @@ import {
   type Grid,
   type LayerId,
   type Loading,
+  type ManualKind,
   type PageId,
   type PipelineEvent,
   type RunId,
@@ -178,6 +179,8 @@ interface KoharuStore {
   brush: CanvasBrush
   wand: Wand
   stamp: Stamp
+  /** What the manual tool draws, as its options set it. */
+  manual: ManualKind
   /** Whether editing a balloon's outline moves the selected text's path
    * frame with it; on by default, as the type bar's switch shows. */
   vectorLink: boolean
@@ -272,6 +275,7 @@ interface KoharuStore {
   setBrush: (brush: CanvasBrush) => void
   setWand: (wand: Partial<Wand>) => void
   setStamp: (stamp: Partial<Stamp>) => void
+  setManual: (manual: ManualKind) => void
   setVectorLink: (vectorLink: boolean) => void
   dismissJob: (id: string) => void
   dismissDownload: (id: number) => void
@@ -298,6 +302,7 @@ export const useKoharuStore = create<KoharuStore>()(
       // Photoshop's defaults, as the canvas's.
       wand: { tolerance: 32, contiguous: true, antialias: true },
       stamp: { aligned: true },
+      manual: 'balloon',
       vectorLink: true,
       panel: 'layers',
       storyHover: null,
@@ -396,6 +401,7 @@ export const useKoharuStore = create<KoharuStore>()(
       setBrush: (brush) => set({ brush }),
       setWand: (wand) => set((state) => ({ wand: { ...state.wand, ...wand } })),
       setStamp: (stamp) => set((state) => ({ stamp: { ...state.stamp, ...stamp } })),
+      setManual: (manual) => set({ manual }),
       setVectorLink: (vectorLink) => set({ vectorLink }),
       dismissJob: (id) =>
         set((state) => {
@@ -420,6 +426,7 @@ export const useKoharuStore = create<KoharuStore>()(
         brush,
         wand,
         stamp,
+        manual,
         vectorLink,
         rulers,
         toolBarPlacement,
@@ -443,6 +450,7 @@ export const useKoharuStore = create<KoharuStore>()(
         brush,
         wand,
         stamp,
+        manual,
         vectorLink,
         rulers,
         toolBarPlacement,
@@ -470,6 +478,11 @@ export const useKoharuStore = create<KoharuStore>()(
           ...current,
           ...saved,
           processingStages,
+          manual: (['panel', 'balloon', 'caption', 'sfx', 'text'] as const).includes(
+            saved.manual as ManualKind,
+          )
+            ? (saved.manual as ManualKind)
+            : current.manual,
           typeBarGroups: sanitizeTypeBarGroups(saved.typeBarGroups),
           readerSettings: sanitizeReaderSettings(saved.readerSettings),
           readerProjectSettings: Object.fromEntries(
