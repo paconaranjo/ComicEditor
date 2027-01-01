@@ -137,6 +137,8 @@ export function CanvasWorkspace() {
   useEffect(() => send(commands.setWand, wand), [wand])
   const stamp = useKoharuStore((state) => state.stamp)
   useEffect(() => send(commands.setStamp, stamp), [stamp])
+  const manual = useKoharuStore((state) => state.manual)
+  useEffect(() => send(commands.setManual, manual), [manual])
   const vectorLink = useKoharuStore((state) => state.vectorLink)
   useEffect(() => send(commands.setVectorLink, vectorLink), [vectorLink])
 

@@ -10,7 +10,7 @@ use kurbo::{Point, Rect};
 use parking_lot::Mutex;
 
 use crate::{
-    Brush, Colors, Effect, Grid, Stamp, Tool, Wand,
+    Brush, Colors, Effect, Grid, ManualKind, Stamp, Tool, Wand,
     draw::overlay::Overlay,
     selection::Selection,
     snapshot::Snapshot,
@@ -37,6 +37,7 @@ pub(crate) struct Context<'a> {
     pub brush: Brush,
     pub wand: Wand,
     pub stamp: Stamp,
+    pub manual: ManualKind,
     /// Whether editing a balloon's outline moves the selected text's path
     /// frame with it, as the type bar's switch sets it.
     pub vector_link: bool,
@@ -93,6 +94,8 @@ pub(crate) enum Gesture {
     Draft(Draft),
     /// A text block's box being drawn.
     Block(Draft),
+    /// A manual panel, balloon, caption, sound effect, or text being drawn.
+    Manual(Draft),
     Pan(Pan),
     /// The view turned by the rotate view tool.
     Turn(Turn),
@@ -109,7 +112,9 @@ impl Gesture {
         match self {
             Self::Marquee(marquee) => marquee.moved(samples),
             Self::Transform(transform) => transform.moved(cx, samples),
-            Self::Draft(draft) | Self::Block(draft) => draft.moved(cx, samples),
+            Self::Draft(draft) | Self::Block(draft) | Self::Manual(draft) => {
+                draft.moved(cx, samples)
+            }
             Self::Pan(pan) => return pan.moved(cx.view, samples),
             Self::Turn(turn) => return turn.moved(samples),
             Self::Stroke(stroke) => return stroke.moved(cx, samples),
@@ -127,7 +132,9 @@ impl Gesture {
     pub fn modified(&mut self, cx: &Context, sample: Sample) -> bool {
         match self {
             Self::Transform(transform) => transform.moved(cx, &[sample]),
-            Self::Draft(draft) | Self::Block(draft) => draft.moved(cx, &[sample]),
+            Self::Draft(draft) | Self::Block(draft) | Self::Manual(draft) => {
+                draft.moved(cx, &[sample])
+            }
             // Alt pressed while a handle drags breaks its anchor's
             // alignment with the pointer still.
             Self::Reshape(reshape) => reshape.moved(&[sample]),
@@ -144,6 +151,7 @@ impl Gesture {
             // The canvas types into a draft itself.
             Self::Draft(_) => Ok(Vec::new()),
             Self::Block(draft) => block::finish(&draft, cx),
+            Self::Manual(draft) => block::manual(&draft, cx, cx.manual),
             Self::Pan(_) | Self::Turn(_) => Ok(Vec::new()),
             Self::Stroke(stroke) => stroke.finish(cx),
             Self::Reshape(reshape) => Ok(reshape.finish()),
@@ -158,7 +166,7 @@ impl Gesture {
         match self {
             Self::Marquee(marquee) => marquee.preview(overlay),
             Self::Transform(transform) => return transform.preview(overlay),
-            Self::Draft(draft) | Self::Block(draft) => draft.preview(overlay),
+            Self::Draft(draft) | Self::Block(draft) | Self::Manual(draft) => draft.preview(overlay),
             Self::Pan(_) | Self::Turn(_) => {}
             Self::Stroke(stroke) => return stroke.preview(cx, overlay),
             Self::Reshape(reshape) => reshape.preview(overlay),
@@ -179,7 +187,7 @@ impl Gesture {
             Self::Stroke(_) => None,
             Self::Reshape(reshape) => Some(reshape.cursor()),
             Self::Pick(_) => Some(CursorIcon::Default),
-            Self::Block(_) | Self::Mark(_) => Some(CursorIcon::Crosshair),
+            Self::Block(_) | Self::Manual(_) | Self::Mark(_) => Some(CursorIcon::Crosshair),
             Self::Zoom(_) => Some(CursorIcon::ZoomIn),
         }
     }
@@ -210,7 +218,9 @@ impl Gesture {
         match self {
             Self::Marquee(marquee) => GestureLook::Rect(marquee.rect()),
             Self::Transform(transform) => GestureLook::Pointer(transform.current()),
-            Self::Draft(draft) | Self::Block(draft) => GestureLook::Rect(draft.rect()),
+            Self::Draft(draft) | Self::Block(draft) | Self::Manual(draft) => {
+                GestureLook::Rect(draft.rect())
+            }
             Self::Pan(_) | Self::Turn(_) => GestureLook::None,
             Self::Stroke(stroke) => stroke.look(),
             Self::Reshape(reshape) => GestureLook::Pointer(reshape.current()),

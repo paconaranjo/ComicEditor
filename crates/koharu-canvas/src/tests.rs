@@ -19,7 +19,7 @@ use ui_events::{
 };
 
 use crate::{
-    Brush, Canvas, CharKey, Colors, Effect, Grid, Notice, RubyEdit, Stamp, Tool, Wand,
+    Brush, Canvas, CharKey, Colors, Effect, Grid, ManualKind, Notice, RubyEdit, Stamp, Tool, Wand,
     control::Resize,
 };
 
@@ -1211,6 +1211,101 @@ fn a_drawn_box_adds_a_text_block_where_it_lies() {
         let rect = koharu_scene::Rect::covering(drawn, 200, 200).expect("a box");
         let mask = session.pixels(block.mask.id, rect).expect("a mask");
         assert!(mask.iter().all(|&value| value == 255));
+    }
+}
+
+/// The manual tool draws the detector's classes: a panel, a balloon holding
+/// a normal text block, and caption, sound effect, and text blocks of their
+/// roles, each in one edit and selected.
+#[test]
+fn the_manual_tool_draws_panels_balloons_captions_sfx_and_text() {
+    let Some(mut fixture) = unscaled_of((400, 400), Vec::new()) else {
+        return;
+    };
+    fixture.canvas.set_tool(Tool::Manual);
+    // A click adds nothing, whatever the kind.
+    fixture.canvas.set_manual(ManualKind::Balloon);
+    assert!(gesture(&mut fixture.canvas, (10.0, 10.0), (10.0, 10.0)).is_empty());
+
+    fixture.canvas.set_manual(ManualKind::Panel);
+    let effects = gesture(&mut fixture.canvas, (10.0, 10.0), (390.0, 390.0));
+    assert_eq!(apply(&mut fixture, effects), ["add_panel"]);
+    let [panel] = fixture.canvas.selection()[..] else {
+        panic!("the panel selected");
+    };
+
+    fixture.canvas.set_manual(ManualKind::Balloon);
+    let effects = gesture(&mut fixture.canvas, (40.0, 40.0), (160.0, 120.0));
+    assert_eq!(apply(&mut fixture, effects), ["add_balloon"]);
+    let [block] = fixture.canvas.selection()[..] else {
+        panic!("the balloon's text block selected");
+    };
+    {
+        let session = fixture.session.lock();
+        let project = session.project();
+        let (page, balloon) = project.parent(block).expect("a parent");
+        assert_eq!(page.id, fixture.page);
+        let balloon = balloon.expect("in a balloon");
+        assert_eq!(balloon.kind(), koharu_scene::LayerKind::Balloon);
+        assert_eq!(
+            project
+                .parent(balloon.id)
+                .expect("a parent")
+                .1
+                .map(|l| l.id),
+            Some(panel)
+        );
+        let blocks = project.blocks(fixture.page).expect("blocks");
+        let (_, held) = blocks.iter().find(|(id, _)| *id == block).expect("a block");
+        assert_eq!(held.role, koharu_scene::Role::Text);
+        // Inset within the balloon's drag.
+        let bounds = held.source.bounds().expect("bounds");
+        assert!(bounds.x0 > 40.0 && bounds.x1 < 160.0 && bounds.y0 > 40.0 && bounds.y1 < 120.0);
+    }
+
+    for (kind, label, role, from, to) in [
+        (
+            ManualKind::Caption,
+            "add_caption",
+            koharu_scene::Role::Narration,
+            (40.0, 200.0),
+            (160.0, 240.0),
+        ),
+        (
+            ManualKind::Sfx,
+            "add_sfx",
+            koharu_scene::Role::Sfx,
+            (200.0, 40.0),
+            (320.0, 120.0),
+        ),
+        (
+            ManualKind::Text,
+            "add_text",
+            koharu_scene::Role::Text,
+            (200.0, 200.0),
+            (320.0, 240.0),
+        ),
+    ] {
+        fixture.canvas.set_manual(kind);
+        let effects = gesture(&mut fixture.canvas, from, to);
+        assert_eq!(apply(&mut fixture, effects), [label]);
+        let [id] = fixture.canvas.selection()[..] else {
+            panic!("the block selected");
+        };
+        let session = fixture.session.lock();
+        let project = session.project();
+        assert_eq!(
+            project.parent(id).expect("a parent").1.map(|l| l.id),
+            Some(panel),
+            "{label} in the panel"
+        );
+        let blocks = project.blocks(fixture.page).expect("blocks");
+        let (_, block) = blocks
+            .iter()
+            .find(|(found, _)| *found == id)
+            .expect("a block");
+        assert_eq!(block.role, role);
+        assert_eq!(block.source.bounds(), Some(Rect::from_points(from, to)));
     }
 }
 

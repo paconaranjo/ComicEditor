@@ -5,7 +5,8 @@ use std::{io::Cursor, sync::Arc};
 
 use image::ImageFormat;
 use koharu_canvas::{
-    Brush, Camera, Colors, Grid, Rect, RubyEdit, Stamp, Story, Tool, Vec2, VectorAction, Wand,
+    Brush, Camera, Colors, Grid, ManualKind, Rect, RubyEdit, Stamp, Story, Tool, Vec2,
+    VectorAction, Wand,
 };
 use koharu_scene::{CharStyle, LayerId};
 use serde::Deserialize;
@@ -59,6 +60,14 @@ pub fn set_wand(app: State<'_, Arc<App>>, wand: Wand) {
 #[specta::specta]
 pub fn set_stamp(app: State<'_, Arc<App>>, stamp: Stamp) {
     app.screen.set_stamp(stamp);
+}
+
+/// What the manual tool draws: a panel, balloon, caption, sound effect, or
+/// text, as its options set it.
+#[tauri::command]
+#[specta::specta]
+pub fn set_manual(app: State<'_, Arc<App>>, manual: ManualKind) {
+    app.screen.set_manual(manual);
 }
 
 /// Whether editing a balloon's outline moves the selected text's path

@@ -28,6 +28,9 @@ pub enum Tool {
     Text,
     /// Draws a text block, for a text detection missed.
     Block,
+    /// Draws a panel, balloon, caption, sound effect, or text the detector
+    /// missed, as `ManualKind` says.
+    Manual,
     Draw,
     Eraser,
     ColorPicker,
@@ -59,13 +62,30 @@ impl Tool {
             Self::Select | Self::DirectSelect | Self::BalloonVectors => Some(CursorIcon::Default),
             Self::Text => Some(CursorIcon::Text),
             Self::Draw | Self::Eraser | Self::Remove | Self::CloneStamp => None,
-            Self::Marquee | Self::Lasso | Self::MagicWand | Self::Block | Self::ColorPicker => {
-                Some(CursorIcon::Crosshair)
-            }
+            Self::Marquee
+            | Self::Lasso
+            | Self::MagicWand
+            | Self::Block
+            | Self::Manual
+            | Self::ColorPicker => Some(CursorIcon::Crosshair),
             Self::Pan | Self::Rotate => Some(CursorIcon::Grab),
             Self::Zoom => Some(CursorIcon::ZoomIn),
         }
     }
+}
+
+/// What the manual tool draws: the detector's own classes. A balloon holds
+/// a normal text block; a caption is a narration block and a sound effect an
+/// sfx block, so all three read in the Story like detected ones.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ManualKind {
+    Panel,
+    #[default]
+    Balloon,
+    Caption,
+    Sfx,
+    Text,
 }
 
 /// The brush the draw, eraser, remove, and clone stamp tools stroke with.

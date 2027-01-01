@@ -31,8 +31,8 @@ use anyhow::{Context as _, Result};
 use image::RgbaImage;
 use indoc::indoc;
 use koharu_canvas::{
-    Brush, Camera, Canvas, Colors, Effect, Facing, Grid, Rect, RubyEdit, Snapshot, Stamp, Story,
-    Tool, Typed, Vec2, VectorAction, Wand,
+    Brush, Camera, Canvas, Colors, Effect, Facing, Grid, ManualKind, Rect, RubyEdit, Snapshot,
+    Stamp, Story, Tool, Typed, Vec2, VectorAction, Wand,
 };
 use koharu_renderer::Gpu;
 use koharu_scene::{Bounds, CharStyle, LayerId, PageId};
@@ -301,6 +301,15 @@ impl Screen {
         });
     }
 
+    pub fn set_manual(&self, manual: ManualKind) {
+        self.change(move |main| {
+            main.settings.manual = manual;
+            if let Some(canvas) = &mut main.canvas {
+                canvas.set_manual(manual);
+            }
+        });
+    }
+
     pub fn set_vector_link(&self, link: bool) {
         self.change(move |main| {
             main.settings.vector_link = link;
@@ -528,6 +537,7 @@ struct Settings {
     brush: Brush,
     wand: Wand,
     stamp: Stamp,
+    manual: ManualKind,
     vector_link: bool,
     colors: Colors,
     story: Story,
@@ -543,6 +553,7 @@ impl Default for Settings {
             brush: Brush::default(),
             wand: Wand::default(),
             stamp: Stamp::default(),
+            manual: ManualKind::default(),
             // A balloon edit moves the text's frame with it until the
             // switch says otherwise.
             vector_link: true,
@@ -605,6 +616,7 @@ impl Main {
             canvas.set_brush(settings.brush);
             canvas.set_wand(settings.wand);
             canvas.set_stamp(settings.stamp);
+            canvas.set_manual(settings.manual);
             canvas.set_vector_link(settings.vector_link);
             canvas.set_colors(settings.colors);
             canvas.set_story(settings.story);
