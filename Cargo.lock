@@ -5194,6 +5194,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "json-patch"
+version = "6.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dad96577e67e2a81948d409d9ac65e9a89f7f30044397c8bcff58f14fac1607d"
+dependencies = [
+ "jsonptr",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "jsonptr"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5827,7 +5839,7 @@ dependencies = [
  "image",
  "imbl",
  "indoc",
- "json-patch",
+ "json-patch 6.0.0",
  "jsonptr",
  "kurbo",
  "nalgebra",
@@ -10714,7 +10726,7 @@ dependencies = [
  "cargo_toml",
  "dirs 7.0.0",
  "glob",
- "json-patch",
+ "json-patch 5.0.0",
  "semver",
  "serde_json",
  "static_vcruntime",
@@ -10732,7 +10744,7 @@ dependencies = [
  "base64 0.23.1",
  "brotli 9.1.1",
  "ico",
- "json-patch",
+ "json-patch 5.0.0",
  "plist",
  "png",
  "proc-macro2",
@@ -10958,7 +10970,7 @@ dependencies = [
  "glob",
  "http",
  "infer",
- "json-patch",
+ "json-patch 5.0.0",
  "log",
  "memchr",
  "phf 0.14.0",
@@ -10997,7 +11009,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",
