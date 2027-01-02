@@ -1474,7 +1474,7 @@ version = "0.20.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "edd44d82755fb9210fb10d9daf8dd7e522da0efe1d5f263cffc5db07725663ff"
 dependencies = [
- "smallvec 1.16.7",
+ "smallvec",
  "target-lexicon",
 ]
 
@@ -2116,7 +2116,7 @@ dependencies = [
  "dtoa-short",
  "itoa",
  "phf 0.14.0",
- "smallvec 1.16.7",
+ "smallvec",
 ]
 
 [[package]]
@@ -2811,7 +2811,7 @@ dependencies = [
  "miniz_oxide 0.8.9",
  "multiversion",
  "rayon-core",
- "smallvec 1.16.7",
+ "smallvec",
  "zune-inflate",
 ]
 
@@ -2965,7 +2965,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2214fb00f669ee96bee5bb29dfb1ddabe058b2bc426817efc79afa03c9bc55ae"
 dependencies = [
  "displaydoc",
- "smallvec 1.16.7",
+ "smallvec",
  "writeable",
 ]
 
@@ -3017,7 +3017,7 @@ dependencies = [
  "intl_pluralrules",
  "rustc-hash 2.1.3",
  "self_cell",
- "smallvec 1.16.7",
+ "smallvec",
  "unic-langid",
 ]
 
@@ -3103,7 +3103,7 @@ dependencies = [
  "parlance",
  "read-fonts 0.47.0",
  "roxmltree",
- "smallvec 1.16.7",
+ "smallvec",
  "windows 0.62.2",
  "windows-core 0.62.2",
  "yeslogic-fontconfig-sys",
@@ -3497,7 +3497,7 @@ dependencies = [
  "glib",
  "libc",
  "pin-project-lite",
- "smallvec 1.16.7",
+ "smallvec",
 ]
 
 [[package]]
@@ -3586,7 +3586,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "memchr",
- "smallvec 1.16.7",
+ "smallvec",
 ]
 
 [[package]]
@@ -3624,7 +3624,7 @@ dependencies = [
  "peniko",
  "png",
  "skrifa 0.49.0",
- "smallvec 1.16.7",
+ "smallvec",
  "vello_common 0.4.0",
 ]
 
@@ -3640,7 +3640,7 @@ dependencies = [
  "log",
  "peniko",
  "skrifa 0.50.0",
- "smallvec 1.16.7",
+ "smallvec",
  "vello_common 0.5.0",
 ]
 
@@ -3885,7 +3885,7 @@ dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
  "read-fonts 0.47.0",
- "smallvec 1.16.7",
+ "smallvec",
  "yoke",
 ]
 
@@ -3994,7 +3994,7 @@ dependencies = [
  "moxcms 0.8.1",
  "rustc-hash 2.1.3",
  "siphasher",
- "smallvec 1.16.7",
+ "smallvec",
 ]
 
 [[package]]
@@ -4034,7 +4034,7 @@ dependencies = [
  "memchr",
  "miniz_oxide 0.8.9",
  "rustc-hash 2.1.3",
- "smallvec 1.16.7",
+ "smallvec",
  "zlib-rs",
  "zune-jpeg",
 ]
@@ -4263,7 +4263,7 @@ dependencies = [
  "httpdate",
  "itoa",
  "pin-project-lite",
- "smallvec 1.16.7",
+ "smallvec",
  "tokio",
  "want",
 ]
@@ -4503,7 +4503,7 @@ dependencies = [
  "num-rational",
  "num-traits",
  "potential_utf",
- "smallvec 1.16.7",
+ "smallvec",
  "tinystr",
  "writeable",
  "zerotrie",
@@ -4601,7 +4601,7 @@ dependencies = [
  "icu_normalizer_data",
  "icu_properties",
  "icu_provider",
- "smallvec 1.16.7",
+ "smallvec",
  "zerovec",
 ]
 
@@ -4695,7 +4695,7 @@ dependencies = [
  "icu_provider",
  "icu_segmenter_data",
  "potential_utf",
- "smallvec 1.16.7",
+ "smallvec",
  "utf8_iter",
  "zerotrie",
  "zerovec",
@@ -4720,7 +4720,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b0875f23caa03898994f6ddc501886a45c7d3d62d04d2d90788d47be1b1e4de"
 dependencies = [
  "idna_adapter",
- "smallvec 1.16.7",
+ "smallvec",
  "utf8_iter",
 ]
 
@@ -5776,7 +5776,7 @@ dependencies = [
  "serde_json_canonicalizer",
  "serde_path_to_error",
  "skrifa 0.50.0",
- "smallvec 1.16.7",
+ "smallvec",
  "specta",
  "strum 0.28.0",
  "tempfile",
@@ -5930,7 +5930,7 @@ dependencies = [
  "rustc-hash 2.1.3",
  "siphasher",
  "skrifa 0.42.1",
- "smallvec 1.16.7",
+ "smallvec",
  "subsetter",
  "tiny-skia-path 0.12.0",
  "xmp-writer",
@@ -5947,7 +5947,7 @@ dependencies = [
  "arrayvec",
  "euclid",
  "polycool",
- "smallvec 1.16.7",
+ "smallvec",
 ]
 
 [[package]]
@@ -6727,9 +6727,9 @@ dependencies = [
 
 [[package]]
 name = "ndarray"
-version = "0.16.1"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "882ed72dce9365842bf196bdeedf5055305f11fc8c03dee7bb0194a6cad34841"
+checksum = "520080814a7a6b4a6e9070823bb24b4531daac8c4627e08ba5de8c5ef2f2752d"
 dependencies = [
  "matrixmultiply",
  "num-complex",
@@ -7612,26 +7612,23 @@ dependencies = [
 
 [[package]]
 name = "ort"
-version = "2.0.0-rc.10"
+version = "2.0.0-rc.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1fa7e49bd669d32d7bc2a15ec540a527e7764aec722a45467814005725bcd721"
+checksum = "37c87aa7a90b7ff3e0fe36cccd475df8d67f15f07f4d6c370c4b38464232813c"
 dependencies = [
  "half",
- "libloading 0.8.9",
+ "libloading 0.9.1",
  "ndarray",
  "ort-sys",
- "smallvec 2.0.0-alpha.10",
+ "smallvec",
  "tracing",
 ]
 
 [[package]]
 name = "ort-sys"
-version = "2.0.0-rc.10"
+version = "2.0.0-rc.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2aba9f5c7c479925205799216e7e5d07cc1d4fa76ea8058c60a9a30f6a4e890"
-dependencies = [
- "pkg-config",
-]
+checksum = "8d22b0417f1838db5a3ac0b3f98dfe39f6fb73624aa0a27c6bbb5040b9c7db2b"
 
 [[package]]
 name = "os_info"
@@ -7784,7 +7781,7 @@ dependencies = [
  "cfg-if",
  "libc",
  "redox_syscall 0.5.18",
- "smallvec 1.16.7",
+ "smallvec",
  "windows-link 0.2.1",
 ]
 
@@ -7796,7 +7793,7 @@ checksum = "9cfff060068cc18aa7815010fcaf80c68c7fb9e85fc7f5c0f9bf142c21d19826"
 dependencies = [
  "libc",
  "redox_syscall 0.9.5",
- "smallvec 1.16.7",
+ "smallvec",
  "windows-link 0.2.1",
 ]
 
@@ -7862,7 +7859,7 @@ dependencies = [
  "color",
  "kurbo",
  "linebender_resource_handle",
- "smallvec 1.16.7",
+ "smallvec",
 ]
 
 [[package]]
@@ -8775,7 +8772,7 @@ dependencies = [
  "foldhash 0.2.0",
  "font-types 0.12.7",
  "once_cell",
- "smallvec 1.16.7",
+ "smallvec",
  "yoke",
 ]
 
@@ -8789,7 +8786,7 @@ dependencies = [
  "foldhash 0.2.0",
  "font-types 0.12.7",
  "once_cell",
- "smallvec 1.16.7",
+ "smallvec",
  "yoke",
 ]
 
@@ -9202,7 +9199,7 @@ dependencies = [
  "fallible-streaming-iterator",
  "hashlink",
  "libsqlite3-sys",
- "smallvec 1.16.7",
+ "smallvec",
  "sqlite-wasm-rs",
 ]
 
@@ -9645,7 +9642,7 @@ dependencies = [
  "precomputed-hash",
  "rustc-hash 2.1.3",
  "servo_arc",
- "smallvec 1.16.7",
+ "smallvec",
 ]
 
 [[package]]
@@ -10154,7 +10151,7 @@ dependencies = [
  "bytemuck",
  "once_cell",
  "read-fonts 0.46.0",
- "smallvec 1.16.7",
+ "smallvec",
  "yoke",
 ]
 
@@ -10167,7 +10164,7 @@ dependencies = [
  "bytemuck",
  "once_cell",
  "read-fonts 0.47.0",
- "smallvec 1.16.7",
+ "smallvec",
  "yoke",
 ]
 
@@ -10191,12 +10188,6 @@ name = "smallvec"
 version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
-
-[[package]]
-name = "smallvec"
-version = "2.0.0-alpha.10"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "51d44cfb396c3caf6fbfd0ab422af02631b69ddd96d2eff0b0f0724f9024051b"
 
 [[package]]
 name = "smithay-client-toolkit"
@@ -11557,7 +11548,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sharded-slab",
- "smallvec 1.16.7",
+ "smallvec",
  "thread_local",
  "tracing",
  "tracing-core",
@@ -11737,7 +11728,7 @@ version = "0.1.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "43f613e4fa046e69818dd287fdc4bc78175ff20331479dab6e1b0f98d57062de"
 dependencies = [
- "smallvec 1.16.7",
+ "smallvec",
 ]
 
 [[package]]
@@ -11912,7 +11903,7 @@ dependencies = [
  "log",
  "peniko",
  "png",
- "smallvec 1.16.7",
+ "smallvec",
  "thiserror 2.0.21",
 ]
 
@@ -11929,7 +11920,7 @@ dependencies = [
  "guillotiere",
  "log",
  "peniko",
- "smallvec 1.16.7",
+ "smallvec",
  "thiserror 2.0.21",
 ]
 
@@ -12165,7 +12156,7 @@ dependencies = [
  "downcast-rs",
  "rustix 1.1.6",
  "scoped-tls",
- "smallvec 1.16.7",
+ "smallvec",
  "wayland-sys",
 ]
 
@@ -12378,7 +12369,7 @@ dependencies = [
  "portable-atomic",
  "profiling",
  "raw-window-handle",
- "smallvec 1.16.7",
+ "smallvec",
  "static_assertions",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -12411,7 +12402,7 @@ dependencies = [
  "profiling",
  "raw-window-handle",
  "rustc-hash 1.1.0",
- "smallvec 1.16.7",
+ "smallvec",
  "thiserror 2.0.21",
  "wgpu-core-deps-apple",
  "wgpu-core-deps-emscripten",
@@ -12487,7 +12478,7 @@ dependencies = [
  "raw-window-handle",
  "raw-window-metal",
  "renderdoc-sys",
- "smallvec 1.16.7",
+ "smallvec",
  "static_assertions",
  "thiserror 2.0.21",
  "wasm-bindgen",

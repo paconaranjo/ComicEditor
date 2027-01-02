@@ -123,7 +123,7 @@ oauth2 = { version = "5.0.0", default-features = false }
 # linked: the prebuilt static library is MD_DynamicRelease, and every static
 # C++ library in the app links CEF's MT_StaticRelease (see jxl-codec above),
 # so linking it fails with LNK2038 on Windows.
-ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "load-dynamic", "half"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "half"] }
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "std",
