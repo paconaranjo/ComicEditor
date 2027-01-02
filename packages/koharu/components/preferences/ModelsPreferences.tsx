@@ -114,10 +114,7 @@ export function ModelsPreferences({
             const language = entry.language as SpellLanguage
             const current = chosen[language] ?? entry.variants[0] ?? ''
             return (
-              <PreferenceRow
-                key={entry.language}
-                title={t(languageNames[language])}
-              >
+              <PreferenceRow key={entry.language} title={t(languageNames[language])}>
                 <select
                   value={current}
                   onChange={(event) => {
