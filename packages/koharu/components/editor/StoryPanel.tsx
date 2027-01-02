@@ -63,6 +63,7 @@ import {
   setSourceText,
   setText,
 } from '@/lib/scene'
+import { questionedWords } from '@/lib/search'
 import { useShortcut } from '@/lib/shortcuts'
 import { pipelineStages, useKoharuStore, type PageRunSummary } from '@/lib/store'
 import { commands, type LayerId, type PageId, type PageSummary } from '@koharu/ipc/protocol'
@@ -1408,7 +1409,18 @@ function StoryText({
                           type='button'
                           aria-label={full}
                           className='inline-flex min-h-6 max-w-full min-w-0 items-center gap-1 rounded-full px-2 py-0.5 text-left text-[10px] leading-tight font-medium whitespace-normal text-amber-700 hover:bg-amber-500/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-amber-300'
-                          onClick={() => onIssue(plainText(layer.source))}
+                          onClick={() =>
+                            onIssue(
+                              // A doubtful word is looked up on its own: seeding
+                              // the whole block would bury the one word the
+                              // warning is about. Without a computed word the
+                              // block's text stays the seed, as for every label.
+                              issue === 'ocrWord'
+                                ? (questionedWords(plainText(layer.source))[0] ??
+                                    plainText(layer.source))
+                                : plainText(layer.source),
+                            )
+                          }
                         />
                       }
                     >

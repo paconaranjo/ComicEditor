@@ -299,4 +299,28 @@ describe('StoryPanel', () => {
     fireEvent.doubleClick(screen.getByRole('button', { name: /^Approved/ }))
     await waitFor(() => expect(Math.max(...total())).toBe(0))
   })
+
+  it('seeds the search with only the doubtful word, not the whole block', async () => {
+    const block = {
+      id: 'b1',
+      name: 'b1',
+      kind: 'block',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blend: 'normal',
+      attributes: {},
+      source: { content: [{ insert: "I'll kill you myself, SWORTE" }] },
+      translation: { content: [] },
+    } as unknown as Layer
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Panel ids={['p1']} layers={[block]} />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Doubtful OCR word' }))
+    const query = await screen.findByLabelText('Find…')
+    expect(query).toHaveValue('SWORTE')
+  })
 })
