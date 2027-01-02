@@ -57,6 +57,40 @@ describe('StoryPanel', () => {
     expect(screen.queryByRole('button', { name: 'Page 3' })).not.toBeInTheDocument()
   })
 
+  it('unfolds the last run in flow under its page, before the next page', () => {
+    const detail = 'Layout Oriental · CPU · LibTorch F32 (sin Vulkan) · 1920×1920'
+    useKoharuStore.setState({
+      pageRuns: {
+        p1: {
+          updatedAt: new Date(2026, 11, 31, 23, 36).getTime(),
+          stages: { recognize: { state: 'done', detail } },
+        },
+      },
+    })
+    try {
+      render(
+        <QueryClientProvider client={queryClient}>
+          <Panel ids={['p1', 'p2']} />
+        </QueryClientProvider>,
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show or hide the last run summary' }))
+      const line = screen.getByText(detail)
+      // In flow inside its page's section, not an overlay: its box is not
+      // positioned, the section is page 1's own, and the next page's heading
+      // follows it, so the list measures the taller section.
+      const box = line.closest('dl')?.parentElement
+      expect(box).not.toHaveClass('absolute')
+      expect(line.closest('section')).toContainElement(
+        screen.getByRole('button', { name: 'Page 1' }),
+      )
+      const next = screen.getByRole('button', { name: 'Page 2' })
+      expect(line.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    } finally {
+      useKoharuStore.setState({ pageRuns: {} })
+    }
+  })
+
   it('collapses and expands a page from its heading', () => {
     render(
       <QueryClientProvider client={queryClient}>
@@ -298,6 +332,30 @@ describe('StoryPanel', () => {
     expect(Math.max(...total())).toBeGreaterThan(1000)
     fireEvent.doubleClick(screen.getByRole('button', { name: /^Approved/ }))
     await waitFor(() => expect(Math.max(...total())).toBe(0))
+  })
+
+  it('seeds the search with only the doubtful word, not the whole block', async () => {
+    const block = {
+      id: 'b1',
+      name: 'b1',
+      kind: 'block',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blend: 'normal',
+      attributes: {},
+      source: { content: [{ insert: "I'll kill you myself, SWORTE" }] },
+      translation: { content: [] },
+    } as unknown as Layer
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Panel ids={['p1']} layers={[block]} />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Doubtful OCR word' }))
+    const query = await screen.findByLabelText('Find…')
+    expect(query).toHaveValue('SWORTE')
   })
 
   it('underlines the questioned words in the source and translation fields', () => {
