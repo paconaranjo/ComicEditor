@@ -9,11 +9,15 @@ import {
   PreferenceRow,
   PreferenceSection,
 } from '@/components/preferences/PreferenceFields'
+import { chooseDictionaryVariant } from '@/lib/dictionaries'
 import { queryClient } from '@/lib/queries'
+import type { SpellLanguage } from '@/lib/search'
+import { useKoharuStore } from '@/lib/store'
 import { commands, type ModelsConfig } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 
 const installedKey = ['installed-models'] as const
+const variantsKey = ['dictionary-variants'] as const
 const limits = [null, 0.5, 1, 2, 5, 10, 20] as const
 
 export function formatBytes(bytes: number): string {
@@ -22,8 +26,27 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / 1_000_000_000).toFixed(1)} GB`
 }
 
-/** Options → Models: downloaded model packages with their size, uninstall,
- * and a per-file download limit. Runtime packages are not listed. */
+const languageNames = {
+  en: 'settings.resources.english',
+  es: 'settings.resources.spanish',
+  fr: 'settings.resources.french',
+} as const satisfies Record<SpellLanguage, string>
+
+/** A variant's name in the interface's language: the country it belongs
+ * to, or the neutral label for the region-free Spanish dictionary. */
+function variantLabel(id: string, locale: string, neutral: string): string {
+  if (id === 'ANY') return neutral
+  try {
+    return new Intl.DisplayNames([locale], { type: 'region' }).of(id) ?? id
+  } catch {
+    return id
+  }
+}
+
+/** Options → Resources: downloaded model and dictionary packages with
+ * their size and uninstall, the dictionary variant each spelling
+ * language uses, and a per-file download limit. Runtime packages are
+ * not listed. */
 export function ModelsPreferences({
   value,
   onChange,
@@ -31,11 +54,16 @@ export function ModelsPreferences({
   value: ModelsConfig
   onChange: (models: ModelsConfig) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { data } = useQuery({
     queryKey: installedKey,
     queryFn: () => commands.listInstalledModels(),
   })
+  const { data: dictionaryVariants } = useQuery({
+    queryKey: variantsKey,
+    queryFn: () => commands.listDictionaryVariants(),
+  })
+  const chosen = useKoharuStore((state) => state.dictionaryVariants)
   const installed = data ?? []
   const total = installed.reduce((sum, model) => sum + model.size_bytes, 0)
   const refresh = () => queryClient.invalidateQueries({ queryKey: installedKey })
@@ -43,16 +71,17 @@ export function ModelsPreferences({
     mutationFn: (id: string) => commands.uninstallModel(id),
     onSettled: refresh,
   })
+  const choosable = (dictionaryVariants ?? []).filter((entry) => entry.variants.length > 1)
 
   return (
     <PreferencePage
-      title={t('settings.models.title')}
-      description={t('settings.models.description')}
+      title={t('settings.resources.title')}
+      description={t('settings.resources.description')}
     >
-      <PreferenceSection title={t('settings.models.downloads')}>
+      <PreferenceSection title={t('settings.resources.downloads')}>
         <PreferenceRow
-          title={t('settings.models.limit')}
-          description={t('settings.models.limitDescription')}
+          title={t('settings.resources.limit')}
+          description={t('settings.resources.limitDescription')}
         >
           <select
             value={value.download_limit_gb ?? ''}
@@ -62,7 +91,7 @@ export function ModelsPreferences({
               })
             }
             className='h-9 rounded-md border border-border bg-background px-2 text-[12px] text-foreground'
-            aria-label={t('settings.models.limit')}
+            aria-label={t('settings.resources.limit')}
           >
             {limits.map((limit) => (
               <option
@@ -70,16 +99,45 @@ export function ModelsPreferences({
                 value={limit ?? ''}
                 className='bg-[Canvas] text-[CanvasText]'
               >
-                {limit === null ? t('settings.models.noLimit') : `${limit} GB`}
+                {limit === null ? t('settings.resources.noLimit') : `${limit} GB`}
               </option>
             ))}
           </select>
         </PreferenceRow>
       </PreferenceSection>
-      <PreferenceSection title={t('settings.models.installed', { size: formatBytes(total) })}>
+      {choosable.length > 0 ? (
+        <PreferenceSection title={t('settings.resources.dictionaries')}>
+          <p className='pb-2 text-[12px] text-muted-foreground'>
+            {t('settings.resources.dictionaryDescription')}
+          </p>
+          {choosable.map((entry) => {
+            const language = entry.language as SpellLanguage
+            const current = chosen[language] ?? entry.variants[0] ?? ''
+            return (
+              <PreferenceRow key={entry.language} title={t(languageNames[language])}>
+                <select
+                  value={current}
+                  onChange={(event) => {
+                    void chooseDictionaryVariant(language, event.target.value).then(refresh)
+                  }}
+                  className='h-9 rounded-md border border-border bg-background px-2 text-[12px] text-foreground'
+                  aria-label={t(languageNames[language])}
+                >
+                  {entry.variants.map((id) => (
+                    <option key={id} value={id} className='bg-[Canvas] text-[CanvasText]'>
+                      {variantLabel(id, i18n.language, t('settings.resources.neutral'))}
+                    </option>
+                  ))}
+                </select>
+              </PreferenceRow>
+            )
+          })}
+        </PreferenceSection>
+      ) : null}
+      <PreferenceSection title={t('settings.resources.installed', { size: formatBytes(total) })}>
         <div className='flex justify-end pb-2'>
           <Button type='button' size='sm' variant='outline' onClick={() => void refresh()}>
-            <RefreshCw /> {t('settings.models.refresh')}
+            <RefreshCw /> {t('settings.resources.refresh')}
           </Button>
         </div>
         <div className='max-h-[480px] overflow-y-auto'>
@@ -96,17 +154,21 @@ export function ModelsPreferences({
                 variant='outline'
                 disabled={uninstall.isPending}
                 onClick={() => {
-                  if (window.confirm(t('settings.models.uninstallConfirm', { name: model.name }))) {
+                  if (
+                    window.confirm(t('settings.resources.uninstallConfirm', { name: model.name }))
+                  ) {
                     uninstall.mutate(model.id)
                   }
                 }}
               >
-                <Trash2 /> {t('settings.models.uninstall')}
+                <Trash2 /> {t('settings.resources.uninstall')}
               </Button>
             </div>
           ))}
           {installed.length === 0 ? (
-            <p className='py-4 text-[12px] text-muted-foreground'>{t('settings.models.empty')}</p>
+            <p className='py-4 text-[12px] text-muted-foreground'>
+              {t('settings.resources.empty')}
+            </p>
           ) : null}
         </div>
       </PreferenceSection>

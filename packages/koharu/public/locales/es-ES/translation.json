@@ -1011,7 +1011,7 @@
       "reader": "Leer",
       "typesetting": "Renderizador",
       "fonts": "Fuentes",
-      "models": "Modelos",
+      "models": "Recursos",
       "servers": "Servidores"
     },
     "title": "Ajustes",
@@ -1052,9 +1052,9 @@
       "deleteConfirm": "¿Borrar la fuente importada {{name}}?",
       "empty": "Ninguna fuente coincide."
     },
-    "models": {
-      "title": "Modelos",
-      "description": "Paquetes de modelos locales descargados, su tamaño y el archivo más grande que ComicEditor puede descargar.",
+    "resources": {
+      "title": "Recursos",
+      "description": "Paquetes descargados de modelos y diccionarios, su tamaño y el archivo más grande que ComicEditor puede descargar.",
       "downloads": "Descargas",
       "limit": "Avisar y detener descargas de más de",
       "limitDescription": "Un archivo mayor no se descarga hasta que subas el límite. Los modelos ya instalados siguen funcionando.",
@@ -1063,7 +1063,13 @@
       "refresh": "Actualizar",
       "uninstall": "Desinstalar",
       "uninstallConfirm": "¿Desinstalar {{name}}? Se descargará de nuevo cuando haga falta.",
-      "empty": "Aún no hay paquetes de modelos descargados."
+      "empty": "Aún no hay paquetes descargados.",
+      "dictionaries": "Diccionarios",
+      "dictionaryDescription": "La variante del diccionario que la revisión ortográfica usa en cada idioma.",
+      "spanish": "Español",
+      "english": "Inglés",
+      "french": "Francés",
+      "neutral": "Neutro"
     },
     "photoshop": {
       "title": "Photoshop",

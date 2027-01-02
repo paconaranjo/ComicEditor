@@ -4,6 +4,7 @@ import {
   agentDisplayName,
   receiveDownload,
   receivePipeline,
+  sanitizeDictionaryVariants,
   sanitizeProcessingStages,
   stageSelectionDiagnostic,
   useKoharuStore,
@@ -65,6 +66,18 @@ describe('editor state', () => {
     ])
     useKoharuStore.getState().setProcessingStages([])
     expect(useKoharuStore.getState().processingStages).toContain('recognize')
+  })
+
+  it('keeps only known languages in the dictionary variant choice', () => {
+    expect(sanitizeDictionaryVariants(null)).toEqual({})
+    expect(sanitizeDictionaryVariants('MX')).toEqual({})
+    expect(sanitizeDictionaryVariants({ es: 'MX', en: 'GB', de: 'DE', fr: 3 })).toEqual({
+      es: 'MX',
+      en: 'GB',
+    })
+    useKoharuStore.getState().setDictionaryVariant('es', 'ANY')
+    expect(useKoharuStore.getState().dictionaryVariants).toEqual({ es: 'ANY' })
+    useKoharuStore.setState({ dictionaryVariants: {} })
   })
 
   it('logs stage names only, never unknown saved values', () => {

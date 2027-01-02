@@ -501,6 +501,12 @@ export type Dictionary = {
   aff: string
 }
 
+/** Hand-added ahead of regeneration: one spelling language and the ids of its dictionary variants, the default first. */
+export type DictionaryVariants = {
+  language: string
+  variants: string[]
+}
+
 export type FontFamily = {
   name: string
   faces: FontFace[]
@@ -2273,10 +2279,15 @@ export const commands = {
     runner('get_style_sample', (options) =>
       invoke<ArrayBuffer>('get_style_sample', { style, letters }, options),
     ),
-  /** `language`'s dictionary (`en`, `es`, or `fr`), downloaded and verified on first use and read from the dictionaries folder after that. */
-  getDictionary: (language: string) =>
+  /** `language`'s dictionary (`en`, `es`, or `fr`) in the chosen variant (its id, as `listDictionaryVariants` lists them; the default variant when none is named), downloaded and verified on first use and read from the dictionaries folder after that. */
+  getDictionary: (language: string, variant: string | null) =>
     runner('get_dictionary', (options) =>
-      invoke<Dictionary>('get_dictionary', { language }, options),
+      invoke<Dictionary>('get_dictionary', { language, variant }, options),
+    ),
+  /** Hand-added ahead of regeneration: every spelling language's dictionary variants, in the order Options → Resources lists them. */
+  listDictionaryVariants: () =>
+    runner('list_dictionary_variants', (options) =>
+      invoke<DictionaryVariants[]>('list_dictionary_variants', {}, options),
     ),
   /** Adds pages after the project's last: from picked or dropped files and folders, in name order, numbers by value, and an archive's or a PDF's own pages in theirs; or from the clipboard's image. Gives back the first page added, if any. */
   import: (source: ImportSource) =>
