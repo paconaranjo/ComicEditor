@@ -172,7 +172,7 @@ sentry = { version = "0.49.5", default-features = false, features = [
     "tracing",
 ] }
 sha1 = "0.11.0"
-sha2 = "0.10.9"
+sha2 = "0.11.0"
 serde = { version = "1.0.229", features = ["derive"] }
 # Floats must survive a write and a reopen unchanged, so memory and file agree.
 serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
