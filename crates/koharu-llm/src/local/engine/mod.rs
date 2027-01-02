@@ -246,7 +246,7 @@ impl<'m> Engine<'m> {
         let mtmd = files
             .projector
             .as_deref()
-            .map(|projector| load::projector(model, projector))
+            .map(|projector| load::projector(model, projector, load::offloads(files.device)))
             .transpose()?;
         let (context, size) = load::context(model, files, size, mtmd.as_ref())?;
         let n_batch = load::batch_size(size);
