@@ -164,18 +164,31 @@ pub async fn sign_out(vendor: String) -> Result<()> {
 }
 
 /// Downloaded model packages and their sizes, for Options → Models.
+/// The spelling dictionaries are downloaded packages too, kept in their
+/// own folder outside the model store, so they are listed alongside the
+/// models from there.
 #[tauri::command]
 #[specta::specta]
 pub async fn list_installed_models() -> Vec<koharu_runtime::InstalledModel> {
-    tokio::task::spawn_blocking(koharu_runtime::list_installed)
-        .await
-        .unwrap_or_default()
+    tokio::task::spawn_blocking(|| {
+        let mut installed = koharu_runtime::list_installed();
+        installed.extend(super::dictionaries::installed());
+        installed.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes).then(a.name.cmp(&b.name)));
+        installed
+    })
+    .await
+    .unwrap_or_default()
 }
 
 /// Uninstalls one downloaded model package; it downloads again on use.
+/// A `dictionary/<language>` id removes that spelling dictionary
+/// instead of a model package.
 #[tauri::command]
 #[specta::specta]
 pub async fn uninstall_model(id: String) -> Result<()> {
+    if let Some(language) = id.strip_prefix("dictionary/") {
+        return Ok(super::dictionaries::uninstall(language)?);
+    }
     Ok(koharu_runtime::uninstall_model(&id).await?)
 }
 
