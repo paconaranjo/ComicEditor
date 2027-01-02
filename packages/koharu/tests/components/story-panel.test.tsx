@@ -299,4 +299,38 @@ describe('StoryPanel', () => {
     fireEvent.doubleClick(screen.getByRole('button', { name: /^Approved/ }))
     await waitFor(() => expect(Math.max(...total())).toBe(0))
   })
+
+  it('underlines the questioned words in the source and translation fields', () => {
+    const block = {
+      id: 'b1',
+      name: 'b1',
+      kind: 'block',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blend: 'normal',
+      attributes: {},
+      source: { content: [{ insert: "I'll kill you myself, SWORTE" }] },
+      translation: { content: [{ insert: 'Lo he resivido ayer' }] },
+    } as unknown as Layer
+    const clean = {
+      ...block,
+      id: 'b2',
+      name: 'b2',
+      source: { content: [{ insert: 'Hello' }] },
+      translation: { content: [{ insert: 'Hola' }] },
+    } as unknown as Layer
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <Panel ids={['p1']} layers={[block, clean]} />
+      </QueryClientProvider>,
+    )
+
+    const source = view.container.querySelector('[data-questioned="SWORTE"]')
+    expect(source).toBeInTheDocument()
+    expect(source).toHaveClass('decoration-wavy')
+    expect(view.container.querySelector('[data-questioned="resivido"]')).toBeInTheDocument()
+    // Only the two fields holding a questioned word carry a backdrop.
+    expect(view.container.querySelectorAll('[data-spell-backdrop]')).toHaveLength(2)
+  })
 })
