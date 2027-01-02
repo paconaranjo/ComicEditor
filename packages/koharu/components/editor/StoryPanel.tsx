@@ -27,6 +27,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
@@ -37,6 +38,7 @@ import { GlossaryPanel } from '@/components/editor/GlossaryPanel'
 import { MemoryPanel } from '@/components/editor/MemoryPanel'
 import { OcrCorrections } from '@/components/editor/OcrCorrections'
 import { SearchPanel, type SearchSeed } from '@/components/editor/SearchPanel'
+import { loadDictionaries } from '@/lib/dictionaries'
 import {
   blockStatus,
   findLayer,
@@ -977,6 +979,73 @@ function ReadingNumber({
   )
 }
 
+/** A CommitTextarea with the words its dictionary questions underlined in
+ * the field itself: a backdrop behind the field paints the same text
+ * invisibly, only the questioned words showing, as a wavy underline, so
+ * the reviewer sees which word the block's spelling label means without
+ * leaving the text. Each field is read in the language its own text best
+ * fits, the source in its language and the translation in its, by the
+ * same calculation that raises the label. The backdrop follows the
+ * field's draft as it is typed, and the full dictionaries load the first
+ * time a field shows, as the OCR corrections load them; until then, and
+ * when a download fails, the core vocabulary answers. */
+function SpellField({
+  backdropClassName,
+  ...props
+}: ComponentProps<typeof CommitTextarea> & { backdropClassName: string }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const [, setDictionariesReady] = useState(false)
+  useEffect(() => {
+    let held = true
+    void loadDictionaries().then((loaded) => {
+      if (held && loaded) setDictionariesReady(true)
+    })
+    return () => {
+      held = false
+    }
+  }, [])
+  useEffect(() => setDraft(null), [props.value])
+  const text = draft ?? props.value
+  // Read on every render, so the words are read again against the full
+  // dictionaries once they register and this field renders anew.
+  const questioned = new Set(questionedWords(text))
+  return (
+    <div className='relative'>
+      {questioned.size > 0 && (
+        <div
+          aria-hidden
+          data-spell-backdrop
+          className={cn(
+            'pointer-events-none absolute -inset-x-1.5 inset-y-0 overflow-hidden whitespace-pre-wrap text-transparent select-none',
+            backdropClassName,
+          )}
+        >
+          {text.split(/([\p{L}][\p{L}'’-]*)/gu).map((part, index) =>
+            questioned.has(part) ? (
+              <span
+                key={index}
+                data-questioned={part}
+                className='underline decoration-red-500 decoration-wavy underline-offset-2'
+              >
+                {part}
+              </span>
+            ) : (
+              part
+            ),
+          )}
+        </div>
+      )}
+      <CommitTextarea
+        {...props}
+        onDraftChange={(next) => {
+          setDraft(next)
+          props.onDraftChange?.(next)
+        }}
+      />
+    </div>
+  )
+}
+
 /** Which of a block's fields the cross-check reads again with the other model. */
 type ContrastField = 'source' | 'translation'
 
@@ -1248,7 +1317,8 @@ function StoryText({
       {isBlockLayer(layer) ? (
         <>
           {reviewing && selected && <OcrCrop page={page} block={layer.id} />}
-          <CommitTextarea
+          <SpellField
+            backdropClassName='px-1.5 py-0.5 text-[11px] leading-4 md:text-[11px]'
             data-story-source={layer.id}
             aria-label={t('layers.sourceLabel', { name })}
             placeholder={t('inspector.source')}
@@ -1291,7 +1361,8 @@ function StoryText({
               </span>
             </div>
           )}
-          <CommitTextarea
+          <SpellField
+            backdropClassName='px-1.5 py-0.5 text-[13px] leading-5 font-medium italic md:text-[13px]'
             data-story-translation={layer.id}
             aria-label={t('layers.translationLabel', { name })}
             placeholder={t('story.translationPlaceholder')}
@@ -1454,7 +1525,8 @@ function StoryText({
           </div>
         </>
       ) : (
-        <CommitTextarea
+        <SpellField
+          backdropClassName='px-1.5 py-0.5 text-[13px] leading-5 font-medium md:text-[13px]'
           aria-label={t('layers.textLabel', { name })}
           placeholder={t('inspector.text')}
           wrap='soft'
