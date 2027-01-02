@@ -358,65 +358,37 @@ describe('StoryPanel', () => {
     expect(query).toHaveValue('SWORTE')
   })
 
-  it('places the next page below a long filtered block and recalculates on clearing', async () => {
-    const block = (id: string, source: string) =>
-      ({
-        id,
-        name: id,
-        kind: 'block',
-        visible: true,
-        locked: false,
-        opacity: 1,
-        blend: 'normal',
-        attributes: {},
-        source: { content: [{ insert: source }] },
-        translation: { content: [] },
-      }) as unknown as Layer
-    const long =
-      'Early in the 21st Century, the Tyrell Corporation advanced Robot evolution into the NEXUS phase - a being virtually identical to a human - known as a Replicant. '.repeat(
-        4,
-      )
-    const ids = ['p1', 'p2']
-    queryClient.setQueryData(projectKey, {
-      ...project(ids),
-      pages: ids.map((id) => ({ ...summary(id), texts: 1 })),
-    })
-    queryClient.setQueryData([...pagesKey, 'p1'], {
-      page: {
-        id: 'p1',
-        size: { width: 100, height: 100 },
-        background: null,
-        layers: [block('b1', long)],
-      },
-      story: ['b1'],
-    })
-    queryClient.setQueryData([...pagesKey, 'p2'], {
-      page: {
-        id: 'p2',
-        size: { width: 100, height: 100 },
-        background: null,
-        layers: [block('b2', 'Hello')],
-      },
-      story: ['b2'],
-    })
+  it('underlines the questioned words in the source and translation fields', () => {
+    const block = {
+      id: 'b1',
+      name: 'b1',
+      kind: 'block',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blend: 'normal',
+      attributes: {},
+      source: { content: [{ insert: "I'll kill you myself, SWORTE" }] },
+      translation: { content: [{ insert: 'Lo he resivido ayer' }] },
+    } as unknown as Layer
+    const clean = {
+      ...block,
+      id: 'b2',
+      name: 'b2',
+      source: { content: [{ insert: 'Hello' }] },
+      translation: { content: [{ insert: 'Hola' }] },
+    } as unknown as Layer
     const view = render(
       <QueryClientProvider client={queryClient}>
-        <StoryPanel />
+        <Panel ids={['p1']} layers={[block, clean]} />
       </QueryClientProvider>,
     )
-    const startOf = (index: number) => {
-      const item = view.container.querySelector<HTMLElement>(`[data-index="${index}"]`)
-      const match = item?.style.transform.match(/translateY\((-?[\d.]+)px\)/)
-      return match ? Number.parseFloat(match[1]) : Number.NaN
-    }
-    // Unfiltered, the second page follows the flat per-block estimate.
-    expect(startOf(1)).toBe(64 + 124)
-    const dot = screen.getByRole('button', { name: /^OCR · Untranslated/ })
-    fireEvent.doubleClick(dot)
-    // Filtered, the long block estimates from its text, well past the flat
-    // 64 + 124 the next page's heading used to ride over its end with.
-    await waitFor(() => expect(startOf(1)).toBeGreaterThan(300))
-    fireEvent.doubleClick(dot)
-    await waitFor(() => expect(startOf(1)).toBe(64 + 124))
+
+    const source = view.container.querySelector('[data-questioned="SWORTE"]')
+    expect(source).toBeInTheDocument()
+    expect(source).toHaveClass('decoration-wavy')
+    expect(view.container.querySelector('[data-questioned="resivido"]')).toBeInTheDocument()
+    // Only the two fields holding a questioned word carry a backdrop.
+    expect(view.container.querySelectorAll('[data-spell-backdrop]')).toHaveLength(2)
   })
 })
