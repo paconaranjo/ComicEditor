@@ -1011,7 +1011,7 @@
       "reader": "Reader",
       "typesetting": "渲染器",
       "fonts": "Fonts",
-      "models": "Models",
+      "models": "Resources",
       "servers": "Servers"
     },
     "title": "設定",
@@ -1052,9 +1052,9 @@
       "deleteConfirm": "Delete the imported font {{name}}?",
       "empty": "No font matches."
     },
-    "models": {
-      "title": "Models",
-      "description": "Downloaded local model packages, their size, and the largest single file ComicEditor may download.",
+    "resources": {
+      "title": "Resources",
+      "description": "Downloaded model and dictionary packages, their size, and the largest single file ComicEditor may download.",
       "downloads": "Downloads",
       "limit": "Warn and stop downloads over",
       "limitDescription": "A file larger than this is not downloaded until you raise the limit. Already installed models keep working.",
@@ -1063,7 +1063,13 @@
       "refresh": "Refresh",
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {{name}}? It will download again when needed.",
-      "empty": "No model packages downloaded yet."
+      "empty": "No packages downloaded yet.",
+      "dictionaries": "Dictionaries",
+      "dictionaryDescription": "The dictionary variant the spelling review uses for each language.",
+      "spanish": "Spanish",
+      "english": "English",
+      "french": "French",
+      "neutral": "Neutral"
     },
     "photoshop": {
       "title": "Photoshop",

@@ -12,6 +12,7 @@ import {
   type ReaderProfile,
   type ReaderSettings,
 } from '@/lib/reader'
+import type { SpellLanguage } from '@/lib/search'
 import type { Keys } from '@/lib/shortcuts'
 import { sanitizeTypeBarGroups, type TypeBarGroups, type TypeBarProfile } from '@/lib/typeBar'
 import {
@@ -97,6 +98,20 @@ export function sanitizeProcessingStages(stages: unknown): Stage[] {
     ? pipelineStages.filter((stage) => stages.includes(stage))
     : []
   return chosen.length > 0 ? chosen : [...defaultProcessingStages]
+}
+
+/** A persisted dictionary variant choice, made safe to use: known
+ * spelling languages only, each with a variant id the desktop command
+ * still resolves (an id it no longer knows falls back to the default
+ * variant there, so keeping the string is harmless). */
+export function sanitizeDictionaryVariants(saved: unknown): Partial<Record<SpellLanguage, string>> {
+  if (!saved || typeof saved !== 'object') return {}
+  const clean: Partial<Record<SpellLanguage, string>> = {}
+  for (const language of ['en', 'es', 'fr'] as const) {
+    const variant = (saved as Record<string, unknown>)[language]
+    if (typeof variant === 'string' && variant) clean[language] = variant
+  }
+  return clean
 }
 
 /** What the session log may say of a stage selection: known stage names
@@ -228,6 +243,10 @@ interface KoharuStore {
    * order in Settings → Stages, which is also where the specialized
    * profile hands back to. */
   typeBarProfile: TypeBarProfile | null
+  /** The spelling dictionary variant chosen per language in Settings →
+   * Resources, by variant id; a language with no entry uses its default
+   * variant. A view preference of this profile, never part of the project. */
+  dictionaryVariants: Partial<Record<SpellLanguage, string>>
   /** Whether the main window reads the open project, not edits it. */
   reading: boolean
   /** Whether Leer is in its fullscreen presentation, with the app chrome hidden. Never persisted. */
@@ -263,6 +282,7 @@ interface KoharuStore {
   showAllLabels: () => void
   setTypeBarGroups: (groups: TypeBarGroups) => void
   setTypeBarProfile: (profile: TypeBarProfile | null) => void
+  setDictionaryVariant: (language: SpellLanguage, variant: string) => void
   setReading: (reading: boolean) => void
   setReaderFullscreen: (fullscreen: boolean) => void
   setReaderSettings: (settings: Partial<ReaderSettings>) => void
@@ -326,6 +346,7 @@ export const useKoharuStore = create<KoharuStore>()(
       hiddenLabels: [],
       typeBarGroups: sanitizeTypeBarGroups(null),
       typeBarProfile: null,
+      dictionaryVariants: {},
       reading: false,
       readerFullscreen: false,
       readerSettings: defaultReaderSettings,
@@ -361,6 +382,10 @@ export const useKoharuStore = create<KoharuStore>()(
       setTypeBarGroups: (typeBarGroups) =>
         set({ typeBarGroups: sanitizeTypeBarGroups(typeBarGroups) }),
       setTypeBarProfile: (typeBarProfile) => set({ typeBarProfile }),
+      setDictionaryVariant: (language, variant) =>
+        set((state) => ({
+          dictionaryVariants: { ...state.dictionaryVariants, [language]: variant },
+        })),
       setReading: (reading) =>
         set({ reading, readerFullscreen: reading ? get().readerFullscreen : false }),
       setReaderFullscreen: (readerFullscreen) => set({ readerFullscreen }),
@@ -443,6 +468,7 @@ export const useKoharuStore = create<KoharuStore>()(
         hiddenLabels,
         typeBarGroups,
         typeBarProfile,
+        dictionaryVariants,
         readerSettings,
         readerProjectSettings,
       }) => ({
@@ -467,6 +493,7 @@ export const useKoharuStore = create<KoharuStore>()(
         hiddenLabels,
         typeBarGroups,
         typeBarProfile,
+        dictionaryVariants,
         readerSettings,
         readerProjectSettings,
       }),
@@ -484,6 +511,7 @@ export const useKoharuStore = create<KoharuStore>()(
             ? (saved.manual as ManualKind)
             : current.manual,
           typeBarGroups: sanitizeTypeBarGroups(saved.typeBarGroups),
+          dictionaryVariants: sanitizeDictionaryVariants(saved.dictionaryVariants),
           readerSettings: sanitizeReaderSettings(saved.readerSettings),
           readerProjectSettings: Object.fromEntries(
             Object.entries(saved.readerProjectSettings ?? {}).map(([project, settings]) => {

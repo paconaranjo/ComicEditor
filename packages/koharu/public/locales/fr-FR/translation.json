@@ -1011,7 +1011,7 @@
       "reader": "Lecture",
       "typesetting": "Moteur de rendu",
       "fonts": "Fonts",
-      "models": "Models",
+      "models": "Ressources",
       "servers": "Serveurs"
     },
     "title": "Paramètres",
@@ -1052,18 +1052,24 @@
       "deleteConfirm": "Delete the imported font {{name}}?",
       "empty": "No font matches."
     },
-    "models": {
-      "title": "Models",
-      "description": "Downloaded local model packages, their size, and the largest single file ComicEditor may download.",
-      "downloads": "Downloads",
-      "limit": "Warn and stop downloads over",
-      "limitDescription": "A file larger than this is not downloaded until you raise the limit. Already installed models keep working.",
-      "noLimit": "No limit",
-      "installed": "Installed · {{size}}",
-      "refresh": "Refresh",
-      "uninstall": "Uninstall",
-      "uninstallConfirm": "Uninstall {{name}}? It will download again when needed.",
-      "empty": "No model packages downloaded yet."
+    "resources": {
+      "title": "Ressources",
+      "description": "Paquets de modèles et de dictionnaires téléchargés, leur taille et le plus grand fichier que ComicEditor peut télécharger.",
+      "downloads": "Téléchargements",
+      "limit": "Avertir et arrêter les téléchargements de plus de",
+      "limitDescription": "Un fichier plus grand n'est pas téléchargé tant que vous n'augmentez pas la limite. Les modèles déjà installés continuent de fonctionner.",
+      "noLimit": "Aucune limite",
+      "installed": "Installés · {{size}}",
+      "refresh": "Actualiser",
+      "uninstall": "Désinstaller",
+      "uninstallConfirm": "Désinstaller {{name}} ? Il sera téléchargé à nouveau si nécessaire.",
+      "empty": "Aucun paquet téléchargé pour le moment.",
+      "dictionaries": "Dictionnaires",
+      "dictionaryDescription": "La variante du dictionnaire que la révision orthographique utilise pour chaque langue.",
+      "spanish": "Espagnol",
+      "english": "Anglais",
+      "french": "Français",
+      "neutral": "Neutre"
     },
     "photoshop": {
       "title": "Photoshop",
