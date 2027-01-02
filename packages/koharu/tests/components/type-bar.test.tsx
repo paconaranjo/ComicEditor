@@ -294,6 +294,19 @@ describe('western type bar group', () => {
     expect(useKoharuStore.getState().typeBarGroups.oriental).toContain('ruby')
   })
 
+  it('keeps the customize panel bounded, its columns scrolling inside', async () => {
+    showBar([block], 'western')
+    fireEvent.click(screen.getByLabelText('Bar profile: Western'))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Customize' }))
+    const panel = screen.getByTestId('type-bar-customize')
+    // The bar's shell is `w-max`, so an unbounded panel stretches across the
+    // canvas; its columns must scroll inside instead of growing its height.
+    expect(panel.className).toContain('max-w-2xl')
+    const scrollers = panel.querySelectorAll('.overflow-y-auto')
+    expect(scrollers.length).toBe(2)
+    scrollers.forEach((scroller) => expect(scroller.className).toContain('max-h-[50vh]'))
+  })
+
   it('offers balloon vectors and nodes in the specialized profile', async () => {
     const inside: Layer = {
       ...base,
