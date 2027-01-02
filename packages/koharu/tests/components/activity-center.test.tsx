@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ActivityCenter } from '@/components/editor/ActivityCenter'
 import { queryClient } from '@/lib/queries'
-import { receiveDownload } from '@/lib/store'
+import { receiveDownload, useKoharuStore, type Job } from '@/lib/store'
 import translations from '@/public/locales/en-US/translation.json'
 
 const model = { id: 1, name: 'model.gguf', total: 6.8e9, state: 'Running' as const }
@@ -54,5 +54,34 @@ describe('a download under way', () => {
     show()
     second({ ...model, completed: 1e6 }, { ...other, completed: 1e9, state: 'Finished' })
     expect(screen.getByText('3.0 MB/s')).toBeInTheDocument()
+  })
+})
+
+describe('a stage under way', () => {
+  it('keeps the whole stage line in its tooltip while the row cuts it short', () => {
+    const detail = 'Layout Oriental · CPU · LibTorch F32 (sin Vulkan) · 1920×1920'
+    useKoharuStore.setState({
+      jobs: {
+        '1': {
+          id: 1,
+          state: 'running',
+          completed: 1,
+          total: 4,
+          progress: { completed: 1, total: 4, detail },
+          stage: 'detect',
+          page: null,
+          error: null,
+          failed: [],
+        } as unknown as Job,
+      },
+    })
+    try {
+      show()
+      const line = screen.getByText(`${detail} · tile 1 of 4`)
+      expect(line).toHaveClass('truncate')
+      expect(line).toHaveAttribute('title', `${detail} · tile 1 of 4`)
+    } finally {
+      useKoharuStore.setState({ jobs: {} })
+    }
   })
 })
