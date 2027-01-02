@@ -103,7 +103,9 @@ export function ActivityCenter() {
               className='size-3.5 animate-spin justify-self-center text-primary motion-reduce:animate-none'
               aria-hidden='true'
             />
-            <span className='truncate text-[11px] font-medium'>{t(activity.label)}</span>
+            <span className='truncate text-[11px] font-medium' title={t(activity.label)}>
+              {t(activity.label)}
+            </span>
           </div>
         ))}
         {chapter && (
@@ -355,11 +357,15 @@ function ProgressRow({
           locale={i18n.language}
           className='min-w-0 gap-x-2 gap-y-1.5'
         >
-          <ProgressLabel className='min-w-0 flex-1 truncate text-[11px] font-medium'>
+          <ProgressLabel className='min-w-0 flex-1 truncate text-[11px] font-medium' title={label}>
             {label}
           </ProgressLabel>
           <ProgressValue className='text-[10px] text-foreground' />
-          {detail && <p className='w-full truncate text-[10px] text-muted-foreground'>{detail}</p>}
+          {detail && (
+            <p className='w-full truncate text-[10px] text-muted-foreground' title={detail}>
+              {detail}
+            </p>
+          )}
         </Progress>
         {footer}
       </div>
@@ -387,7 +393,9 @@ function Failure({
       <div className='min-w-0'>
         <p className='max-h-60 overflow-y-auto wrap-anywhere text-destructive'>{message}</p>
         {detail ? (
-          <p className='mt-0.5 truncate text-[10px] text-muted-foreground'>{detail}</p>
+          <p className='mt-0.5 truncate text-[10px] text-muted-foreground' title={detail}>
+            {detail}
+          </p>
         ) : null}
       </div>
       <Button

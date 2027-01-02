@@ -686,6 +686,7 @@ function StoryPage({
   const { t } = useTranslation()
   const data = usePageStory(page).data
   const run = useKoharuStore((state) => state.pageRuns[String(page)])
+  const [runOpen, setRunOpen] = useState(false)
   const glossary = useProject().data?.meta.glossary
   const show = useShowPage()
   // The scene's order, each text found in the page as it shows; one the page doesn't have yet,
@@ -769,7 +770,7 @@ function StoryPage({
             </span>
           )}
         </Button>
-        {run && <PageRun run={run} />}
+        {run && <PageRun run={run} open={runOpen} onToggle={() => setRunOpen((value) => !value)} />}
         <button
           type='button'
           aria-expanded={!collapsed}
@@ -784,6 +785,7 @@ function StoryPage({
           />
         </button>
       </h3>
+      {run && runOpen && <PageRunDetail run={run} />}
       {!collapsed &&
         visible.map(({ layer, locked, index }, at) => (
           <StoryText
@@ -818,11 +820,20 @@ function StoryPage({
   )
 }
 
-/** The last run summary beside the page heading: a discreet pill that unfolds as an
- * overlay over the blocks, so showing or hiding it never pushes the list. */
-function PageRun({ run }: { run: PageRunSummary }) {
+/** The last run summary beside the page heading: a discreet pill whose detail
+ * unfolds in flow under the heading, inside the page's own section, so the
+ * virtual list measures the taller section and the pages below move down
+ * instead of being covered by it. */
+function PageRun({
+  run,
+  open,
+  onToggle,
+}: {
+  run: PageRunSummary
+  open: boolean
+  onToggle: () => void
+}) {
   const { t, i18n } = useTranslation()
-  const [open, setOpen] = useState(false)
   const stages = pipelineStages.filter((stage) => run.stages[stage])
   const last = stages[stages.length - 1]
   if (!last) return null
@@ -831,50 +842,59 @@ function PageRun({ run }: { run: PageRunSummary }) {
     minute: '2-digit',
   }).format(run.updatedAt)
   return (
-    <>
-      <button
-        type='button'
-        aria-expanded={open}
-        aria-label={t('activity.toggleSummary')}
-        title={t('activity.toggleSummary')}
-        onClick={() => setOpen((value) => !value)}
-        className='mr-2 inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[10px] font-medium whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
-      >
-        {t(`phase.${last}`, { defaultValue: last })} · {time}
-        <ChevronDown
-          aria-hidden
-          className={cn('size-3 transition-transform', open && 'rotate-180')}
-        />
-      </button>
-      {open && (
-        <div className='absolute top-full right-2 z-30 w-[min(20rem,calc(100%-1rem))] rounded-xl border border-border/60 bg-popover p-3 text-left shadow-md'>
-          <p className='text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase'>
-            {t('activity.lastRun')} · {time}
-          </p>
-          <dl className='mt-2 space-y-2'>
-            {stages.map((stage) => {
-              const summary = run.stages[stage]
-              if (!summary) return null
-              return (
-                <div key={stage} className='grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2'>
-                  <dt className='text-[11px] font-medium'>
-                    {t(`phase.${stage}`, { defaultValue: stage })}
-                  </dt>
-                  <dd
-                    className={cn(
-                      'text-[11px] leading-4 wrap-anywhere text-muted-foreground',
-                      summary.state === 'failed' && 'text-destructive',
-                    )}
-                  >
-                    {summary.detail ?? t('activity.done')}
-                  </dd>
-                </div>
-              )
-            })}
-          </dl>
-        </div>
-      )}
-    </>
+    <button
+      type='button'
+      aria-expanded={open}
+      aria-label={t('activity.toggleSummary')}
+      title={t('activity.toggleSummary')}
+      onClick={onToggle}
+      className='mr-2 inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[10px] font-medium whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+    >
+      {t(`phase.${last}`, { defaultValue: last })} · {time}
+      <ChevronDown
+        aria-hidden
+        className={cn('size-3 transition-transform', open && 'rotate-180')}
+      />
+    </button>
+  )
+}
+
+/** The unfolded run detail, in flow under its page's heading: each stage's
+ * line wraps whole, so a long one stays readable instead of being cut off. */
+function PageRunDetail({ run }: { run: PageRunSummary }) {
+  const { t, i18n } = useTranslation()
+  const stages = pipelineStages.filter((stage) => run.stages[stage])
+  const time = new Intl.DateTimeFormat(i18n.language, {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(run.updatedAt)
+  return (
+    <div className='mx-3 mt-1 rounded-xl border border-border/60 bg-popover p-3 text-left shadow-sm'>
+      <p className='text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase'>
+        {t('activity.lastRun')} · {time}
+      </p>
+      <dl className='mt-2 space-y-2'>
+        {stages.map((stage) => {
+          const summary = run.stages[stage]
+          if (!summary) return null
+          return (
+            <div key={stage} className='grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2'>
+              <dt className='text-[11px] font-medium'>
+                {t(`phase.${stage}`, { defaultValue: stage })}
+              </dt>
+              <dd
+                className={cn(
+                  'text-[11px] leading-4 wrap-anywhere text-muted-foreground',
+                  summary.state === 'failed' && 'text-destructive',
+                )}
+              >
+                {summary.detail ?? t('activity.done')}
+              </dd>
+            </div>
+          )
+        })}
+      </dl>
+    </div>
   )
 }
 
