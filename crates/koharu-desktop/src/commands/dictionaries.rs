@@ -114,6 +114,55 @@ pub async fn get_dictionary(language: String) -> Result<Dictionary> {
     })
 }
 
+/// The spelling languages, in the order Options → Models lists them.
+const LANGUAGES: [&str; 3] = ["en", "es", "fr"];
+
+/// The downloaded dictionaries as installed packages for Options →
+/// Models, under the id `dictionary/<language>`. A dictionary counts
+/// only when both of its files are kept; a lone file is a download the
+/// spelling pass has not finished, and it fetches the pair again on use.
+pub(crate) fn installed() -> Vec<koharu_runtime::InstalledModel> {
+    installed_in(&folder())
+}
+
+fn installed_in(folder: &Path) -> Vec<koharu_runtime::InstalledModel> {
+    LANGUAGES
+        .iter()
+        .filter_map(|language| {
+            let pinned = pinned(language)?;
+            let dic = std::fs::metadata(folder.join(pinned.dic_name)).ok()?;
+            let aff = std::fs::metadata(folder.join(pinned.aff_name)).ok()?;
+            Some(koharu_runtime::InstalledModel {
+                id: format!("dictionary/{language}"),
+                name: format!(
+                    "LibreOffice/dictionaries/{}",
+                    pinned.dic_name.trim_end_matches(".dic")
+                ),
+                size_bytes: dic.len() + aff.len(),
+            })
+        })
+        .collect()
+}
+
+/// Deletes `language`'s downloaded dictionary files; a file that is
+/// already gone is not an error. The dictionary downloads again the
+/// next time spelling uses it.
+pub(crate) fn uninstall(language: &str) -> anyhow::Result<()> {
+    uninstall_in(&folder(), language)
+}
+
+fn uninstall_in(folder: &Path, language: &str) -> anyhow::Result<()> {
+    let pinned = pinned(language).ok_or_else(|| anyhow::anyhow!("no dictionary for {language}"))?;
+    for name in [pinned.dic_name, pinned.aff_name] {
+        match std::fs::remove_file(folder.join(name)) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(())
+}
+
 /// ComicEditor's `dictionaries` folder: beside the store in the folder
 /// chosen in Options or the portable root, else in the OS cache folder's
 /// `ComicEditor`, where the store and the imported fonts live too.
@@ -196,6 +245,52 @@ mod tests {
         let pinned = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         assert!(verify(b"abc", pinned).is_ok());
         assert!(verify(b"abd", pinned).is_err());
+    }
+
+    fn scratch() -> PathBuf {
+        let folder = std::env::temp_dir().join(format!(
+            "comiceditor-dictionaries-test-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    #[test]
+    fn installed_lists_only_complete_dictionaries() {
+        let folder = scratch();
+        assert!(installed_in(&folder).is_empty());
+
+        std::fs::write(folder.join("en_US.dic"), b"abc").unwrap();
+        std::fs::write(folder.join("en_US.aff"), b"de").unwrap();
+        // A word list without its affix rules is not a kept dictionary.
+        std::fs::write(folder.join("es_ES.dic"), b"hola").unwrap();
+
+        let installed = installed_in(&folder);
+        assert_eq!(installed.len(), 1);
+        assert_eq!(installed[0].id, "dictionary/en");
+        assert_eq!(installed[0].name, "LibreOffice/dictionaries/en_US");
+        assert_eq!(installed[0].size_bytes, 5);
+
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn uninstall_removes_both_files() {
+        let folder = scratch();
+        std::fs::write(folder.join("fr_FR.dic"), b"mot").unwrap();
+        std::fs::write(folder.join("fr_FR.aff"), b"r").unwrap();
+
+        uninstall_in(&folder, "fr").unwrap();
+        assert!(!folder.join("fr_FR.dic").exists());
+        assert!(!folder.join("fr_FR.aff").exists());
+        assert!(installed_in(&folder).is_empty());
+
+        // Already gone is fine; an unknown language is not.
+        uninstall_in(&folder, "fr").unwrap();
+        assert!(uninstall_in(&folder, "de").is_err());
+
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
