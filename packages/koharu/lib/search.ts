@@ -649,8 +649,12 @@ export function questionedWordSuggestions(text: string): QuestionedWord[] {
     }))
     .sort((a, b) => b.known - a.known)[0]!
   // No language knows even half the words: not one of them, or names and
-  // sound effects, which a dictionary has no business questioning.
-  if (fit.known * 2 < words.length) return []
+  // sound effects, which a dictionary has no business questioning. A
+  // short title defeats that count with its names alone, though, so
+  // when the fit fails a word is still questioned if a known word sits
+  // a single typo away from it — names and sound effects sit farther
+  // than that, and pass as before.
+  const fits = fit.known * 2 >= words.length
   const questioned: QuestionedWord[] = []
   for (const word of words) {
     if (word.length < 3 || known(word, fit.language, new Set())) continue
@@ -659,7 +663,15 @@ export function questionedWordSuggestions(text: string): QuestionedWord[] {
     if (/^\p{Lu}\p{Ll}+$/u.test(word)) continue
     if (questioned.some((held) => held.word === word)) continue
     const suggestions = suggestionsFor(word.toLocaleLowerCase(), fit.language, new Set())
-    if (suggestions.length) questioned.push({ word, suggestions })
+    if (!suggestions.length) continue
+    if (
+      !fits &&
+      !suggestions.some(
+        (suggestion) => distance(word.toLocaleLowerCase(), suggestion.toLocaleLowerCase()) === 1,
+      )
+    )
+      continue
+    questioned.push({ word, suggestions })
   }
   return questioned
 }
