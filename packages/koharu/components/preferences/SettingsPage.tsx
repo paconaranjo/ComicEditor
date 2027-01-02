@@ -27,7 +27,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
 import { ColorWell } from '@/components/controls/ColorWell'
-import { TypeBarCustomize, TypeBarProfileSelector } from '@/components/editor/TypeBarCustomize'
+import { TypeBarCustomize } from '@/components/editor/TypeBarCustomize'
 import { FontsPreferences } from '@/components/preferences/FontsPreferences'
 import { GalleryPreferences } from '@/components/preferences/GalleryPreferences'
 import { HardwarePreferences } from '@/components/preferences/HardwarePreferences'
@@ -58,7 +58,7 @@ import {
 } from '@/lib/queries'
 import { reportsConfigured } from '@/lib/sentry'
 import { useKoharuStore, type CanvasColor } from '@/lib/store'
-import type { TypeBarProfile } from '@/lib/typeBar'
+import { resolveTypeBarProfile, type TypeBarProfile } from '@/lib/typeBar'
 import { Button } from '@koharu/ui/components/button'
 import { Input } from '@koharu/ui/components/input'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
@@ -348,19 +348,17 @@ function FloatingBarPreferences({ defaultProfile }: { defaultProfile: TypeBarPro
   const { t } = useTranslation()
   const chosen = useKoharuStore((state) => state.typeBarProfile)
   const setChosen = useKoharuStore((state) => state.setTypeBarProfile)
-  const profile = chosen ?? defaultProfile
+  const customProfiles = useKoharuStore((state) => state.typeBarCustomProfiles)
+  const profile = resolveTypeBarProfile(chosen, customProfiles, defaultProfile)
   return (
     <PreferenceSection
       title={t('settings.appearance.typeBar.title')}
       description={t('settings.appearance.typeBar.description')}
     >
-      <div className='mb-3'>
-        <TypeBarProfileSelector
-          profile={profile}
-          onChange={(next) => setChosen(next === defaultProfile ? null : next)}
-        />
-      </div>
-      <TypeBarCustomize profile={profile} />
+      <TypeBarCustomize
+        profile={profile}
+        onProfileChange={(next) => setChosen(next === defaultProfile ? null : next)}
+      />
     </PreferenceSection>
   )
 }
