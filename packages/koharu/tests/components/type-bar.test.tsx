@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { TypeBar } from '@/components/editor/TypeBar'
@@ -31,6 +31,7 @@ function showBar(layers: Layer[], readingOrder: 'manga' | 'western' = 'manga') {
     selectedLayers: layers.map(({ id }) => id),
     selectionBounds: bounds,
     typeBarProfile: null,
+    typeBarCustomProfiles: [],
     typeBarGroups: {
       western: ['case', 'fit', 'hyphenation', 'blockType'],
       oriental: ['direction', 'orientation', 'ruby', 'emphasis'],
@@ -283,7 +284,10 @@ describe('western type bar group', () => {
     fireEvent.click(screen.getByLabelText('Bar profile: Western'))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Customize' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Ruby' }))
-    expect(screen.getAllByLabelText('Ruby')).toHaveLength(1)
+    // The catalog's icon button and the bar's own Ruby button share the
+    // name; the catalog one shows it pressed, not duplicated on the bar.
+    const panel = screen.getByTestId('type-bar-customize')
+    expect(within(panel).getByLabelText('Ruby')).toHaveAttribute('aria-pressed', 'true')
     expect(useKoharuStore.getState().typeBarGroups.western).toEqual([
       'case',
       'fit',
@@ -355,5 +359,95 @@ describe('western type bar group', () => {
     expect(edit.mock.calls[0][0].ops).toEqual([
       { op: 'update_layer', layer: 'balloon', patch: { opacity: 0.5 } },
     ])
+  })
+})
+
+describe('customize panel catalog and custom profiles', () => {
+  const block: Layer = {
+    ...base,
+    id: 'balloon',
+    name: 'balloon',
+    kind: 'block',
+    role: 'text',
+    source: { content },
+    translation: { content: [{ insert: 'Hello there.' }], frame: { box: { bounds, fit: 'none' } } },
+  }
+
+  async function openCustomize() {
+    showBar([block], 'western')
+    fireEvent.click(screen.getByLabelText('Bar profile: Western'))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Customize' }))
+    return screen.getByTestId('type-bar-customize')
+  }
+
+  it('toggles a tool from the icon-only catalog, its name only in its label', async () => {
+    const panel = await openCustomize()
+    const ruby = within(panel).getByLabelText('Ruby')
+    expect(ruby.textContent).toBe('')
+    expect(ruby).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(ruby)
+    expect(useKoharuStore.getState().typeBarGroups.western).toContain('ruby')
+    expect(within(panel).getByLabelText('Ruby')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(panel).getByLabelText('Ruby'))
+    expect(useKoharuStore.getState().typeBarGroups.western).not.toContain('ruby')
+    expect(within(panel).getByLabelText('Ruby')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('collapses and expands a catalog group', async () => {
+    const panel = await openCustomize()
+    const header = within(panel).getByRole('button', { name: /Western/ })
+    expect(header).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(header)
+    expect(within(panel).getByRole('button', { name: /Western/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    expect(within(panel).queryByLabelText('Hyphenation')).toBeNull()
+    fireEvent.click(within(panel).getByRole('button', { name: /Western/ }))
+    expect(within(panel).getByLabelText('Hyphenation')).toBeTruthy()
+  })
+
+  it('creates, renames, duplicates and deletes a custom profile', async () => {
+    const panel = await openCustomize()
+    fireEvent.click(within(panel).getByRole('button', { name: 'New profile' }))
+    let customs = useKoharuStore.getState().typeBarCustomProfiles
+    expect(customs).toHaveLength(1)
+    expect(customs[0].tools).toEqual(['case', 'fit', 'hyphenation', 'blockType'])
+    const first = customs[0]
+
+    // A new profile opens its name editor; renaming keeps its own tools.
+    fireEvent.change(within(panel).getByLabelText('Profile name'), {
+      target: { value: 'Mine' },
+    })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save name' }))
+    customs = useKoharuStore.getState().typeBarCustomProfiles
+    expect(customs[0].name).toBe('Mine')
+    expect(useKoharuStore.getState().typeBarProfile).toBe(first.id)
+
+    // Tools added now belong to the custom profile, not the factory one.
+    fireEvent.click(within(panel).getByLabelText('Ruby'))
+    expect(useKoharuStore.getState().typeBarCustomProfiles[0].tools).toContain('ruby')
+    expect(useKoharuStore.getState().typeBarGroups.western).not.toContain('ruby')
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Duplicate profile' }))
+    customs = useKoharuStore.getState().typeBarCustomProfiles
+    expect(customs).toHaveLength(2)
+    expect(customs[1].name).toBe('Mine 2')
+    expect(customs[1].tools).toEqual(customs[0].tools)
+
+    // Deleting takes the inline confirmation, and the bar hands back to
+    // the reading order's default (western here, so no hand choice stays).
+    fireEvent.change(within(panel).getByLabelText('Bar profile'), {
+      target: { value: first.id },
+    })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Delete profile' }))
+    const confirm = within(panel)
+      .getAllByRole('button', { name: 'Delete profile' })
+      .find((candidate) => candidate.textContent === 'Delete profile')
+    fireEvent.click(confirm!)
+    expect(useKoharuStore.getState().typeBarCustomProfiles.map(({ name }) => name)).toEqual([
+      'Mine 2',
+    ])
+    expect(useKoharuStore.getState().typeBarProfile).toBeNull()
   })
 })

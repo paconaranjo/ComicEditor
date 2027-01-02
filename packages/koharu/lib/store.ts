@@ -13,7 +13,12 @@ import {
   type ReaderSettings,
 } from '@/lib/reader'
 import type { Keys } from '@/lib/shortcuts'
-import { sanitizeTypeBarGroups, type TypeBarGroups, type TypeBarProfile } from '@/lib/typeBar'
+import {
+  sanitizeTypeBarCustomProfiles,
+  sanitizeTypeBarGroups,
+  type TypeBarCustomProfiles,
+  type TypeBarGroups,
+} from '@/lib/typeBar'
 import {
   commands,
   type Bounds,
@@ -224,10 +229,14 @@ interface KoharuStore {
    * Appearance → Floating bar sets them; a view preference of this
    * profile, never part of the project. */
   typeBarGroups: TypeBarGroups
-  /** The type bar profile chosen by hand; `null` follows the reading
-   * order in Settings → Stages, which is also where the specialized
-   * profile hands back to. */
-  typeBarProfile: TypeBarProfile | null
+  /** The profiles the user created for the floating type bar, beside the
+   * three factory ones; each keeps its own name and tools. */
+  typeBarCustomProfiles: TypeBarCustomProfiles
+  /** The type bar profile chosen by hand: a factory profile's name or a
+   * custom profile's id; `null` follows the reading order in
+   * Settings → Stages, which is also where the specialized profile hands
+   * back to. A custom profile that no longer exists hands back too. */
+  typeBarProfile: string | null
   /** Whether the main window reads the open project, not edits it. */
   reading: boolean
   /** Whether Leer is in its fullscreen presentation, with the app chrome hidden. Never persisted. */
@@ -262,7 +271,8 @@ interface KoharuStore {
   toggleLabel: (id: LabelId) => void
   showAllLabels: () => void
   setTypeBarGroups: (groups: TypeBarGroups) => void
-  setTypeBarProfile: (profile: TypeBarProfile | null) => void
+  setTypeBarCustomProfiles: (profiles: TypeBarCustomProfiles) => void
+  setTypeBarProfile: (profile: string | null) => void
   setReading: (reading: boolean) => void
   setReaderFullscreen: (fullscreen: boolean) => void
   setReaderSettings: (settings: Partial<ReaderSettings>) => void
@@ -325,6 +335,7 @@ export const useKoharuStore = create<KoharuStore>()(
       agentName: '',
       hiddenLabels: [],
       typeBarGroups: sanitizeTypeBarGroups(null),
+      typeBarCustomProfiles: [],
       typeBarProfile: null,
       reading: false,
       readerFullscreen: false,
@@ -360,6 +371,8 @@ export const useKoharuStore = create<KoharuStore>()(
       showAllLabels: () => set({ hiddenLabels: [] }),
       setTypeBarGroups: (typeBarGroups) =>
         set({ typeBarGroups: sanitizeTypeBarGroups(typeBarGroups) }),
+      setTypeBarCustomProfiles: (typeBarCustomProfiles) =>
+        set({ typeBarCustomProfiles: sanitizeTypeBarCustomProfiles(typeBarCustomProfiles) }),
       setTypeBarProfile: (typeBarProfile) => set({ typeBarProfile }),
       setReading: (reading) =>
         set({ reading, readerFullscreen: reading ? get().readerFullscreen : false }),
@@ -442,6 +455,7 @@ export const useKoharuStore = create<KoharuStore>()(
         agentName,
         hiddenLabels,
         typeBarGroups,
+        typeBarCustomProfiles,
         typeBarProfile,
         readerSettings,
         readerProjectSettings,
@@ -466,6 +480,7 @@ export const useKoharuStore = create<KoharuStore>()(
         agentName,
         hiddenLabels,
         typeBarGroups,
+        typeBarCustomProfiles,
         typeBarProfile,
         readerSettings,
         readerProjectSettings,
@@ -484,6 +499,8 @@ export const useKoharuStore = create<KoharuStore>()(
             ? (saved.manual as ManualKind)
             : current.manual,
           typeBarGroups: sanitizeTypeBarGroups(saved.typeBarGroups),
+          typeBarCustomProfiles: sanitizeTypeBarCustomProfiles(saved.typeBarCustomProfiles),
+          typeBarProfile: typeof saved.typeBarProfile === 'string' ? saved.typeBarProfile : null,
           readerSettings: sanitizeReaderSettings(saved.readerSettings),
           readerProjectSettings: Object.fromEntries(
             Object.entries(saved.readerProjectSettings ?? {}).map(([project, settings]) => {
