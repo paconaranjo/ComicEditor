@@ -185,6 +185,14 @@ describe('questionedWords', () => {
     })
     expect(questionedWordSuggestions('Wallace Gromit')).toEqual([])
   })
+
+  it('questions the plain typo in a short title whose names defeat the fit', () => {
+    registerDictionary('en', ['nexus', 'slide', 'ruin'].join('\n'), 'SET UTF-8')
+    // Only NEXUS is known, so no language knows half the words; DLIDE
+    // and RUIE still surface, each a single typo from a known word,
+    // while TOKYO, with nothing that close, passes.
+    expect(questionedWords('DLIDE RUIE TOKYO NEXUS')).toEqual(['DLIDE', 'RUIE'])
+  })
 })
 
 describe('registerDictionary', () => {
