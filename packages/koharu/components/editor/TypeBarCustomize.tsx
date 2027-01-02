@@ -132,7 +132,11 @@ export function TypeBarCustomize({
   const button =
     'grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40'
   return (
-    <div className='w-full min-w-72 text-[11px]'>
+    // Bounded on purpose: under the bar the panel sits in a `w-max` shell, so an
+    // unbounded width stretches it to the catalog's unwrapped size, across the
+    // canvas and the Script panel. Its columns scroll inside instead of
+    // growing the panel's height.
+    <div data-testid='type-bar-customize' className='w-full max-w-2xl min-w-72 text-[11px]'>
       <div className='mb-1.5 flex items-center justify-between gap-2'>
         <p className='font-semibold'>
           {t('settings.appearance.typeBar.customizeTitle', {
@@ -160,14 +164,14 @@ export function TypeBarCustomize({
         </div>
       </div>
       <div className='grid grid-cols-2 gap-3'>
-        <div>
+        <div className='min-w-0'>
           <p className='mb-1 text-muted-foreground'>{t('settings.appearance.typeBar.inBar')}</p>
           {tools.length === 0 ? (
             <p className='rounded-md border border-dashed border-input px-2 py-2 text-muted-foreground'>
               {t('settings.appearance.typeBar.empty')}
             </p>
           ) : (
-            <ul className='flex flex-col gap-px'>
+            <ul className='flex max-h-[50vh] flex-col gap-px overflow-y-auto pr-0.5'>
               {tools.map((tool, index) => {
                 const Icon = toolIcons[tool]
                 return (
@@ -220,37 +224,39 @@ export function TypeBarCustomize({
             </ul>
           )}
         </div>
-        <div>
+        <div className='min-w-0'>
           <p className='mb-1 text-muted-foreground'>{t('settings.appearance.typeBar.catalog')}</p>
-          {typeBarCatalog.map((group) => (
-            <div key={group.profile} className='mb-1.5'>
-              <p className='mb-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase'>
-                {t(`settings.appearance.typeBar.profiles.${group.profile}`)}
-              </p>
-              <div className='flex flex-wrap gap-1'>
-                {group.tools.map((tool) => {
-                  const Icon = toolIcons[tool]
-                  const present = tools.includes(tool)
-                  return (
-                    <button
-                      key={tool}
-                      type='button'
-                      aria-pressed={present}
-                      disabled={present}
-                      className={cn(
-                        'flex h-5 items-center gap-1 rounded-md border border-input bg-background px-1.5 hover:bg-muted disabled:cursor-default disabled:opacity-60',
-                        present && 'border-primary/50 text-primary',
-                      )}
-                      onClick={() => setGroups(addTypeBarTool(groups, profile, tool))}
-                    >
-                      {present ? <Check className='size-3' /> : <Icon className='size-3' />}
-                      {name(tool)}
-                    </button>
-                  )
-                })}
+          <div className='max-h-[50vh] overflow-y-auto pr-0.5'>
+            {typeBarCatalog.map((group) => (
+              <div key={group.profile} className='mb-1.5'>
+                <p className='mb-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase'>
+                  {t(`settings.appearance.typeBar.profiles.${group.profile}`)}
+                </p>
+                <div className='flex flex-wrap gap-1'>
+                  {group.tools.map((tool) => {
+                    const Icon = toolIcons[tool]
+                    const present = tools.includes(tool)
+                    return (
+                      <button
+                        key={tool}
+                        type='button'
+                        aria-pressed={present}
+                        disabled={present}
+                        className={cn(
+                          'flex h-5 items-center gap-1 rounded-md border border-input bg-background px-1.5 hover:bg-muted disabled:cursor-default disabled:opacity-60',
+                          present && 'border-primary/50 text-primary',
+                        )}
+                        onClick={() => setGroups(addTypeBarTool(groups, profile, tool))}
+                      >
+                        {present ? <Check className='size-3' /> : <Icon className='size-3' />}
+                        {name(tool)}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
     </div>
