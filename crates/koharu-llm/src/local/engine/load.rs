@@ -11,14 +11,17 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use koharu_llama::{
+    LlamaBackendDeviceType,
     context::params::{LlamaContextParams, LlamaContextType},
     gguf::GgufContext,
+    list_llama_ggml_backend_devices,
     llama_backend::LlamaBackend,
     model::{LlamaModel, params::LlamaModelParams},
     mtmd::{MtmdContext, MtmdContextParams},
     speculative::{MtpSpeculative, MtpSpeculativeParams},
 };
 use koharu_llama_sys::GGML_LOG_LEVEL_WARN;
+use koharu_runtime::Device;
 
 use super::{Decoder, Files};
 use crate::local::Size;
@@ -36,6 +39,47 @@ fn backend() -> Result<&'static LlamaBackend> {
     koharu_llama::send_logs_to_tracing(koharu_llama::LogOptions::default());
     let backend = LlamaBackend::init().context("couldn't start llama.cpp")?;
     Ok(BACKEND.get_or_init(|| backend))
+}
+
+/// Whether a ggml device may take GPU offload: an integrated GPU shares
+/// the system's memory, and ggml's Vulkan allocation for the model and its
+/// vision projector exhausted it on an Intel UHD laptop and then took the
+/// whole process down on the failed allocation, which the native library
+/// asserts on instead of returning an error. Integrated GPUs outside Metal
+/// — whose unified memory is the platform's GPU path, as with CoreML in
+/// koharu-ml's `gpu_session_allowed` — load on the CPU instead, the same
+/// rule the ONNX models already follow there.
+fn offload_allowed(backend: &str, device_type: LlamaBackendDeviceType) -> bool {
+    backend == "Metal" || device_type != LlamaBackendDeviceType::IntegratedGpu
+}
+
+/// Whether the runtime's `device` may take GPU offload, as ggml lists it.
+pub(super) fn offloads(device: &Device) -> bool {
+    let _ = backend();
+    list_llama_ggml_backend_devices()
+        .iter()
+        .find(|listed| listed.name == device.name)
+        .is_none_or(|listed| offload_allowed(&listed.backend, listed.device_type))
+}
+
+/// The ggml device the model loads on: `device`'s own, or the CPU's when
+/// `device` may not take offload (see `offload_allowed`).
+fn load_index(device: &Device) -> usize {
+    if offloads(device) {
+        return device.index;
+    }
+    let cpu = list_llama_ggml_backend_devices()
+        .into_iter()
+        .find(|listed| listed.device_type == LlamaBackendDeviceType::Cpu)
+        .map(|listed| listed.index)
+        .unwrap_or(device.index);
+    if cpu != device.index {
+        tracing::info!(
+            "{} is integrated, loading the model on the CPU",
+            device.description
+        );
+    }
+    cpu
 }
 
 /// The model, loaded to fit, and the `size` it fits.
@@ -58,7 +102,7 @@ fn fit(files: &Files, size: Size) -> Result<(Pin<Box<LlamaModelParams>>, u32)> {
     // A model's multi-token-prediction layers load with it, for its drafter.
     let mut params = Box::pin(
         LlamaModelParams::default()
-            .with_devices(&[files.device.index])?
+            .with_devices(&[load_index(files.device)])?
             .with_load_mtp(true),
     );
     let mut context = context_params(size, None, None);
@@ -92,14 +136,16 @@ fn fit(files: &Files, size: Size) -> Result<(Pin<Box<LlamaModelParams>>, u32)> {
     Ok((params, context))
 }
 
-/// The vision projector at `path`, which must read images.
-pub(super) fn projector(model: &LlamaModel, path: &Path) -> Result<MtmdContext> {
+/// The vision projector at `path`, which must read images. It takes GPU
+/// offload only where the model may (see `offload_allowed`): its own Vulkan
+/// allocation is the one that ran the integrated laptop out of memory.
+pub(super) fn projector(model: &LlamaModel, path: &Path, use_gpu: bool) -> Result<MtmdContext> {
     let utf8 = path.to_str().context("the projector's path isn't UTF-8")?;
     let mtmd = MtmdContext::init_from_file(
         utf8,
         model,
         &MtmdContextParams {
-            use_gpu: true,
+            use_gpu,
             print_timings: false,
             ..MtmdContextParams::default()
         },
@@ -237,4 +283,31 @@ fn context_params(size: Size, context: Option<u32>, n_ubatch: Option<usize>) -> 
         .with_n_ubatch(n_ubatch.unwrap_or_else(|| n_batch.min(512)) as u32)
         .with_n_threads(threads)
         .with_n_threads_batch(threads)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The laptop that crashed: an integrated GPU under Vulkan gets no
+    /// offload, so the model and its projector load on the CPU.
+    #[test]
+    fn an_integrated_vulkan_gpu_gets_no_offload() {
+        assert!(!offload_allowed(
+            "Vulkan",
+            LlamaBackendDeviceType::IntegratedGpu
+        ));
+    }
+
+    /// A discrete GPU keeps offload, and Metal's integrated GPU keeps the
+    /// platform's GPU path.
+    #[test]
+    fn discrete_and_metal_gpus_keep_offload() {
+        assert!(offload_allowed("Vulkan", LlamaBackendDeviceType::Gpu));
+        assert!(offload_allowed("CUDA", LlamaBackendDeviceType::Gpu));
+        assert!(offload_allowed(
+            "Metal",
+            LlamaBackendDeviceType::IntegratedGpu
+        ));
+    }
 }
