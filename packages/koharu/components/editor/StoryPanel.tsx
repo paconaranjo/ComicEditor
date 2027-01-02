@@ -73,6 +73,15 @@ import { toast } from '@koharu/ui/components/toast'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 import { cn } from '@koharu/ui/lib/utils'
 
+/** A filtered block's estimated height from its texts, before its page is
+ * mounted and measured: its heading row and padding, plus a line for each
+ * wrapped row of source and translation at the panel's usual width. An
+ * empty field still takes its placeholder's line. */
+function blockHeight(layer: BlockLayer) {
+  const lines = (text: string, perLine: number) => Math.max(1, Math.ceil(text.length / perLine))
+  return 72 + lines(plainText(layer.source), 40) * 16 + lines(plainText(layer.translation), 32) * 20
+}
+
 /** Every page's texts in page order, each page's in the scene's reading order, as Clip Studio
  * Paint EX's Story Editor shows a work's text: a block's source and translation, and a text
  * layer's text, the hidden ones left out, each numbered as the canvas numbers it while Story shows.
@@ -97,22 +106,28 @@ export function StoryPanel() {
   const [reviewing, setReviewing] = useState<LayerId | null>(null)
   const [collapsed, setCollapsed] = useState<ReadonlySet<PageId>>(new Set())
   const focusedIndex = pages.findIndex((page) => page.id === focused)
-  // While a status filter is on, every page's visible count is read so a
-  // page the filter empties estimates at zero even while it is off-screen;
-  // otherwise its last measured height would reserve a phantom gap.
+  // While a status filter is on, every page's visible blocks are read so a
+  // page the filter empties estimates at zero even while it is off-screen,
+  // and a page holding long blocks estimates from their text: a flat
+  // per-block guess would place the next page over a long block's end
+  // until that page is mounted and measured.
   const filteredCounts = useQueries({
     queries: pages.map((page) => ({ ...pageStoryQuery(page.id), enabled: filter !== null })),
     combine: (results) =>
       results.map((result) => {
         if (!filter || !result.data) return null
-        return result.data.story.filter((id) => {
+        const visible = result.data.story.flatMap((id) => {
           const placed = findLayer(result.data.page.layers, id)
-          return (
-            placed &&
+          return placed &&
             isBlockLayer(placed.layer) &&
             blockStatus(placed.layer, isLockedLayer(placed)) === filter
-          )
-        }).length
+            ? [placed.layer]
+            : []
+        })
+        return {
+          count: visible.length,
+          height: visible.reduce((sum, layer) => sum + blockHeight(layer), 0),
+        }
       }),
   })
   const virtualizer = useVirtualizer({
@@ -124,9 +139,9 @@ export function StoryPanel() {
     // block-sized gap that later pages have to jump over.
     estimateSize: (index) => {
       if (filter) {
-        const visible = filteredCounts[index]
-        if (visible === 0) return 0
-        if (visible !== null && visible !== undefined) return 64 + visible * 124
+        const filtered = filteredCounts[index]
+        if (filtered?.count === 0) return 0
+        if (filtered) return 64 + filtered.height
         return 64
       }
       return 64 + (pages[index]?.texts ?? 0) * 124
@@ -148,10 +163,13 @@ export function StoryPanel() {
   // Changing the filter changes every page's height, including pages the
   // virtual list has not mounted; drop the measured cache so off-screen
   // pages fall back to the filtered estimate instead of their old height.
-  const filteredKey = filteredCounts.join(',')
+  // Only the change itself drops it: the counts then arrive page by page,
+  // and dropping the cache on each arrival would keep throwing mounted
+  // pages back to their estimates, letting the next page ride over a long
+  // block until the dropped page is measured again.
   useLayoutEffect(() => {
     virtualizer.measure()
-  }, [filter, filteredKey, virtualizer])
+  }, [filter, virtualizer])
 
   const shownIndex = pages.findIndex((page) => page.id === shown)
   useEffect(() => {
