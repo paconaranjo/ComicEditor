@@ -7,6 +7,21 @@
 # seguridad no se ven afectadas y siguen llegando de inmediato.
 # Excepción de agrupación: minijinja y vello/glifo se mueven juntos también
 # en menores, porque sus paquetes se necesitan entre sí en la misma versión.
+#
+# Corrección de la agrupación (tras el PR agrupado #221, cerrado en rojo):
+# ese PR mezcló 13 parches y volvió a traer actualizaciones ya cerradas sin
+# fusionar por bajar syn 3.0.10 a 2.0.119 y romper la compilación (rig en
+# rc.3, backon, fs-err, tar y toml_edit, entre otras). Para que no se repita:
+# - Los paquetes con una versión ya cerrada en rojo quedan fuera del grupo
+#   de parches (exclude-patterns): si llega una versión nueva, llega en su
+#   propio PR y su CI la juzga sola, sin contaminar al resto del grupo.
+# - La versión concreta ya cerrada en rojo queda ignorada (ignore), para
+#   que Dependabot no la vuelva a proponer el lunes siguiente. Ignorar una
+#   versión no bloquea las siguientes: la próxima versión de cada paquete
+#   se volverá a ofrecer, ya en solitario.
+# - syn no se ignora ni se fija aquí: es una dependencia indirecta y su
+#   bajada era un efecto colateral de esas actualizaciones, no una
+#   actualización propia.
 
 version: 2
 updates:
@@ -21,10 +36,49 @@ updates:
       default-days: 7
     labels:
       - "dependencias"
+    ignore:
+      # Versiones ya cerradas sin fusionar por la bajada de syn o por
+      # romper la compilación; entre paréntesis, el PR que las cerró.
+      - dependency-name: "backon"
+        versions: ["1.7.1"] # (#170, repetida en #221)
+      - dependency-name: "fs-err"
+        versions: ["3.3.3"] # (#190, repetida en #221)
+      - dependency-name: "tar"
+        versions: ["0.4.47"] # (#189, repetida en #221)
+      - dependency-name: "toml_edit"
+        versions: ["0.25.22+spec-1.1.0"] # (#201, repetida en #221)
+      - dependency-name: "similar"
+        versions: ["3.3.0"] # (#167)
+      - dependency-name: "sha2"
+        versions: ["0.11.1"] # (#199)
+      - dependency-name: "uuid"
+        versions: ["1.30.0"] # (#210)
+      - dependency-name: "imbl"
+        versions: ["7.1.0"] # (#223)
+      - dependency-name: "rig-*"
+        versions: ["0.48.0-rc.3"] # (#168/#212; rig se espera en estable)
     groups:
       parches-cargo:
         patterns:
           - "*"
+        exclude-patterns:
+          # Fuera del grupo: su versión en rojo ya está ignorada arriba y
+          # cualquier versión futura debe llegar en su propio PR.
+          - "backon"
+          - "fs-err"
+          - "tar"
+          - "toml_edit"
+          - "similar"
+          - "sha2"
+          - "uuid"
+          - "imbl"
+          - "rig-*"
+          # ort saltó de rc.10 a rc.15 dentro de #221: un salto entre
+          # candidatas no es un parche simple, que se revise en solitario.
+          - "ort"
+          # smallvec apareció en #221 como 2.0.0-alpha.10 -> 1.16.7, que
+          # no es un parche: es un cambio de línea, a revisar en solitario.
+          - "smallvec"
         update-types:
           - "patch"
       minijinja:
