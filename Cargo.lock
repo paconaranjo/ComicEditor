@@ -9074,9 +9074,9 @@ dependencies = [
 
 [[package]]
 name = "rig-http"
-version = "0.48.0-rc.1"
+version = "0.48.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7bcc912e3bd9a79604451dc50f20b45fe339c852d7ba09d720a7ba932efe4a1c"
+checksum = "1819fb709e8adbd27eaf3799f8e1a1a7d1c0f38971bb9dd96ba935210fd120ac"
 dependencies = [
  "bytes",
  "futures",
@@ -9105,9 +9105,9 @@ dependencies = [
 
 [[package]]
 name = "rig-reqwest"
-version = "0.48.0-rc.1"
+version = "0.48.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3197e93d5b86c9b2fa7cf5f0cbd98f6b275348e6de0637d05ea7eb570d5ba4dd"
+checksum = "d9c53d441d3fc1bd747179c068830efceb67b09c9eb48855e077449ed7b349ba"
 dependencies = [
  "bytes",
  "futures",
