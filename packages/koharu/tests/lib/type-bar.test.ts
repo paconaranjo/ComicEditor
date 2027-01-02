@@ -3,12 +3,18 @@ import { describe, expect, it } from 'vitest'
 import {
   addTypeBarTool,
   moveTypeBarTool,
+  removeTypeBarCustomProfile,
   removeTypeBarTool,
+  renameTypeBarCustomProfile,
   resetTypeBarProfile,
+  resolveTypeBarProfile,
+  sanitizeTypeBarCustomProfiles,
   sanitizeTypeBarGroups,
+  setTypeBarCustomProfileTools,
   typeBarCatalog,
   typeBarFactory,
   typeBarTools,
+  typeBarToolsFor,
 } from '@/lib/typeBar'
 
 describe('type bar profiles', () => {
@@ -47,6 +53,34 @@ describe('type bar profiles', () => {
         specialized: ['balloonVectors', 'nodes', 'fineRotation', 'opacity', 'contrast'],
       }).specialized,
     ).toEqual(typeBarFactory.specialized)
+  })
+
+  it('sanitizes custom profiles and resolves a chosen one', () => {
+    const custom = sanitizeTypeBarCustomProfiles([
+      { id: 'custom-1', name: ' Mine ', tools: ['ruby', 'gone', 'ruby'] },
+      { id: 'western', name: 'Impostor', tools: [] },
+      { id: 'custom-1', name: 'Again', tools: [] },
+      { id: 'custom-2', name: '  ', tools: [] },
+      'junk',
+    ])
+    expect(custom).toEqual([{ id: 'custom-1', name: 'Mine', tools: ['ruby'] }])
+    expect(sanitizeTypeBarCustomProfiles(null)).toEqual([])
+
+    const groups = sanitizeTypeBarGroups(null)
+    expect(resolveTypeBarProfile(null, custom, 'western')).toBe('western')
+    expect(resolveTypeBarProfile('oriental', custom, 'western')).toBe('oriental')
+    expect(resolveTypeBarProfile('custom-1', custom, 'western')).toBe('custom-1')
+    expect(resolveTypeBarProfile('custom-gone', custom, 'oriental')).toBe('oriental')
+    expect(typeBarToolsFor(groups, custom, 'western')).toEqual(groups.western)
+    expect(typeBarToolsFor(groups, custom, 'custom-1')).toEqual(['ruby'])
+    expect(typeBarToolsFor(groups, custom, 'custom-gone')).toEqual([])
+
+    const renamed = renameTypeBarCustomProfile(custom, 'custom-1', 'Yours')
+    expect(renamed[0].name).toBe('Yours')
+    expect(renameTypeBarCustomProfile(custom, 'custom-1', ' ')).toBe(custom)
+    const retooled = setTypeBarCustomProfileTools(renamed, 'custom-1', ['case', 'case'])
+    expect(retooled[0].tools).toEqual(['case'])
+    expect(removeTypeBarCustomProfile(retooled, 'custom-1')).toEqual([])
   })
 
   it('mixes profiles without duplicating, reorders and resets one profile', () => {

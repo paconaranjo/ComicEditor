@@ -92,8 +92,11 @@ import {
   usableFontWeights,
 } from '@/lib/styles'
 import {
+  isTypeBarFactoryProfile,
+  resolveTypeBarProfile,
   sanitizeTypeBarGroups,
   typeBarProfiles,
+  typeBarToolsFor,
   TYPE_BAR_VISIBLE,
   type TypeBarProfile,
   type TypeBarTool,
@@ -172,9 +175,15 @@ export function TypeBar() {
   const defaultProfile: TypeBarProfile = western ? 'western' : 'oriental'
   const chosenProfile = useKoharuStore((state) => state.typeBarProfile)
   const setChosenProfile = useKoharuStore((state) => state.setTypeBarProfile)
-  const profile = chosenProfile ?? defaultProfile
+  const customProfiles = useKoharuStore((state) => state.typeBarCustomProfiles)
+  // A hand-picked profile may also be one the user created; one that no
+  // longer exists hands back to the reading order's default.
+  const profile = resolveTypeBarProfile(chosenProfile, customProfiles, defaultProfile)
+  const profileName = isTypeBarFactoryProfile(profile)
+    ? t(`settings.appearance.typeBar.profiles.${profile}`)
+    : (customProfiles.find((candidate) => candidate.id === profile)?.name ?? '')
   const savedGroups = useKoharuStore((state) => state.typeBarGroups)
-  const tools = sanitizeTypeBarGroups(savedGroups)[profile]
+  const tools = typeBarToolsFor(sanitizeTypeBarGroups(savedGroups), customProfiles, profile)
   const [customizing, setCustomizing] = useState(false)
   const [overflowOpen, setOverflowOpen] = useState(false)
   const availableFonts = useFonts().data
@@ -996,7 +1005,7 @@ export function TypeBar() {
               render={
                 <DropdownMenuTrigger
                   aria-label={t('settings.appearance.typeBar.profileMenu', {
-                    profile: t(`settings.appearance.typeBar.profiles.${profile}`),
+                    profile: profileName,
                   })}
                   className='relative grid size-6 shrink-0 place-items-center rounded-full border border-input bg-background text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
                 />
@@ -1010,22 +1019,23 @@ export function TypeBar() {
             </TooltipTrigger>
             <TooltipContent>
               {t('settings.appearance.typeBar.profileMenu', {
-                profile: t(`settings.appearance.typeBar.profiles.${profile}`),
+                profile: profileName,
               })}
             </TooltipContent>
           </Tooltip>
           <DropdownMenuContent align='end' className={`min-w-fit ${menuGutter}`}>
             <DropdownMenuRadioGroup
               value={profile}
-              onValueChange={(next) =>
-                setChosenProfile(
-                  (next as TypeBarProfile) === defaultProfile ? null : (next as TypeBarProfile),
-                )
-              }
+              onValueChange={(next) => setChosenProfile(next === defaultProfile ? null : next)}
             >
               {typeBarProfiles.map((candidate) => (
                 <DropdownMenuRadioItem key={candidate} value={candidate} className={menuItem}>
                   {t(`settings.appearance.typeBar.profiles.${candidate}`)}
+                </DropdownMenuRadioItem>
+              ))}
+              {customProfiles.map((candidate) => (
+                <DropdownMenuRadioItem key={candidate.id} value={candidate.id} className={menuItem}>
+                  {candidate.name}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
@@ -1428,7 +1438,11 @@ export function TypeBar() {
       )}
       {customizing && (
         <div className='border-t border-border/60 pt-1.5'>
-          <TypeBarCustomize profile={profile} onDone={() => setCustomizing(false)} />
+          <TypeBarCustomize
+            profile={profile}
+            onProfileChange={(next) => setChosenProfile(next === defaultProfile ? null : next)}
+            onDone={() => setCustomizing(false)}
+          />
         </div>
       )}
     </ContextBar>

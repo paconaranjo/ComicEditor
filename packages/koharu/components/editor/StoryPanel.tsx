@@ -27,6 +27,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
@@ -37,6 +38,7 @@ import { GlossaryPanel } from '@/components/editor/GlossaryPanel'
 import { MemoryPanel } from '@/components/editor/MemoryPanel'
 import { OcrCorrections } from '@/components/editor/OcrCorrections'
 import { SearchPanel, type SearchSeed } from '@/components/editor/SearchPanel'
+import { loadDictionaries } from '@/lib/dictionaries'
 import {
   blockStatus,
   findLayer,
@@ -73,6 +75,15 @@ import { toast } from '@koharu/ui/components/toast'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 import { cn } from '@koharu/ui/lib/utils'
 
+/** A filtered block's estimated height from its texts, before its page is
+ * mounted and measured: its heading row and padding, plus a line for each
+ * wrapped row of source and translation at the panel's usual width. An
+ * empty field still takes its placeholder's line. */
+function blockHeight(layer: BlockLayer) {
+  const lines = (text: string, perLine: number) => Math.max(1, Math.ceil(text.length / perLine))
+  return 72 + lines(plainText(layer.source), 40) * 16 + lines(plainText(layer.translation), 32) * 20
+}
+
 /** Every page's texts in page order, each page's in the scene's reading order, as Clip Studio
  * Paint EX's Story Editor shows a work's text: a block's source and translation, and a text
  * layer's text, the hidden ones left out, each numbered as the canvas numbers it while Story shows.
@@ -97,22 +108,28 @@ export function StoryPanel() {
   const [reviewing, setReviewing] = useState<LayerId | null>(null)
   const [collapsed, setCollapsed] = useState<ReadonlySet<PageId>>(new Set())
   const focusedIndex = pages.findIndex((page) => page.id === focused)
-  // While a status filter is on, every page's visible count is read so a
-  // page the filter empties estimates at zero even while it is off-screen;
-  // otherwise its last measured height would reserve a phantom gap.
+  // While a status filter is on, every page's visible blocks are read so a
+  // page the filter empties estimates at zero even while it is off-screen,
+  // and a page holding long blocks estimates from their text: a flat
+  // per-block guess would place the next page over a long block's end
+  // until that page is mounted and measured.
   const filteredCounts = useQueries({
     queries: pages.map((page) => ({ ...pageStoryQuery(page.id), enabled: filter !== null })),
     combine: (results) =>
       results.map((result) => {
         if (!filter || !result.data) return null
-        return result.data.story.filter((id) => {
+        const visible = result.data.story.flatMap((id) => {
           const placed = findLayer(result.data.page.layers, id)
-          return (
-            placed &&
+          return placed &&
             isBlockLayer(placed.layer) &&
             blockStatus(placed.layer, isLockedLayer(placed)) === filter
-          )
-        }).length
+            ? [placed.layer]
+            : []
+        })
+        return {
+          count: visible.length,
+          height: visible.reduce((sum, layer) => sum + blockHeight(layer), 0),
+        }
       }),
   })
   const virtualizer = useVirtualizer({
@@ -124,9 +141,9 @@ export function StoryPanel() {
     // block-sized gap that later pages have to jump over.
     estimateSize: (index) => {
       if (filter) {
-        const visible = filteredCounts[index]
-        if (visible === 0) return 0
-        if (visible !== null && visible !== undefined) return 64 + visible * 124
+        const filtered = filteredCounts[index]
+        if (filtered?.count === 0) return 0
+        if (filtered) return 64 + filtered.height
         return 64
       }
       return 64 + (pages[index]?.texts ?? 0) * 124
@@ -148,10 +165,13 @@ export function StoryPanel() {
   // Changing the filter changes every page's height, including pages the
   // virtual list has not mounted; drop the measured cache so off-screen
   // pages fall back to the filtered estimate instead of their old height.
-  const filteredKey = filteredCounts.join(',')
+  // Only the change itself drops it: the counts then arrive page by page,
+  // and dropping the cache on each arrival would keep throwing mounted
+  // pages back to their estimates, letting the next page ride over a long
+  // block until the dropped page is measured again.
   useLayoutEffect(() => {
     virtualizer.measure()
-  }, [filter, filteredKey, virtualizer])
+  }, [filter, virtualizer])
 
   const shownIndex = pages.findIndex((page) => page.id === shown)
   useEffect(() => {
@@ -977,6 +997,73 @@ function ReadingNumber({
   )
 }
 
+/** A CommitTextarea with the words its dictionary questions underlined in
+ * the field itself: a backdrop behind the field paints the same text
+ * invisibly, only the questioned words showing, as a wavy underline, so
+ * the reviewer sees which word the block's spelling label means without
+ * leaving the text. Each field is read in the language its own text best
+ * fits, the source in its language and the translation in its, by the
+ * same calculation that raises the label. The backdrop follows the
+ * field's draft as it is typed, and the full dictionaries load the first
+ * time a field shows, as the OCR corrections load them; until then, and
+ * when a download fails, the core vocabulary answers. */
+function SpellField({
+  backdropClassName,
+  ...props
+}: ComponentProps<typeof CommitTextarea> & { backdropClassName: string }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const [, setDictionariesReady] = useState(false)
+  useEffect(() => {
+    let held = true
+    void loadDictionaries().then((loaded) => {
+      if (held && loaded) setDictionariesReady(true)
+    })
+    return () => {
+      held = false
+    }
+  }, [])
+  useEffect(() => setDraft(null), [props.value])
+  const text = draft ?? props.value
+  // Read on every render, so the words are read again against the full
+  // dictionaries once they register and this field renders anew.
+  const questioned = new Set(questionedWords(text))
+  return (
+    <div className='relative'>
+      {questioned.size > 0 && (
+        <div
+          aria-hidden
+          data-spell-backdrop
+          className={cn(
+            'pointer-events-none absolute -inset-x-1.5 inset-y-0 overflow-hidden whitespace-pre-wrap text-transparent select-none',
+            backdropClassName,
+          )}
+        >
+          {text.split(/([\p{L}][\p{L}'’-]*)/gu).map((part, index) =>
+            questioned.has(part) ? (
+              <span
+                key={index}
+                data-questioned={part}
+                className='underline decoration-red-500 decoration-wavy underline-offset-2'
+              >
+                {part}
+              </span>
+            ) : (
+              part
+            ),
+          )}
+        </div>
+      )}
+      <CommitTextarea
+        {...props}
+        onDraftChange={(next) => {
+          setDraft(next)
+          props.onDraftChange?.(next)
+        }}
+      />
+    </div>
+  )
+}
+
 /** Which of a block's fields the cross-check reads again with the other model. */
 type ContrastField = 'source' | 'translation'
 
@@ -1248,7 +1335,8 @@ function StoryText({
       {isBlockLayer(layer) ? (
         <>
           {reviewing && selected && <OcrCrop page={page} block={layer.id} />}
-          <CommitTextarea
+          <SpellField
+            backdropClassName='px-1.5 py-0.5 text-[11px] leading-4 md:text-[11px]'
             data-story-source={layer.id}
             aria-label={t('layers.sourceLabel', { name })}
             placeholder={t('inspector.source')}
@@ -1291,7 +1379,8 @@ function StoryText({
               </span>
             </div>
           )}
-          <CommitTextarea
+          <SpellField
+            backdropClassName='px-1.5 py-0.5 text-[13px] leading-5 font-medium italic md:text-[13px]'
             data-story-translation={layer.id}
             aria-label={t('layers.translationLabel', { name })}
             placeholder={t('story.translationPlaceholder')}
@@ -1454,7 +1543,8 @@ function StoryText({
           </div>
         </>
       ) : (
-        <CommitTextarea
+        <SpellField
+          backdropClassName='px-1.5 py-0.5 text-[13px] leading-5 font-medium md:text-[13px]'
           aria-label={t('layers.textLabel', { name })}
           placeholder={t('inspector.text')}
           wrap='soft'

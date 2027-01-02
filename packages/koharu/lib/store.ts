@@ -14,7 +14,12 @@ import {
 } from '@/lib/reader'
 import type { SpellLanguage } from '@/lib/search'
 import type { Keys } from '@/lib/shortcuts'
-import { sanitizeTypeBarGroups, type TypeBarGroups, type TypeBarProfile } from '@/lib/typeBar'
+import {
+  sanitizeTypeBarCustomProfiles,
+  sanitizeTypeBarGroups,
+  type TypeBarCustomProfiles,
+  type TypeBarGroups,
+} from '@/lib/typeBar'
 import {
   commands,
   type Bounds,
@@ -239,10 +244,14 @@ interface KoharuStore {
    * Appearance → Floating bar sets them; a view preference of this
    * profile, never part of the project. */
   typeBarGroups: TypeBarGroups
-  /** The type bar profile chosen by hand; `null` follows the reading
-   * order in Settings → Stages, which is also where the specialized
-   * profile hands back to. */
-  typeBarProfile: TypeBarProfile | null
+  /** The profiles the user created for the floating type bar, beside the
+   * three factory ones; each keeps its own name and tools. */
+  typeBarCustomProfiles: TypeBarCustomProfiles
+  /** The type bar profile chosen by hand: a factory profile's name or a
+   * custom profile's id; `null` follows the reading order in
+   * Settings → Stages, which is also where the specialized profile hands
+   * back to. A custom profile that no longer exists hands back too. */
+  typeBarProfile: string | null
   /** The spelling dictionary variant chosen per language in Settings →
    * Resources, by variant id; a language with no entry uses its default
    * variant. A view preference of this profile, never part of the project. */
@@ -281,7 +290,8 @@ interface KoharuStore {
   toggleLabel: (id: LabelId) => void
   showAllLabels: () => void
   setTypeBarGroups: (groups: TypeBarGroups) => void
-  setTypeBarProfile: (profile: TypeBarProfile | null) => void
+  setTypeBarCustomProfiles: (profiles: TypeBarCustomProfiles) => void
+  setTypeBarProfile: (profile: string | null) => void
   setDictionaryVariant: (language: SpellLanguage, variant: string) => void
   setReading: (reading: boolean) => void
   setReaderFullscreen: (fullscreen: boolean) => void
@@ -345,6 +355,7 @@ export const useKoharuStore = create<KoharuStore>()(
       agentName: '',
       hiddenLabels: [],
       typeBarGroups: sanitizeTypeBarGroups(null),
+      typeBarCustomProfiles: [],
       typeBarProfile: null,
       dictionaryVariants: {},
       reading: false,
@@ -381,6 +392,8 @@ export const useKoharuStore = create<KoharuStore>()(
       showAllLabels: () => set({ hiddenLabels: [] }),
       setTypeBarGroups: (typeBarGroups) =>
         set({ typeBarGroups: sanitizeTypeBarGroups(typeBarGroups) }),
+      setTypeBarCustomProfiles: (typeBarCustomProfiles) =>
+        set({ typeBarCustomProfiles: sanitizeTypeBarCustomProfiles(typeBarCustomProfiles) }),
       setTypeBarProfile: (typeBarProfile) => set({ typeBarProfile }),
       setDictionaryVariant: (language, variant) =>
         set((state) => ({
@@ -467,6 +480,7 @@ export const useKoharuStore = create<KoharuStore>()(
         agentName,
         hiddenLabels,
         typeBarGroups,
+        typeBarCustomProfiles,
         typeBarProfile,
         dictionaryVariants,
         readerSettings,
@@ -492,6 +506,7 @@ export const useKoharuStore = create<KoharuStore>()(
         agentName,
         hiddenLabels,
         typeBarGroups,
+        typeBarCustomProfiles,
         typeBarProfile,
         dictionaryVariants,
         readerSettings,
@@ -511,6 +526,8 @@ export const useKoharuStore = create<KoharuStore>()(
             ? (saved.manual as ManualKind)
             : current.manual,
           typeBarGroups: sanitizeTypeBarGroups(saved.typeBarGroups),
+          typeBarCustomProfiles: sanitizeTypeBarCustomProfiles(saved.typeBarCustomProfiles),
+          typeBarProfile: typeof saved.typeBarProfile === 'string' ? saved.typeBarProfile : null,
           dictionaryVariants: sanitizeDictionaryVariants(saved.dictionaryVariants),
           readerSettings: sanitizeReaderSettings(saved.readerSettings),
           readerProjectSettings: Object.fromEntries(
